@@ -7,7 +7,9 @@ import { VerificationIssue, VerificationStatus } from "../../domain/recharge.typ
 import { AccountType } from "../../domain/recharge.types";
 import { TransactionPaymentStatus, TransactionRechargeStatus } from "../../domain/model/domain-status";
 import { MonetaryAmount } from "../../domain/value-objects/monetary-amount";
+import { paymentStatusAfterRejection } from "../../domain/policies/receipt-allocation.policy";
 import {
+  CoveredPayment,
   DuplicatePaymentEvidence,
   ExtractedTransactionReceiptData,
   PaymentReceiptPersistencePort,
@@ -20,15 +22,20 @@ import {
   VerificationDecisionContext,
 } from "../../application/ports/transaction-verification.ports";
 
+/* Orden estable de los pagos de una transferencia: el primero es el que la
+   verificación guarda todavía en transactionId/paymentId (hasta la fase 3). */
+const allocationOrder = [{ createdAt: "asc" }, { id: "asc" }] satisfies Prisma.PaymentReceiptAllocationOrderByWithRelationInput[];
+
 const receiptContextInclude = {
-  allocations: { include: { payment: { include: { transaction: { include: { client: { select: { paymentReference: true } } } } } } } },
+  allocations: {
+    include: { payment: { include: { transaction: { include: { client: { select: { paymentReference: true } } } } } } },
+    orderBy: allocationOrder,
+  },
   verification: true,
 } satisfies Prisma.PaymentReceiptInclude;
 
 const verificationContextInclude = {
-  transaction: true,
-  payment: true,
-  receipt: true,
+  receipt: { include: { allocations: { include: { payment: { include: { transaction: true } } }, orderBy: allocationOrder } } },
   ocrResult: true,
 } satisfies Prisma.TransactionVerificationInclude;
 
@@ -43,23 +50,11 @@ implements TransactionVerificationPersistencePort, PaymentReceiptPersistencePort
       include: receiptContextInclude,
     });
     if (!record) return null;
-    const { payment } = singleAllocation(record.allocations);
+    const payments = record.allocations.map((allocation) => toCoveredPayment(allocation.payment));
+    if (payments.length === 0) throw conflict("RECEIPT_WITHOUT_PAYMENTS", "El comprobante no cubre ningun pago");
     return {
-      transaction: {
-        id: payment.transaction.id,
-        code: payment.transaction.code,
-        accountId: payment.transaction.accountId,
-        status: payment.transaction.rechargeStatus,
-        version: payment.transaction.version,
-      },
-      clientReference: payment.transaction.client.paymentReference,
-      payment: {
-        id: payment.id,
-        transactionId: payment.transactionId,
-        status: payment.status,
-        expectedAmount: decimalToNumber(payment.expectedAmount),
-        version: payment.version,
-      },
+      clientReference: record.allocations[0]!.payment.transaction.client.paymentReference,
+      payments,
       receipt: toReceiptSnapshot(record),
       existingVerification: record.verification ? toVerificationView(record.verification) : null,
     };
@@ -71,21 +66,10 @@ implements TransactionVerificationPersistencePort, PaymentReceiptPersistencePort
       include: verificationContextInclude,
     });
     if (!record) return null;
+    const payments = record.receipt.allocations.map((allocation) => toCoveredPayment(allocation.payment));
+    if (payments.length === 0) throw conflict("RECEIPT_WITHOUT_PAYMENTS", "El comprobante no cubre ningun pago");
     return {
-      transaction: {
-        id: record.transaction.id,
-        accountId: record.transaction.accountId,
-        accountTypeSnapshot: record.transaction.accountTypeSnapshot as AccountType,
-        status: record.transaction.rechargeStatus as TransactionRechargeStatus,
-        version: record.transaction.version,
-      },
-      payment: {
-        id: record.payment.id,
-        status: record.payment.status as TransactionPaymentStatus,
-        expectedAmount: decimalToNumber(record.payment.expectedAmount),
-        dueDate: record.payment.dueDate,
-        version: record.payment.version,
-      },
+      payments,
       receipt: toReceiptSnapshot(record.receipt),
       ocr: record.ocrResult ? toExtractedData(record.ocrResult) : null,
       verification: toVerificationView(record),
@@ -93,19 +77,19 @@ implements TransactionVerificationPersistencePort, PaymentReceiptPersistencePort
   }
 
   async findConfirmedDuplicates(input: {
-    excludePaymentId: string;
+    excludeReceiptId: string;
     checksum: string;
     transactionCode: string | null;
   }): Promise<DuplicatePaymentEvidence> {
     const normalizedCode = normalizeBankReference(input.transactionCode);
     const [receipt, code] = await Promise.all([
       this.prisma.confirmedPaymentEvidence.findFirst({
-        where: { receiptChecksum: input.checksum, ...confirmedForAnotherPayment(input.excludePaymentId) },
+        where: { receiptChecksum: input.checksum, receiptId: { not: input.excludeReceiptId } },
         select: { id: true },
       }),
       normalizedCode
         ? this.prisma.confirmedPaymentEvidence.findFirst({
-          where: { bankReferenceNormalized: normalizedCode, ...confirmedForAnotherPayment(input.excludePaymentId) },
+          where: { bankReferenceNormalized: normalizedCode, receiptId: { not: input.excludeReceiptId } },
           select: { id: true },
         })
         : Promise.resolve(null),
@@ -126,12 +110,12 @@ implements TransactionVerificationPersistencePort, PaymentReceiptPersistencePort
         const verification = await database.transactionVerification.create({
           data: {
             id: input.verificationId,
-            transactionId: input.context.transaction.id,
-            paymentId: input.context.payment.id,
+            transactionId: input.context.payments[0]!.transaction.id,
+            paymentId: input.context.payments[0]!.id,
             receiptId: input.context.receipt.id,
             ocrResultId: ocr.id,
             status: input.evaluation.status,
-            expectedAmount: new Prisma.Decimal(input.context.payment.expectedAmount),
+            expectedAmount: coveredTotal(input.context.payments),
             detectedAmount: decimalOrNull(input.extracted.detectedAmount),
             amountMatches: input.evaluation.amountMatches,
             issues: JSON.stringify(input.evaluation.issues),
@@ -163,12 +147,12 @@ implements TransactionVerificationPersistencePort, PaymentReceiptPersistencePort
         const verification = await database.transactionVerification.create({
           data: {
             id: input.verificationId,
-            transactionId: input.context.transaction.id,
-            paymentId: input.context.payment.id,
+            transactionId: input.context.payments[0]!.transaction.id,
+            paymentId: input.context.payments[0]!.id,
             receiptId: input.context.receipt.id,
             ocrResultId: ocr.id,
             status: VerificationStatus.UNDER_REVIEW,
-            expectedAmount: new Prisma.Decimal(input.context.payment.expectedAmount),
+            expectedAmount: coveredTotal(input.context.payments),
             issues: JSON.stringify([VerificationIssue.OCR_FAILURE, VerificationIssue.AMOUNT_NOT_FOUND]),
             requiresManualReview: true,
           },
@@ -219,7 +203,7 @@ implements TransactionVerificationPersistencePort, PaymentReceiptPersistencePort
       // gives a useful early response, while this closes the race in which a
       // different payment confirms the evidence immediately afterwards.
       const duplicates = await findConfirmedDuplicatesInTransaction(database, {
-        excludePaymentId: input.context.payment.id,
+        excludeReceiptId: input.context.receipt.id,
         checksum: input.context.receipt.checksum,
         transactionCode: input.context.ocr?.transactionCode ?? null,
       });
@@ -257,90 +241,46 @@ implements TransactionVerificationPersistencePort, PaymentReceiptPersistencePort
           version: input.context.verification.version + 1,
         },
       });
-      await database.payment.update({
-        where: { id: input.context.payment.id },
-        data: {
-          status: "PAID", confirmedAmount: input.context.payment.expectedAmount,
-          confirmedAt: input.decidedAt, version: { increment: 1 },
-        },
-      });
-      if (input.context.transaction.accountTypeSnapshot === AccountType.PREPAID) {
-        await database.rechargeTransaction.update({
-          where: { id: input.context.transaction.id },
+      // Cada pago queda confirmado por su propio monto. Son pocas filas (las
+      // deudas abiertas de un cliente) y cada una lleva un valor distinto.
+      for (const payment of input.context.payments) {
+        await database.payment.update({
+          where: { id: payment.id },
+          data: {
+            status: "PAID", confirmedAmount: new Prisma.Decimal(payment.expectedAmount),
+            confirmedAt: input.decidedAt, version: { increment: 1 },
+          },
+        });
+      }
+      const prepaid = input.context.payments.filter((payment) => payment.transaction.accountTypeSnapshot === AccountType.PREPAID);
+      if (prepaid.length > 0) {
+        const transactionIds = prepaid.map((payment) => payment.transaction.id);
+        await database.rechargeTransaction.updateMany({
+          where: { id: { in: transactionIds } },
           data: { rechargeStatus: "APPROVED", version: { increment: 1 } },
         });
         await database.transactionDetail.updateMany({
-          where: { transactionId: input.context.transaction.id, status: "REQUESTED" },
+          where: { transactionId: { in: transactionIds }, status: "REQUESTED" },
           data: { status: "APPROVED", version: { increment: 1 } },
         });
-      } else {
-        // The credit is reserved when the POSTPAGO transaction is created and
-        // released only after its payment is actually confirmed. Operational
-        // recharge/detail states are intentionally untouched.
-        // La liberación también opera en centavos enteros, para que el crédito
-        // devuelto sea exactamente el reservado.
-        const releasedCents = Number(MonetaryAmount.fromMajorUnits(input.context.payment.expectedAmount).cents);
+      }
+      // The credit is reserved when the POSTPAGO transaction is created and
+      // released only after its payment is actually confirmed. Operational
+      // recharge/detail states are intentionally untouched.
+      // La liberación opera en centavos enteros, para que el crédito devuelto
+      // sea exactamente el reservado: la suma de todos los pagos cubiertos.
+      for (const [accountId, releasedCents] of postpaidCentsByAccount(input.context.payments)) {
         // Nombres entre comillas (PostgreSQL pasa a minúsculas los que no las
         // llevan) y GREATEST, el máximo de dos valores en PostgreSQL.
         await database.$executeRaw`
           UPDATE "Account"
           SET "creditUsed" = GREATEST(0, CAST(ROUND("creditUsed" * 100) AS BIGINT) - ${releasedCents}) / 100.0
-          WHERE "id" = ${input.context.transaction.accountId}
+          WHERE "id" = ${accountId}
         `;
       }
-      await appendBusinessEvents(database, { type: "payment.approved", transactionId: input.context.transaction.id, verificationId: verification.id, actorUserId: input.administratorId });
+      await appendBusinessEvents(database, { type: "payment.approved", transactionId: input.context.payments[0]!.transaction.id, verificationId: verification.id, actorUserId: input.administratorId });
       return toVerificationView(verification);
     });
-  }
-
-  async markUnderReviewAtomically(input: Parameters<TransactionVerificationPersistencePort["markUnderReviewAtomically"]>[0]) {
-    if (input.context.verification.status === VerificationStatus.UNDER_REVIEW &&
-        input.context.verification.reviewReason === input.reason) {
-      return input.context.verification;
-    }
-    try {
-      return await this.prisma.$transaction(async (database) => {
-        const claimed = await database.transactionVerification.updateMany({
-          where: {
-            id: input.context.verification.id,
-            version: input.context.verification.version,
-            status: { in: [VerificationStatus.UNDER_REVIEW, VerificationStatus.AUTOMATICALLY_VERIFIED] },
-          },
-          data: {
-            status: VerificationStatus.UNDER_REVIEW,
-            requiresManualReview: true,
-            reviewReason: input.reason,
-            decidedBy: input.administratorId,
-            decidedAt: input.reviewedAt,
-            version: { increment: 1 },
-          },
-        });
-        if (claimed.count !== 1) {
-          throw conflict("VERIFICATION_ALREADY_RESOLVED", "La verificacion ya fue resuelta o cambio concurrentemente");
-        }
-        await database.verificationDecisionAudit.create({
-          data: {
-            verificationId: input.context.verification.id,
-            previousStatus: input.context.verification.status,
-            resultingStatus: VerificationStatus.UNDER_REVIEW,
-            decision: "REVIEW",
-            administratorUserId: input.administratorId,
-            reviewReason: input.reason,
-            createdAt: input.reviewedAt,
-          },
-        });
-        const verification = await database.transactionVerification.findUniqueOrThrow({
-          where: { id: input.context.verification.id },
-        });
-        return toVerificationView(verification);
-      });
-    } catch (error) {
-      if (error instanceof ApplicationError) throw error;
-      if (isTransactionConflict(error)) {
-        throw conflict("VERIFICATION_ALREADY_RESOLVED", "La verificacion ya fue resuelta o cambio concurrentemente");
-      }
-      throw error;
-    }
   }
 
   async rejectAtomically(input: Parameters<TransactionVerificationPersistencePort["rejectAtomically"]>[0]) {
@@ -363,50 +303,77 @@ implements TransactionVerificationPersistencePort, PaymentReceiptPersistencePort
           reviewReason: null, rejectionReason: input.reason, version: input.context.verification.version + 1,
         },
       });
-      const paymentStatus = input.context.transaction.accountTypeSnapshot === AccountType.POSTPAID
-        ? postpaidStatusAfterRejectedReceipt(input.context.payment.dueDate, input.decidedAt)
-        : "REJECTED";
-      await database.payment.update({
-        where: { id: input.context.payment.id },
-        data: { status: paymentStatus, version: { increment: 1 } },
-      });
+      // Cada pago vuelve al estado que dice su propio vencimiento.
+      const byStatus = new Map<string, string[]>();
+      for (const payment of input.context.payments) {
+        const status = paymentStatusAfterRejection({ accountType: payment.transaction.accountTypeSnapshot, dueDate: payment.dueDate }, input.decidedAt);
+        byStatus.set(status, [...(byStatus.get(status) ?? []), payment.id]);
+      }
+      for (const [status, ids] of byStatus) {
+        await database.payment.updateMany({
+          where: { id: { in: ids } },
+          data: { status, version: { increment: 1 } },
+        });
+      }
       await database.paymentReceipt.update({
         where: { id: input.context.receipt.id },
         data: { status: "REJECTED", version: { increment: 1 } },
       });
       // The recharge is deliberately not authorized. It remains auditable and
       // can continue only through the receipt-regularization flow.
-      await appendBusinessEvents(database, { type: "payment.rejected", transactionId: input.context.transaction.id, verificationId: verification.id, reason: input.reason, actorUserId: input.administratorId });
+      await appendBusinessEvents(database, { type: "payment.rejected", transactionId: input.context.payments[0]!.transaction.id, verificationId: verification.id, reason: input.reason, actorUserId: input.administratorId });
       return toVerificationView(verification);
     });
   }
 
-  async loadPaymentForReceipt(paymentId: string) {
-    const payment = await this.prisma.payment.findUnique({
-      where: { id: paymentId },
-      select: { id: true, status: true, version: true, transaction: { select: { clientId: true } } },
+  async loadPaymentsForReceipt(paymentIds: readonly string[]) {
+    const payments = await this.prisma.payment.findMany({
+      where: { id: { in: [...paymentIds] } },
+      select: { id: true, status: true, version: true, transaction: { select: { clientId: true, accountTypeSnapshot: true } } },
     });
-    return payment ? { id: payment.id, clientId: payment.transaction.clientId, status: payment.status, version: payment.version } : null;
+    return payments.map((payment) => ({
+      id: payment.id,
+      clientId: payment.transaction.clientId,
+      accountType: payment.transaction.accountTypeSnapshot as AccountType,
+      status: payment.status,
+      version: payment.version,
+    }));
   }
 
   async saveUploadedReceipt(input: Parameters<PaymentReceiptPersistencePort["saveUploadedReceipt"]>[0]) {
     return this.prisma.$transaction(async (database) => {
+      // Reclama todos los pagos con su versión: si otro comprobante se llevó
+      // alguno entre la lectura y aquí, no se guarda nada.
       const claimed = await database.payment.updateMany({
-        where: { id: input.paymentId, version: input.expectedPaymentVersion, status: { not: "PAID" } },
+        where: {
+          OR: input.payments.map((payment) => ({ id: payment.id, version: payment.expectedVersion })),
+          status: { notIn: ["PAID", "UNDER_REVIEW"] },
+          transaction: { clientId: input.clientId },
+        },
         data: { status: "UNDER_REVIEW", version: { increment: 1 } },
       });
-      if (claimed.count !== 1) throw conflict("PAYMENT_DOES_NOT_ACCEPT_RECEIPT", "El pago ya no admite comprobantes");
-      const payment = await database.payment.findUniqueOrThrow({
-        where: { id: input.paymentId },
-        select: { expectedAmount: true, transaction: { select: { clientId: true } } },
+      if (claimed.count !== input.payments.length) throw conflict("PAYMENT_DOES_NOT_ACCEPT_RECEIPT", "El pago ya no admite comprobantes");
+      const amounts = await database.payment.findMany({
+        where: { id: { in: input.payments.map((payment) => payment.id) } },
+        select: { id: true, expectedAmount: true },
       });
-      // La transferencia cubre el pago completo: una sola asignación por su monto.
+      const amountById = new Map(amounts.map((payment) => [payment.id, payment.expectedAmount]));
+      // Cada asignación cubre su pago completo. Se crean en el orden pedido:
+      // el primero es el pago que la verificación guarda como principal.
       const receipt = await database.paymentReceipt.create({ data: {
         ...input.receipt,
-        clientId: payment.transaction.clientId,
+        clientId: input.clientId,
         status: "LOADED",
-        allocations: { create: { paymentId: input.paymentId, amount: payment.expectedAmount } },
       } });
+      const createdAt = new Date();
+      await database.paymentReceiptAllocation.createMany({
+        data: input.payments.map((payment, index) => ({
+          receiptId: receipt.id,
+          paymentId: payment.id,
+          amount: amountById.get(payment.id)!,
+          createdAt: new Date(createdAt.getTime() + index),
+        })),
+      });
       return toReceiptSnapshot(receipt);
     });
   }
@@ -432,22 +399,25 @@ implements TransactionVerificationPersistencePort, PaymentReceiptPersistencePort
           // decisions loaded from the same version from both becoming valid.
           data: { version: { increment: 1 } },
         });
-        const payment = await database.payment.count({
-          where: { id: context.payment.id, version: context.payment.version, status: "UNDER_REVIEW" },
+        const payments = await database.payment.count({
+          where: { OR: context.payments.map((payment) => ({ id: payment.id, version: payment.version })), status: "UNDER_REVIEW" },
         });
-        const transaction = await database.rechargeTransaction.count({
+        const transactions = await database.rechargeTransaction.count({
           where: {
-            id: context.transaction.id,
-            version: context.transaction.version,
-            ...(context.transaction.accountTypeSnapshot === AccountType.PREPAID
-              ? { rechargeStatus: "UNDER_REVIEW" }
-              : { rechargeStatus: { in: ["APPROVED", "PROCESSING", "COMPLETED"] } }),
+            OR: context.payments.map((payment) => ({
+              id: payment.transaction.id,
+              version: payment.transaction.version,
+              ...(payment.transaction.accountTypeSnapshot === AccountType.PREPAID
+                ? { rechargeStatus: "UNDER_REVIEW" }
+                : { rechargeStatus: { in: ["APPROVED", "PROCESSING", "COMPLETED"] } }),
+            })),
           },
         });
         const receipt = await database.paymentReceipt.count({
           where: { id: context.receipt.id, version: context.receipt.version, status: { in: ["PROCESSED", "FAILED"] } },
         });
-        if (verification.count !== 1 || payment !== 1 || transaction !== 1 || receipt !== 1) {
+        const expected = context.payments.length;
+        if (verification.count !== 1 || payments !== expected || transactions !== expected || receipt !== 1) {
           throw conflict("VERIFICATION_ALREADY_RESOLVED", "La verificacion ya fue resuelta o cambio concurrentemente");
         }
         return decision(database);
@@ -478,20 +448,28 @@ async function claimReceipt(
 }
 
 async function assertProcessingContext(database: Prisma.TransactionClient, context: ReceiptProcessingContext) {
-  const [payment, transaction] = await Promise.all([
+  const [payments, transactions] = await Promise.all([
     database.payment.count({
       where: {
-        id: context.payment.id,
-        transactionId: context.transaction.id,
-        version: context.payment.version,
-        status: context.payment.status,
+        OR: context.payments.map((payment) => ({
+          id: payment.id,
+          transactionId: payment.transaction.id,
+          version: payment.version,
+          status: payment.status,
+        })),
       },
     }),
     database.rechargeTransaction.count({
-      where: { id: context.transaction.id, version: context.transaction.version, rechargeStatus: context.transaction.status },
+      where: {
+        OR: context.payments.map((payment) => ({
+          id: payment.transaction.id,
+          version: payment.transaction.version,
+          rechargeStatus: payment.transaction.status,
+        })),
+      },
     }),
   ]);
-  if (payment !== 1 || transaction !== 1) {
+  if (payments !== context.payments.length || transactions !== context.payments.length) {
     throw conflict("RECEIPT_PROCESSING_CONFLICT", "El pago o la transaccion cambio mientras se procesaba el comprobante");
   }
 }
@@ -506,19 +484,42 @@ function toReceiptSnapshot(record: {
   };
 }
 
-/* Por ahora cada transferencia cubre un solo pago; el pago agrupado (varias
-   asignaciones) llega en la siguiente fase y aquí se rechaza explícitamente
-   en vez de tomar uno al azar. */
-function singleAllocation<T>(allocations: readonly T[]): T {
-  if (allocations.length !== 1) {
-    throw conflict("RECEIPT_ALLOCATION_UNSUPPORTED", "El comprobante debe cubrir exactamente un pago");
-  }
-  return allocations[0]!;
+function toCoveredPayment(payment: {
+  id: string; status: string; expectedAmount: Prisma.Decimal; dueDate: Date | null; version: number;
+  transaction: { id: string; code: string; accountId: string; accountTypeSnapshot: string; rechargeStatus: string; version: number };
+}): CoveredPayment {
+  return {
+    id: payment.id,
+    status: payment.status as TransactionPaymentStatus,
+    expectedAmount: decimalToNumber(payment.expectedAmount),
+    dueDate: payment.dueDate,
+    version: payment.version,
+    transaction: {
+      id: payment.transaction.id,
+      code: payment.transaction.code,
+      accountId: payment.transaction.accountId,
+      accountTypeSnapshot: payment.transaction.accountTypeSnapshot as AccountType,
+      status: payment.transaction.rechargeStatus as TransactionRechargeStatus,
+      version: payment.transaction.version,
+    },
+  };
 }
 
-/* Evidencia ya confirmada por una transferencia que no cubre este pago. */
-function confirmedForAnotherPayment(paymentId: string): Prisma.ConfirmedPaymentEvidenceWhereInput {
-  return { receipt: { allocations: { none: { paymentId } } } };
+/* Lo que suman los pagos de la transferencia, sumado en centavos. */
+function coveredTotal(payments: readonly CoveredPayment[]): Prisma.Decimal {
+  const cents = payments.reduce((sum, payment) => sum + MonetaryAmount.fromMajorUnits(payment.expectedAmount).cents, 0n);
+  return new Prisma.Decimal(cents.toString()).dividedBy(100);
+}
+
+/* Centavos de crédito a devolver por cuenta, solo de los pagos pospago. */
+function postpaidCentsByAccount(payments: readonly CoveredPayment[]): Map<string, number> {
+  const byAccount = new Map<string, number>();
+  for (const payment of payments) {
+    if (payment.transaction.accountTypeSnapshot !== AccountType.POSTPAID) continue;
+    const cents = Number(MonetaryAmount.fromMajorUnits(payment.expectedAmount).cents);
+    byAccount.set(payment.transaction.accountId, (byAccount.get(payment.transaction.accountId) ?? 0) + cents);
+  }
+  return byAccount;
 }
 
 function toVerificationView(record: {
@@ -575,15 +576,15 @@ function emptyExtractedData(): ExtractedTransactionReceiptData {
 
 async function findConfirmedDuplicatesInTransaction(
   database: Prisma.TransactionClient,
-  input: { excludePaymentId: string; checksum: string; transactionCode: string | null },
+  input: { excludeReceiptId: string; checksum: string; transactionCode: string | null },
 ): Promise<DuplicatePaymentEvidence> {
   const receipt = await database.confirmedPaymentEvidence.findFirst({
-    where: { receiptChecksum: input.checksum, ...confirmedForAnotherPayment(input.excludePaymentId) },
+    where: { receiptChecksum: input.checksum, receiptId: { not: input.excludeReceiptId } },
     select: { id: true },
   });
   const normalizedCode = normalizeBankReference(input.transactionCode);
   const code = normalizedCode ? await database.confirmedPaymentEvidence.findFirst({
-    where: { bankReferenceNormalized: normalizedCode, ...confirmedForAnotherPayment(input.excludePaymentId) },
+    where: { bankReferenceNormalized: normalizedCode, receiptId: { not: input.excludeReceiptId } },
     select: { id: true },
   }) : null;
   return { checksumUsed: receipt !== null, transactionCodeUsed: code !== null };
@@ -594,9 +595,6 @@ function decimalToNumber(value: Prisma.Decimal) { return Number(value.toFixed(2)
 export function normalizeBankReference(value: string | null): string | null {
   const normalized = value?.trim().toUpperCase().replace(/[^A-Z0-9]/g, "") ?? "";
   return normalized || null;
-}
-function postpaidStatusAfterRejectedReceipt(dueDate: Date | null, decidedAt: Date) {
-  return dueDate && dueDate.getTime() < decidedAt.getTime() ? "OVERDUE" : "IN_CREDIT";
 }
 function conflict(code: string, message: string) { return new ApplicationError(code, message, 409); }
 function isUniqueError(error: unknown) {

@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  CoveredPayment,
   DuplicatePaymentEvidence,
+  PaymentForReceipt,
+  PaymentReceiptPersistencePort,
   ReceiptProcessingContext,
   TransactionVerificationPersistencePort,
   TransactionVerificationView,
@@ -9,7 +12,6 @@ import {
 import { ApproveTransactionVerification } from "../src/modules/recharges/application/use-cases/approve-transaction-verification";
 import { ProcessTransactionReceiptOcr } from "../src/modules/recharges/application/use-cases/process-transaction-receipt-ocr";
 import { RejectTransactionVerification } from "../src/modules/recharges/application/use-cases/reject-transaction-verification";
-import { MarkTransactionVerificationUnderReview } from "../src/modules/recharges/application/use-cases/mark-transaction-verification-under-review";
 import { UploadPaymentReceipt } from "../src/modules/recharges/application/use-cases/upload-payment-receipt";
 import { AccountType, VerificationIssue, VerificationStatus } from "../src/modules/recharges/domain/recharge.types";
 import { MonetaryAmount } from "../src/modules/recharges/domain/value-objects/monetary-amount";
@@ -26,11 +28,33 @@ function verification(overrides: Partial<TransactionVerificationView> = {}): Tra
   };
 }
 
+function covered(overrides: Partial<Omit<CoveredPayment, "transaction">> & { transaction?: Partial<CoveredPayment["transaction"]> } = {}): CoveredPayment {
+  const { transaction, ...payment } = overrides;
+  return {
+    id: "payment-1", status: TransactionPaymentStatus.UNDER_REVIEW, expectedAmount: 1058, dueDate: null, version: 3,
+    ...payment,
+    transaction: {
+      id: "transaction-1", code: "TX-a1b2c3d4-0000-4000-8000-000000000001", accountId: "account-1",
+      accountTypeSnapshot: AccountType.PREPAID, status: TransactionRechargeStatus.UNDER_REVIEW, version: 2,
+      ...transaction,
+    },
+  };
+}
+
+/* Dos recargas pospago del mismo cliente pagadas con una transferencia. */
+function groupedPayments(): CoveredPayment[] {
+  return [
+    covered({ id: "payment-1", expectedAmount: 1190.25, dueDate: new Date("2026-09-01T00:00:00.000Z"),
+      transaction: { id: "transaction-1", code: "TX-a1b2c3d4-0000", accountTypeSnapshot: AccountType.POSTPAID, status: TransactionRechargeStatus.COMPLETED } }),
+    covered({ id: "payment-2", expectedAmount: 1136.03, dueDate: new Date("2026-10-01T00:00:00.000Z"),
+      transaction: { id: "transaction-2", code: "TX-e5f6a7b8-0000", accountTypeSnapshot: AccountType.POSTPAID, status: TransactionRechargeStatus.COMPLETED } }),
+  ];
+}
+
 function receiptContext(existingVerification: TransactionVerificationView | null = null): ReceiptProcessingContext {
   return {
-    transaction: { id: "transaction-1", code: "TX-a1b2c3d4-0000-4000-8000-000000000001", accountId: "account-1", status: "UNDER_REVIEW", version: 2 },
     clientReference: "AND-3F9A1C7B",
-    payment: { id: "payment-1", transactionId: "transaction-1", status: "UNDER_REVIEW", expectedAmount: 1058, version: 3 },
+    payments: [covered()],
     receipt: {
       id: "receipt-1", originalName: "transfer.png", mimeType: "image/png",
       size: 100, url: "/receipts/transfer.png", checksum: "sha-1", status: "LOADED", version: 0,
@@ -41,11 +65,7 @@ function receiptContext(existingVerification: TransactionVerificationView | null
 
 function decisionContext(overrides: Partial<VerificationDecisionContext> = {}): VerificationDecisionContext {
   return {
-    transaction: {
-      id: "transaction-1", accountId: "account-1", accountTypeSnapshot: AccountType.PREPAID,
-      status: TransactionRechargeStatus.UNDER_REVIEW, version: 2,
-    },
-    payment: { id: "payment-1", status: TransactionPaymentStatus.UNDER_REVIEW, expectedAmount: 1058, dueDate: null, version: 3 },
+    payments: [covered()],
     receipt: { ...receiptContext().receipt, status: "PROCESSED", version: 1 },
     ocr: {
       bank: "Banco Local", detectedAmount: 1058, detectedDate: fixedDate,
@@ -64,11 +84,14 @@ class MemoryVerificationPersistence implements TransactionVerificationPersistenc
   savedFailure: Parameters<TransactionVerificationPersistencePort["saveOcrFailure"]>[0] | null = null;
   approved: Parameters<TransactionVerificationPersistencePort["approveAtomically"]>[0] | null = null;
   rejected: Parameters<TransactionVerificationPersistencePort["rejectAtomically"]>[0] | null = null;
-  markedUnderReview: Parameters<TransactionVerificationPersistencePort["markUnderReviewAtomically"]>[0] | null = null;
+  duplicateQuery: Parameters<TransactionVerificationPersistencePort["findConfirmedDuplicates"]>[0] | null = null;
 
   async loadReceiptContext() { return this.receipt; }
   async loadVerificationContext() { return this.decision; }
-  async findConfirmedDuplicates() { return this.duplicates; }
+  async findConfirmedDuplicates(input: Parameters<TransactionVerificationPersistencePort["findConfirmedDuplicates"]>[0]) {
+    this.duplicateQuery = input;
+    return this.duplicates;
+  }
   async saveOcrEvaluation(input: Parameters<TransactionVerificationPersistencePort["saveOcrEvaluation"]>[0]) {
     this.savedEvaluation = input;
     return verification({
@@ -101,16 +124,6 @@ class MemoryVerificationPersistence implements TransactionVerificationPersistenc
     return verification({ status: VerificationStatus.REJECTED, decidedBy: input.administratorId,
       decidedAt: input.decidedAt.toISOString(), rejectionReason: input.reason });
   }
-  async markUnderReviewAtomically(input: Parameters<TransactionVerificationPersistencePort["markUnderReviewAtomically"]>[0]) {
-    this.markedUnderReview = input;
-    return verification({
-      status: VerificationStatus.UNDER_REVIEW,
-      reviewReason: input.reason,
-      decidedBy: input.administratorId,
-      decidedAt: input.reviewedAt.toISOString(),
-      version: 1,
-    });
-  }
 }
 
 describe("ProcessTransactionReceiptOcr", () => {
@@ -135,9 +148,9 @@ describe("ProcessTransactionReceiptOcr", () => {
     });
     expect(persistence.savedEvaluation?.evaluation.issues).toEqual([]);
     expect(persistence.savedFailure).toBeNull();
-    expect(persistence.receipt?.payment.status).toBe("UNDER_REVIEW");
+    expect(persistence.receipt?.payments[0]!.status).toBe("UNDER_REVIEW");
     expect(realtime.publishVerification).toHaveBeenCalledWith({
-      eventId: "verification-new:0", verificationId: "verification-new", transactionId: "transaction-1",
+      eventId: "verification-new:0:payment-1", verificationId: "verification-new", transactionId: "transaction-1",
       accountId: "account-1", status: VerificationStatus.AUTOMATICALLY_VERIFIED,
       paymentStatus: "UNDER_REVIEW", rechargeStatus: "UNDER_REVIEW", reason: null, version: 0,
       occurredAt: fixedDate.toISOString(),
@@ -178,6 +191,24 @@ describe("ProcessTransactionReceiptOcr", () => {
     ]));
   });
 
+  it("compara el monto con la suma de los pagos agrupados y acepta cualquiera de sus códigos", async () => {
+    const persistence = new MemoryVerificationPersistence();
+    persistence.receipt = { ...receiptContext(), payments: groupedPayments() };
+    const realtime = { publishVerification: vi.fn() };
+    const ids = ["ocr-new", "verification-new"];
+    const result = await new ProcessTransactionReceiptOcr(persistence, { process: async () => ({
+      originalText: "Banco Local 2326.28 BANK-9 Ref TX-e5f6a7b8", confidence: 99,
+      detectedAmounts: [MonetaryAmount.fromMajorUnits("2326.28")],
+      bank: "Banco Local", transactionDate: fixedDate, bankReference: "BANK-9", orderingParty: null,
+    }) }, { generate: () => ids.shift()! }, undefined, () => fixedDate, realtime).execute({ receiptId: "receipt-1" });
+
+    expect(result.status).toBe(VerificationStatus.AUTOMATICALLY_VERIFIED);
+    expect(persistence.savedEvaluation?.evaluation).toMatchObject({ amountMatches: true, issues: [] });
+    expect(persistence.duplicateQuery).toMatchObject({ excludeReceiptId: "receipt-1" });
+    expect(realtime.publishVerification).toHaveBeenCalledTimes(2);
+    expect(realtime.publishVerification).toHaveBeenCalledWith(expect.objectContaining({ transactionId: "transaction-2", eventId: "verification-new:0:payment-2" }));
+  });
+
   it("registra el fallo OCR y mantiene el pago en revision", async () => {
     const persistence = new MemoryVerificationPersistence();
     const realtime = { publishVerification: vi.fn() };
@@ -190,7 +221,7 @@ describe("ProcessTransactionReceiptOcr", () => {
 
     expect(result.status).toBe(VerificationStatus.UNDER_REVIEW);
     expect(persistence.savedFailure?.failureReason).toBe("PDF no soportado");
-    expect(persistence.receipt?.payment.status).toBe("UNDER_REVIEW");
+    expect(persistence.receipt?.payments[0]!.status).toBe("UNDER_REVIEW");
     expect(realtime.publishVerification).toHaveBeenCalledWith(expect.objectContaining({
       verificationId: "id", accountId: "account-1", status: VerificationStatus.UNDER_REVIEW,
       reason: "No fue posible leer el comprobante automáticamente",
@@ -267,6 +298,49 @@ describe("ApproveTransactionVerification", () => {
   });
 });
 
+describe("ApproveTransactionVerification · pago agrupado", () => {
+  it("aprueba todos los pagos de la transferencia y avisa a cada recarga", async () => {
+    const persistence = new MemoryVerificationPersistence();
+    persistence.decision = decisionContext({ payments: groupedPayments(), verification: verification({ detectedAmount: 2326.28 }) });
+    const realtime = { publishVerification: vi.fn() };
+    await new ApproveTransactionVerification(persistence, () => fixedDate, realtime).execute({
+      verificationId: "verification-1", administratorId: "admin-1",
+    });
+    expect(persistence.approved?.context.payments.map((payment) => payment.id)).toEqual(["payment-1", "payment-2"]);
+    expect(persistence.duplicateQuery).toMatchObject({ excludeReceiptId: "receipt-1" });
+    expect(realtime.publishVerification).toHaveBeenCalledTimes(2);
+    expect(realtime.publishVerification).toHaveBeenCalledWith(expect.objectContaining({ transactionId: "transaction-2", paymentStatus: "PAID", rechargeStatus: "COMPLETED" }));
+  });
+
+  it("si falta dinero, exige un motivo para aprobar", async () => {
+    const persistence = new MemoryVerificationPersistence();
+    persistence.decision = decisionContext({ payments: groupedPayments(), verification: verification({ detectedAmount: 2300 }) });
+    const approve = new ApproveTransactionVerification(persistence);
+    await expect(approve.execute({ verificationId: "verification-1", administratorId: "admin-1", notes: "  " }))
+      .rejects.toMatchObject({ code: "SHORTFALL_NOTE_REQUIRED" });
+    expect(persistence.approved).toBeNull();
+
+    await approve.execute({ verificationId: "verification-1", administratorId: "admin-1", notes: "El cliente paga la diferencia en efectivo" });
+    expect(persistence.approved?.notes).toBe("El cliente paga la diferencia en efectivo");
+  });
+
+  it.each([2400, null])("con sobrante o sin monto leído (%s) no exige motivo", async (detectedAmount) => {
+    const persistence = new MemoryVerificationPersistence();
+    persistence.decision = decisionContext({ payments: groupedPayments(), verification: verification({ detectedAmount }) });
+    await new ApproveTransactionVerification(persistence).execute({ verificationId: "verification-1", administratorId: "admin-1" });
+    expect(persistence.approved).not.toBeNull();
+  });
+
+  it("no aprueba si uno de los pagos ya salió de revisión", async () => {
+    const persistence = new MemoryVerificationPersistence();
+    const [first, second] = groupedPayments();
+    persistence.decision = decisionContext({ payments: [first!, { ...second!, status: TransactionPaymentStatus.PAID }] });
+    await expect(new ApproveTransactionVerification(persistence).execute({ verificationId: "verification-1", administratorId: "admin-1" }))
+      .rejects.toMatchObject({ code: "PAYMENT_NOT_UNDER_REVIEW" });
+    expect(persistence.approved).toBeNull();
+  });
+});
+
 describe("RejectTransactionVerification", () => {
   it("delega rechazo atomico conservando la recarga sin autorizar", async () => {
     const persistence = new MemoryVerificationPersistence();
@@ -275,8 +349,19 @@ describe("RejectTransactionVerification", () => {
       verificationId: "verification-1", administratorId: "admin-1", reason: "Documento alterado",
     });
     expect(result).toMatchObject({ status: VerificationStatus.REJECTED, rejectionReason: "Documento alterado" });
-    expect(persistence.rejected?.context.transaction.status).toBe("UNDER_REVIEW");
+    expect(persistence.rejected?.context.payments[0]!.transaction.status).toBe("UNDER_REVIEW");
     expect(realtime.publishVerification).toHaveBeenCalledWith(expect.objectContaining({ verificationId: "verification-1", status: VerificationStatus.REJECTED, paymentStatus: "REJECTED" }));
+  });
+
+  it("en un grupo, cada pago vuelve al estado de su propio vencimiento", async () => {
+    const persistence = new MemoryVerificationPersistence();
+    persistence.decision = decisionContext({ payments: groupedPayments() });
+    const realtime = { publishVerification: vi.fn() };
+    await new RejectTransactionVerification(persistence, () => fixedDate, realtime).execute({
+      verificationId: "verification-1", administratorId: "admin-1", reason: "La suma no cuadra",
+    });
+    expect(realtime.publishVerification).toHaveBeenCalledWith(expect.objectContaining({ transactionId: "transaction-1", paymentStatus: "OVERDUE" }));
+    expect(realtime.publishVerification).toHaveBeenCalledWith(expect.objectContaining({ transactionId: "transaction-2", paymentStatus: "IN_CREDIT" }));
   });
 
   it("impide resolver dos veces la misma verificacion", async () => {
@@ -288,92 +373,68 @@ describe("RejectTransactionVerification", () => {
   });
 });
 
-describe("MarkTransactionVerificationUnderReview", () => {
-  it("envia una verificacion automatica a revision sin decidir pago, comprobante ni recarga", async () => {
-    const persistence = new MemoryVerificationPersistence();
-    persistence.decision = decisionContext({
-      verification: verification({ status: VerificationStatus.AUTOMATICALLY_VERIFIED }),
-    });
-    const realtime = { publishVerification: vi.fn() };
-
-    const result = await new MarkTransactionVerificationUnderReview(persistence, () => fixedDate, realtime).execute({
-      verificationId: " verification-1 ", administratorId: " admin-1 ", reason: " Datos incompletos ",
-    });
-
-    expect(result).toMatchObject({ status: VerificationStatus.UNDER_REVIEW, reviewReason: "Datos incompletos" });
-    expect(persistence.markedUnderReview).toMatchObject({
-      administratorId: "admin-1", reason: "Datos incompletos", reviewedAt: fixedDate,
-    });
-    expect(persistence.approved).toBeNull();
-    expect(persistence.rejected).toBeNull();
-    expect(realtime.publishVerification).toHaveBeenCalledWith({
-      eventId: "verification-1:1", verificationId: "verification-1", transactionId: "transaction-1",
-      accountId: "account-1", status: VerificationStatus.UNDER_REVIEW,
-      paymentStatus: "UNDER_REVIEW", rechargeStatus: "UNDER_REVIEW",
-      reason: "Datos incompletos", version: 1, occurredAt: fixedDate.toISOString(),
-    });
-  });
-
-  it("es idempotente si el estado y el motivo ya coinciden", async () => {
-    const persistence = new MemoryVerificationPersistence();
-    const existing = verification({ status: VerificationStatus.UNDER_REVIEW, reviewReason: "Validar banco", version: 4 });
-    persistence.decision = decisionContext({ verification: existing });
-
-    const result = await new MarkTransactionVerificationUnderReview(persistence).execute({
-      verificationId: "verification-1", administratorId: "admin-1", reason: "Validar banco",
-    });
-
-    expect(result).toBe(existing);
-    expect(persistence.markedUnderReview).toBeNull();
-  });
-
-  it("requiere motivo y no reabre una verificacion resuelta", async () => {
-    const persistence = new MemoryVerificationPersistence();
-    await expect(new MarkTransactionVerificationUnderReview(persistence).execute({
-      verificationId: "verification-1", administratorId: "admin-1", reason: " ",
-    })).rejects.toMatchObject({ code: "REVIEW_REASON_REQUIRED" });
-
-    persistence.decision = decisionContext({ verification: verification({ status: VerificationStatus.APPROVED }) });
-    await expect(new MarkTransactionVerificationUnderReview(persistence).execute({
-      verificationId: "verification-1", administratorId: "admin-1", reason: "Reabrir",
-    })).rejects.toMatchObject({ code: "VERIFICATION_ALREADY_RESOLVED" });
-  });
-});
-
 describe("UploadPaymentReceipt", () => {
-  it("permite regularizar un pago rechazado sin ejecutar OCR implicitamente", async () => {
-    let saved: Parameters<import("../src/modules/recharges/application/ports/transaction-verification.ports").PaymentReceiptPersistencePort["saveUploadedReceipt"]>[0] | null = null;
-    const persistence = {
-      loadPaymentForReceipt: async () => ({ id: "payment-1", clientId: "client-1", status: "REJECTED", version: 4 }),
-      saveUploadedReceipt: async (input: NonNullable<typeof saved>) => {
-        saved = input;
-        return { ...input.receipt, paymentId: input.paymentId, status: "LOADED" as const, version: 0 };
+  const file = { originalName: "new.png", mimeType: "image/png", size: 10, buffer: Buffer.from("image") };
+  const stored = { id: "receipt-new", originalName: "new.png", mimeType: "image/png", size: 10, url: "/receipts/new.png", checksum: "sha-new" };
+
+  function memoryReceipts(payments: PaymentForReceipt[]) {
+    const state: { saved: Parameters<PaymentReceiptPersistencePort["saveUploadedReceipt"]>[0] | null } = { saved: null };
+    const persistence: PaymentReceiptPersistencePort = {
+      loadPaymentsForReceipt: async (ids) => payments.filter((payment) => ids.includes(payment.id)),
+      saveUploadedReceipt: async (input) => {
+        state.saved = input;
+        return { ...input.receipt, status: "LOADED" as const, version: 0 };
       },
     };
-    const process = vi.fn().mockResolvedValue({
-      id: "receipt-new", originalName: "new.png", mimeType: "image/png", size: 10,
-      url: "/receipts/new.png", checksum: "sha-new",
-    });
-    const result = await new UploadPaymentReceipt(persistence, { process }).execute({
-      paymentId: "payment-1", clientId: "client-1",
-      file: { originalName: "new.png", mimeType: "image/png", size: 10, buffer: Buffer.from("image") },
-    });
+    return { persistence, state };
+  }
+  const postpaid = (id: string, overrides: Partial<PaymentForReceipt> = {}): PaymentForReceipt =>
+    ({ id, clientId: "client-1", accountType: AccountType.POSTPAID, status: "IN_CREDIT", version: 1, ...overrides });
+
+  it("permite regularizar un pago rechazado sin ejecutar OCR implicitamente", async () => {
+    const { persistence, state } = memoryReceipts([{ id: "payment-1", clientId: "client-1", accountType: AccountType.PREPAID, status: "REJECTED", version: 4 }]);
+    const process = vi.fn().mockResolvedValue(stored);
+    const result = await new UploadPaymentReceipt(persistence, { process }).execute({ paymentIds: ["payment-1"], clientId: "client-1", file });
 
     expect(result).toMatchObject({ id: "receipt-new", status: "LOADED" });
-    expect(saved).toMatchObject({ paymentId: "payment-1", expectedPaymentVersion: 4 });
+    expect(state.saved).toMatchObject({ clientId: "client-1", payments: [{ id: "payment-1", expectedVersion: 4 }] });
     expect(process).toHaveBeenCalledOnce();
   });
 
   it("rechaza comprobantes adicionales para un pago confirmado antes de almacenar el archivo", async () => {
+    const { persistence } = memoryReceipts([postpaid("payment-1", { accountType: AccountType.PREPAID, status: "PAID" })]);
     const process = vi.fn();
-    const useCase = new UploadPaymentReceipt({
-      loadPaymentForReceipt: async () => ({ id: "payment-1", clientId: "client-1", status: "PAID", version: 1 }),
-      saveUploadedReceipt: async () => { throw new Error("unexpected"); },
-    }, { process });
-    await expect(useCase.execute({
-      paymentId: "payment-1", clientId: "client-1",
-      file: { originalName: "new.png", mimeType: "image/png", size: 10, buffer: Buffer.from("image") },
-    })).rejects.toMatchObject({ code: "PAYMENT_ALREADY_CONFIRMED" });
+    await expect(new UploadPaymentReceipt(persistence, { process }).execute({ paymentIds: ["payment-1"], clientId: "client-1", file }))
+      .rejects.toMatchObject({ code: "PAYMENT_ALREADY_CONFIRMED" });
     expect(process).not.toHaveBeenCalled();
+  });
+
+  it("una transferencia cubre varias recargas pospago del mismo cliente, en el orden pedido", async () => {
+    const { persistence, state } = memoryReceipts([postpaid("payment-1"), postpaid("payment-2", { status: "OVERDUE", version: 7 })]);
+    await new UploadPaymentReceipt(persistence, { process: vi.fn().mockResolvedValue(stored) })
+      .execute({ paymentIds: ["payment-2", "payment-1"], clientId: "client-1", file });
+    expect(state.saved?.payments).toEqual([{ id: "payment-2", expectedVersion: 7 }, { id: "payment-1", expectedVersion: 1 }]);
+  });
+
+  it.each([
+    ["un prepago en el grupo", [postpaid("payment-1"), postpaid("payment-2", { accountType: AccountType.PREPAID })], "GROUPED_PAYMENT_POSTPAID_ONLY"],
+    ["pagos de dos clientes", [postpaid("payment-1"), postpaid("payment-2", { clientId: "client-2" })], "PAYMENTS_FROM_DIFFERENT_CLIENTS"],
+    ["un pago ya en otra transferencia abierta", [postpaid("payment-1"), postpaid("payment-2", { status: "UNDER_REVIEW" })], "PAYMENT_DOES_NOT_ACCEPT_RECEIPT"],
+  ])("rechaza %s sin guardar el archivo", async (_case, payments, code) => {
+    const { persistence, state } = memoryReceipts(payments);
+    const process = vi.fn();
+    await expect(new UploadPaymentReceipt(persistence, { process }).execute({ paymentIds: ["payment-1", "payment-2"], file }))
+      .rejects.toMatchObject({ code, status: 409 });
+    expect(process).not.toHaveBeenCalled();
+    expect(state.saved).toBeNull();
+  });
+
+  it("rechaza un pago repetido, uno inexistente y uno ajeno", async () => {
+    const { persistence } = memoryReceipts([postpaid("payment-1"), postpaid("payment-2")]);
+    const upload = new UploadPaymentReceipt(persistence, { process: vi.fn() });
+    await expect(upload.execute({ paymentIds: ["payment-1", "payment-1"], file })).rejects.toMatchObject({ code: "PAYMENT_REPEATED" });
+    await expect(upload.execute({ paymentIds: ["payment-1", "payment-9"], file })).rejects.toMatchObject({ code: "PAYMENT_NOT_FOUND" });
+    await expect(upload.execute({ paymentIds: ["payment-1"], clientId: "client-2", file })).rejects.toMatchObject({ code: "PAYMENT_NOT_OWNED" });
+    await expect(upload.execute({ paymentIds: [], file })).rejects.toMatchObject({ code: "PAYMENT_REQUIRED" });
   });
 });

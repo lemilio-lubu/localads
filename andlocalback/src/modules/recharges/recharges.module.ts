@@ -39,7 +39,6 @@ import {
 import { ApproveTransactionVerification } from "./application/use-cases/approve-transaction-verification";
 import { ProcessTransactionReceiptOcr } from "./application/use-cases/process-transaction-receipt-ocr";
 import { RejectTransactionVerification } from "./application/use-cases/reject-transaction-verification";
-import { MarkTransactionVerificationUnderReview } from "./application/use-cases/mark-transaction-verification-under-review";
 import { UploadPaymentReceipt } from "./application/use-cases/upload-payment-receipt";
 import { StartTransactionRecharge } from "./application/use-cases/start-transaction-recharge";
 import { CompleteTransactionDetail } from "./application/use-cases/complete-transaction-detail";
@@ -254,12 +253,6 @@ import { R2ReceiptProcessor } from "./infrastructure/services/r2-receipt-process
       inject: [TRANSACTION_VERIFICATION_PERSISTENCE, VERIFICATION_REALTIME_PUBLISHER],
       useFactory: (persistence: TransactionVerificationPersistencePort, realtime: VerificationRealtimePublisher) =>
         new RejectTransactionVerification(persistence, undefined, realtime),
-    },
-    {
-      provide: MarkTransactionVerificationUnderReview,
-      inject: [TRANSACTION_VERIFICATION_PERSISTENCE, VERIFICATION_REALTIME_PUBLISHER],
-      useFactory: (persistence: TransactionVerificationPersistencePort, realtime: VerificationRealtimePublisher) =>
-        new MarkTransactionVerificationUnderReview(persistence, undefined, realtime),
     },
     {
       provide: UploadPaymentReceipt,

@@ -24,13 +24,13 @@ describe("verificaciones de pago · quien decide", () => {
     expect(rolesOf("approve")).toEqual(["ADMIN", "GESTOR"]);
   });
 
-  it("el gestor instruye, tria y rechaza", () => {
+  it("el gestor relee el comprobante y rechaza", () => {
     expect(rolesOf("processOrRetryOcr")).toContain("GESTOR");
-    expect(rolesOf("review")).toContain("GESTOR");
     expect(rolesOf("reject")).toContain("GESTOR");
   });
 
   it("subir el comprobante sigue siendo del cliente", () => {
     expect(rolesOf("addPaymentReceipt")).toEqual(["CLIENT"]);
+    expect(rolesOf("addGroupedPaymentReceipt")).toEqual(["CLIENT"]);
   });
 });
