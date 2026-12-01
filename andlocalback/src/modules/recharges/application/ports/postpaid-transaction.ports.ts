@@ -19,7 +19,9 @@ export type PostpaidRechargeContext = Readonly<{
     creditDays: number;
     creditLimit: MonetaryAmount;
     creditUsed: MonetaryAmount;
-    /* Pagos propios ya vencidos: mientras haya alguno no se concede más crédito. */
+    /* Deudas propias con la fecha límite pasada y sin pagar, estén en crédito,
+       vencidas o en revisión: mientras haya alguna no se concede más crédito.
+       Contar la revisión evita que subir un comprobante esquive el bloqueo. */
     overduePayments: number;
   }> | null;
   pautas: readonly Pauta[];
@@ -38,7 +40,8 @@ export type PostpaidTransactionRecord = Readonly<{
  * transaction, all its details and its payment obligation.
  */
 export interface PostpaidTransactionPersistencePort {
-  loadPostpaidContext(accountId: string): Promise<PostpaidRechargeContext>;
+  /* asOf: la hora con la que se decide qué deudas ya pasaron su fecha límite. */
+  loadPostpaidContext(accountId: string, asOf: Date): Promise<PostpaidRechargeContext>;
   findPostpaidByIdempotencyKey(clientId: string, idempotencyKey: string): Promise<PostpaidTransactionView | null>;
   savePostpaid(record: PostpaidTransactionRecord): Promise<PostpaidTransactionView>;
   /* clientIds: los clientes de los pagos marcados, para avisar a sus pantallas. */

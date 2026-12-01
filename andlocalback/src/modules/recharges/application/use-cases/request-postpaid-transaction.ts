@@ -42,7 +42,10 @@ export class RequestPostpaidTransaction {
       this.assertRequiredText(command.clientId, "CLIENT_REQUIRED", "El cliente no puede estar vacio");
     }
 
-    const context = await this.persistence.loadPostpaidContext(command.accountId);
+    /* Una sola hora para todo el pedido: con ella se cuentan las deudas
+       vencidas y se fechan la recarga y su vencimiento. */
+    const createdAt = this.clock();
+    const context = await this.persistence.loadPostpaidContext(command.accountId, createdAt);
     if (!context.account) throw new ApplicationError("ACCOUNT_NOT_FOUND", "La cuenta no existe", 404);
     if (!context.client) throw new ApplicationError("CLIENT_NOT_FOUND", "El cliente no existe", 404);
     if (context.account.clientId !== context.client.id) {
@@ -90,7 +93,6 @@ export class RequestPostpaidTransaction {
       throw new ApplicationError("DUPLICATE_PAUTA", "Una pauta o plataforma no puede repetirse en la misma transaccion");
     }
 
-    const createdAt = this.clock();
     const transactionId = this.ids.generate();
     const transaction = Transaction.create({
       id: transactionId,

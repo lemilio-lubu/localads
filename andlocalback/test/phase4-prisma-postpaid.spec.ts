@@ -90,7 +90,17 @@ describe("persistencia POSTPAGO fase 4", () => {
   });
 
   it("el contexto cuenta los pagos vencidos de la cuenta", async () => {
-    expect((await postpaid.loadPostpaidContext(accountId)).account?.overduePayments).toBe(1);
+    expect((await postpaid.loadPostpaidContext(accountId, new Date("2026-09-10T00:00:00.000Z"))).account?.overduePayments).toBe(1);
+  });
+
+  it("una deuda pasada de fecha sigue bloqueando aunque su comprobante esté en revisión", async () => {
+    /* Subir un comprobante deja el pago en revisión y lo saca de OVERDUE; si el
+       bloqueo mirara el estado, un comprobante falso lo esquivaría. */
+    await prisma.payment.update({ where: { id: "payment-first" }, data: { status: "UNDER_REVIEW" } });
+
+    expect((await postpaid.loadPostpaidContext(accountId, new Date("2026-09-10T00:00:00.000Z"))).account?.overduePayments).toBe(1);
+    // La misma deuda antes de su fecha límite no bloquea.
+    expect((await postpaid.loadPostpaidContext(accountId, new Date("2026-08-31T00:00:00.000Z"))).account?.overduePayments).toBe(0);
   });
 
   it("aprobar el comprobante POSTPAGO libera credito una vez sin regresar la recarga", async () => {
@@ -100,6 +110,8 @@ describe("persistencia POSTPAGO fase 4", () => {
 
     expect((await prisma.payment.findUnique({ where: { id: "payment-first" } }))?.status).toBe("PAID");
     expect((await prisma.account.findUnique({ where: { id: accountId } }))?.creditUsed?.toFixed(2)).toBe("0.00");
+    // Pagada, la deuda deja de bloquear aunque su fecha ya pasó.
+    expect((await postpaid.loadPostpaidContext(accountId, new Date("2026-09-10T00:00:00.000Z"))).account?.overduePayments).toBe(0);
     expect((await prisma.rechargeTransaction.findUnique({ where: { id: "transaction-first" } }))?.rechargeStatus).toBe("COMPLETED");
     expect((await prisma.transactionDetail.findFirst({ where: { transactionId: "transaction-first" } }))?.status).toBe("COMPLETED");
     await expect(verification.approveAtomically({ context, administratorId: "admin", notes: null, decidedAt: new Date() }))
@@ -118,6 +130,9 @@ describe("persistencia POSTPAGO fase 4", () => {
     await verification.rejectAtomically({ context, administratorId: "admin", reason: "invalido", decidedAt: new Date("2026-09-10T00:00:00.000Z") });
 
     expect((await prisma.payment.findUnique({ where: { id: "payment-reject" } }))?.status).toBe("IN_CREDIT");
+    // En crédito y antes de su fecha límite: no bloquea; pasada la fecha, sí.
+    expect((await postpaid.loadPostpaidContext(accountId, new Date("2026-09-10T00:00:00.000Z"))).account?.overduePayments).toBe(0);
+    expect((await postpaid.loadPostpaidContext(accountId, new Date("2026-10-11T00:00:00.000Z"))).account?.overduePayments).toBe(1);
     expect((await prisma.rechargeTransaction.findUnique({ where: { id: "transaction-reject" } }))?.rechargeStatus).toBe("PROCESSING");
     expect((await prisma.account.findUnique({ where: { id: accountId } }))?.creditUsed?.toFixed(2)).toBe("132.25");
   });
