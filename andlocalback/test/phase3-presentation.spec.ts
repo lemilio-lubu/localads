@@ -7,12 +7,11 @@ import { TransactionReceiptOcrDispatcher } from "../src/modules/recharges/applic
 import { ApproveTransactionVerification } from "../src/modules/recharges/application/use-cases/approve-transaction-verification";
 import { ProcessTransactionReceiptOcr } from "../src/modules/recharges/application/use-cases/process-transaction-receipt-ocr";
 import { RejectTransactionVerification } from "../src/modules/recharges/application/use-cases/reject-transaction-verification";
-import { MarkTransactionVerificationUnderReview } from "../src/modules/recharges/application/use-cases/mark-transaction-verification-under-review";
 import { UploadPaymentReceipt } from "../src/modules/recharges/application/use-cases/upload-payment-receipt";
+import { ApplicationError } from "../src/common/errors/application.error";
 import {
   ApproveTransactionVerificationDto,
   RejectTransactionVerificationDto,
-  ReviewTransactionVerificationDto,
 } from "../src/modules/recharges/presentation/dto/transaction-verification-decision.dto";
 import { TransactionVerificationsController } from "../src/modules/recharges/presentation/transaction-verifications.controller";
 import { ROLES_KEY } from "../src/modules/auth/auth.decorators";
@@ -35,13 +34,6 @@ describe("Fase 3 - DTO de decisiones administrativas", () => {
     const dto = plainToInstance(RejectTransactionVerificationDto, { administratorId: "admin-001" });
     expect(await validate(dto)).not.toEqual([]);
   });
-
-  it("exige un motivo válido para enviar a revisión", async () => {
-    const missing = plainToInstance(ReviewTransactionVerificationDto, { administratorId: "admin-001" });
-    const tooLong = plainToInstance(ReviewTransactionVerificationDto, { reason: "x".repeat(501) });
-    expect(await validate(missing)).not.toEqual([]);
-    expect(await validate(tooLong)).not.toEqual([]);
-  });
 });
 
 describe("Fase 3 - TransactionVerificationsController", () => {
@@ -49,7 +41,6 @@ describe("Fase 3 - TransactionVerificationsController", () => {
     const processOcr = { execute: vi.fn(async () => ({ id: "verification-001" })) };
     const approve = { execute: vi.fn(async () => ({ status: "APROBADA" })) };
     const reject = { execute: vi.fn(async () => ({ status: "RECHAZADA" })) };
-    const review = { execute: vi.fn(async () => ({ status: "EN_REVISION" })) };
     const upload = { execute: vi.fn(async () => ({ id: "receipt-002", status: "LOADED" })) };
     const dispatcher = { dispatch: vi.fn() };
     const controller = new TransactionVerificationsController(
@@ -58,11 +49,9 @@ describe("Fase 3 - TransactionVerificationsController", () => {
       reject as unknown as RejectTransactionVerification,
       upload as unknown as UploadPaymentReceipt,
       dispatcher as unknown as TransactionReceiptOcrDispatcher,
-      {} as never,
-      review as unknown as MarkTransactionVerificationUnderReview,
       sinRecorte,
     );
-    return { controller, processOcr, approve, reject, review, upload, dispatcher };
+    return { controller, processOcr, approve, reject, upload, dispatcher };
   }
 
   it("expone procesamiento/reintento OCR por receiptId", async () => {
@@ -91,33 +80,11 @@ describe("Fase 3 - TransactionVerificationsController", () => {
     });
   });
 
-  it("mapea la revisión con el administrador autenticado y conserva el flujo de rechazo legado", async () => {
-    const { controller, review, reject } = setup();
-    await controller.review(
-      "verification-001",
-      { administratorId: "admin-body", reason: "El banco no se pudo identificar" },
-      { userId: "admin-session", username: "admin", role: "ADMIN", clientId: null, accountId: null, accountType: null },
-    );
-    expect(review.execute).toHaveBeenCalledWith({
-      verificationId: "verification-001",
-      administratorId: "admin-session",
-      reason: "El banco no se pudo identificar",
-    });
-    expect(reject.execute).not.toHaveBeenCalled();
-  });
-
-  /* La decision la comparten admin y gestor; lo que los separa es la cartera,
-     comprobada en el metodo antes de invocar el caso de uso. El cliente sigue
-     fuera. */
-  it("restringe la transición a revisión a los roles del portal administrativo", () => {
-    expect(Reflect.getMetadata(ROLES_KEY, TransactionVerificationsController.prototype.review)).toEqual(["ADMIN", "GESTOR"]);
-  });
-
   it("una verificación fuera de la cartera del gestor no llega al caso de uso", async () => {
     const { controller, approve } = setup();
     const gestor = { ...administrador, userId: "gestor-1", username: "gestor", role: "GESTOR" as const };
     const ajena = new TransactionVerificationsController(
-      {} as never, approve as never, {} as never, {} as never, {} as never, {} as never, {} as never,
+      {} as never, approve as never, {} as never, {} as never, {} as never,
       new AssertManagerScope({ ownsTransaction: async () => false, ownsVerification: async () => false, ownsActivationRequest: async () => false, ownsReceipt: async () => false, managerOfClient: async () => null, managerOfAccount: async () => null }),
     );
     await expect(ajena.approve("verification-ajena", { administratorId: "gestor-1" }, gestor))
@@ -136,7 +103,8 @@ describe("Fase 3 - TransactionVerificationsController", () => {
     } as Express.Multer.File;
     await controller.addPaymentReceipt("payment-001", file);
     expect(upload.execute).toHaveBeenCalledWith({
-      paymentId: "payment-001",
+      paymentIds: ["payment-001"],
+      clientId: undefined,
       file: {
         originalName: "pago.pdf",
         mimeType: "application/pdf",
@@ -145,6 +113,27 @@ describe("Fase 3 - TransactionVerificationsController", () => {
       },
     });
     expect(dispatcher.dispatch).toHaveBeenCalledWith("receipt-002");
+  });
+
+  const cliente = { userId: "user-1", username: "cliente", role: "CLIENT" as const, clientId: "client-1", accountId: "account-1", accountType: "POSTPAGO" };
+  const evidencia = { originalname: "pago.png", mimetype: "image/png", size: 20, buffer: Buffer.from("png") } as Express.Multer.File;
+
+  it("el pago agrupado lee los pagos repetidos del formulario y pasa el cliente del token", async () => {
+    const { controller, upload, dispatcher } = setup();
+    await controller.addGroupedPaymentReceipt(["payment-1", " ", "payment-2"], evidencia, cliente);
+    expect(upload.execute).toHaveBeenCalledWith(expect.objectContaining({ paymentIds: ["payment-1", "payment-2"], clientId: "client-1" }));
+    expect(dispatcher.dispatch).toHaveBeenCalledWith("receipt-002");
+
+    await controller.addGroupedPaymentReceipt("payment-3", evidencia, cliente);
+    expect(upload.execute).toHaveBeenLastCalledWith(expect.objectContaining({ paymentIds: ["payment-3"] }));
+    await expect(controller.addGroupedPaymentReceipt(undefined, evidencia, cliente)).rejects.toMatchObject({ code: "PAYMENT_REQUIRED" });
+  });
+
+  it.each(["PAYMENT_NOT_FOUND", "PAYMENT_NOT_OWNED"])("responde 403 sin revelar si el pago existe (%s)", async (code) => {
+    const { controller, upload, dispatcher } = setup();
+    upload.execute.mockRejectedValueOnce(new ApplicationError(code, "x", 404));
+    await expect(controller.addPaymentReceipt("payment-ajeno", evidencia, cliente)).rejects.toMatchObject({ status: 403 });
+    expect(dispatcher.dispatch).not.toHaveBeenCalled();
   });
 
   it("rechaza la carga sin archivo antes de tocar aplicacion", async () => {

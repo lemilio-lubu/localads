@@ -110,7 +110,7 @@ describe("Fase 13 - alcance del gestor contra la base", () => {
       if (clientId === own.id) mineTransaction = transaction.id;
       const payment = await prisma.payment.create({ data: { transactionId: transaction.id, status: "PENDING", expectedAmount: 132.25 } });
       const receipt = await prisma.paymentReceipt.create({ data: { clientId, allocations: { create: { paymentId: payment.id, amount: 132.25 } }, originalName: "r.png", mimeType: "image/png", size: 10, url: `/receipts/${randomUUID()}`, checksum: randomUUID(), status: "PROCESSED" } });
-      await prisma.transactionVerification.create({ data: { transactionId: transaction.id, paymentId: payment.id, receiptId: receipt.id, status: "UNDER_REVIEW", expectedAmount: 132.25, issues: "[]" } });
+      await prisma.transactionVerification.create({ data: { receiptId: receipt.id, status: "UNDER_REVIEW", expectedAmount: 132.25, issues: "[]" } });
       await prisma.campaignActivationRequest.create({ data: { clientId, platform: "GOOGLE", status: "PENDING", requesterName: "Quien sea", phone: "0999", externalAccountId: randomUUID(), firstRechargeAmount: 50, activeRequestKey: randomUUID() } });
     }
   });
@@ -170,8 +170,8 @@ describe("Fase 13 - alcance del gestor contra la base", () => {
   it("la comprobacion de pertenencia distingue lo propio de lo ajeno", async () => {
     const ownership = new PrismaManagerScopeRepository(prisma as PrismaService);
     const foreignTransaction = await prisma.rechargeTransaction.findFirstOrThrow({ where: { clientId: foreign } });
-    const ownVerification = await prisma.transactionVerification.findFirstOrThrow({ where: { transaction: { is: { clientId: mine } } } });
-    const foreignVerification = await prisma.transactionVerification.findFirstOrThrow({ where: { transaction: { is: { clientId: foreign } } } });
+    const ownVerification = await prisma.transactionVerification.findFirstOrThrow({ where: { receipt: { is: { clientId: mine } } } });
+    const foreignVerification = await prisma.transactionVerification.findFirstOrThrow({ where: { receipt: { is: { clientId: foreign } } } });
     const foreignReceipt = await prisma.paymentReceipt.findFirstOrThrow({ where: { clientId: foreign } });
     const foreignRequest = await prisma.campaignActivationRequest.findFirstOrThrow({ where: { clientId: foreign } });
 

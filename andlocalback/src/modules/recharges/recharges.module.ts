@@ -39,7 +39,6 @@ import {
 import { ApproveTransactionVerification } from "./application/use-cases/approve-transaction-verification";
 import { ProcessTransactionReceiptOcr } from "./application/use-cases/process-transaction-receipt-ocr";
 import { RejectTransactionVerification } from "./application/use-cases/reject-transaction-verification";
-import { MarkTransactionVerificationUnderReview } from "./application/use-cases/mark-transaction-verification-under-review";
 import { UploadPaymentReceipt } from "./application/use-cases/upload-payment-receipt";
 import { StartTransactionRecharge } from "./application/use-cases/start-transaction-recharge";
 import { CompleteTransactionDetail } from "./application/use-cases/complete-transaction-detail";
@@ -56,6 +55,7 @@ import { GetRechargeContext } from "./application/use-cases/get-recharge-context
 import { GetMyTransactionDetail } from "./application/use-cases/get-my-transaction-detail";
 import { GetMyTransactions } from "./application/use-cases/get-my-transactions";
 import { GetWalletOverview } from "./application/use-cases/get-wallet-overview";
+import { GetMyPayablePayments } from "./application/use-cases/get-my-payable-payments";
 import { ListAdminTransactions } from "./application/use-cases/list-admin-transactions";
 import { ListVerifications } from "./application/use-cases/list-verifications";
 import { PHASE7_QUERY_PORT, Phase7QueryPort } from "./application/ports/phase7-query.ports";
@@ -256,12 +256,6 @@ import { R2ReceiptProcessor } from "./infrastructure/services/r2-receipt-process
         new RejectTransactionVerification(persistence, undefined, realtime),
     },
     {
-      provide: MarkTransactionVerificationUnderReview,
-      inject: [TRANSACTION_VERIFICATION_PERSISTENCE, VERIFICATION_REALTIME_PUBLISHER],
-      useFactory: (persistence: TransactionVerificationPersistencePort, realtime: VerificationRealtimePublisher) =>
-        new MarkTransactionVerificationUnderReview(persistence, undefined, realtime),
-    },
-    {
       provide: UploadPaymentReceipt,
       inject: [PAYMENT_RECEIPT_PERSISTENCE, RECEIPT_PROCESSOR],
       useFactory: (persistence: PaymentReceiptPersistencePort, processor: ReceiptProcessor) =>
@@ -325,6 +319,7 @@ import { R2ReceiptProcessor } from "./infrastructure/services/r2-receipt-process
       GetMyPautas,
       GetRechargeContext,
       GetWalletOverview,
+      GetMyPayablePayments,
       GetMyTransactions,
       GetMyTransactionDetail,
       ListAdminTransactions,

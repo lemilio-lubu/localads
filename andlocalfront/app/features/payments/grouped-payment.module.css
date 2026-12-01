@@ -1,0 +1,24 @@
+/* La deuda va encima de la lista: lo primero que lee quien entra a pagar. */
+.summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-3); border-radius: var(--radius-card); background: var(--color-surface-muted); padding: var(--space-2) var(--space-3); }
+.debt { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-2); margin: 0; color: var(--color-text); font-size: var(--font-size-body); }
+.debt strong { font-size: var(--font-size-card-title); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.actions { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.overdue { color: var(--color-danger); }
+.muted { color: var(--color-text-muted); }
+
+.modal { width: min(560px, 100%); }
+.modal h2 { margin: 0; font-size: var(--font-size-title); }
+.lead { margin: var(--space-1) 0 var(--space-3); color: var(--color-text-muted); font-size: var(--font-size-body-sm); }
+.listHeader { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: var(--space-1); color: var(--color-text-muted); font-size: var(--font-size-caption); }
+.list { display: grid; gap: var(--space-half); margin: 0 0 var(--space-3); padding: 0; list-style: none; }
+/* Código y vencimiento a la izquierda, el importe alineado a la derecha: se
+   comparan importes de un vistazo. */
+.row { width: 100%; border-radius: var(--radius-control); background: var(--color-surface); padding: var(--space-1) var(--space-2); }
+.row > span:last-child { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr) max-content; column-gap: var(--space-2); }
+.code { overflow: hidden; color: var(--color-text); font-size: var(--font-size-body-sm); text-overflow: ellipsis; text-transform: lowercase; white-space: nowrap; }
+.due { grid-column: 1; color: var(--color-text-muted); font-size: var(--font-size-caption); }
+.amount { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.total { display: flex; align-items: baseline; justify-content: space-between; margin: 0 0 var(--space-3); border-top: 1px solid var(--color-border); padding-top: var(--space-2); }
+.total strong { color: var(--color-brand); font-size: var(--font-size-card-title); font-variant-numeric: tabular-nums; }
+.upload { display: grid; justify-items: center; gap: var(--space-1); margin-top: var(--space-3); color: var(--color-text-muted); font-size: var(--font-size-caption); }
+.error { color: var(--color-danger); }

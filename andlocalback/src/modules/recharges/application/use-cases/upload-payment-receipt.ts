@@ -1,6 +1,7 @@
 import { ApplicationError } from "../../../../common/errors/application.error";
+import { DomainError } from "../../domain/core/domain-error";
+import { ReceiptAllocationPolicy } from "../../domain/policies/receipt-allocation.policy";
 import { ReceiptUpload } from "../../domain/recharge.types";
-import { TransactionPaymentStatus } from "../../domain/model/domain-status";
 import { ReceiptProcessor } from "../ports/recharge.ports";
 import {
   PaymentReceiptPersistencePort,
@@ -8,7 +9,8 @@ import {
 } from "../ports/transaction-verification.ports";
 
 export type UploadPaymentReceiptCommand = Readonly<{
-  paymentId: string;
+  /* Uno o varios pagos; varios solo en pospago (ReceiptAllocationPolicy). */
+  paymentIds: readonly string[];
   /** Future authenticated principal; optional only for the temporary demo adapter. */
   clientId?: string;
   file: ReceiptUpload;
@@ -19,35 +21,35 @@ export class UploadPaymentReceipt {
   constructor(
     private readonly persistence: PaymentReceiptPersistencePort,
     private readonly receiptProcessor: ReceiptProcessor,
+    private readonly policy = new ReceiptAllocationPolicy(),
   ) {}
 
   async execute(command: UploadPaymentReceiptCommand): Promise<TransactionReceiptSnapshot> {
-    this.assertRequired(command.paymentId, "PAYMENT_REQUIRED", "El pago es obligatorio");
+    const paymentIds = (command.paymentIds ?? []).map((id) => (typeof id === "string" ? id.trim() : ""));
+    if (paymentIds.length === 0 || paymentIds.some((id) => id.length === 0)) {
+      throw new ApplicationError("PAYMENT_REQUIRED", "El pago es obligatorio");
+    }
     if (command.clientId !== undefined) {
       this.assertRequired(command.clientId, "CLIENT_REQUIRED", "El cliente no puede estar vacio");
     }
-    const payment = await this.persistence.loadPaymentForReceipt(command.paymentId);
-    if (!payment) throw new ApplicationError("PAYMENT_NOT_FOUND", "El pago no existe", 404);
-    if (command.clientId !== undefined && payment.clientId !== command.clientId) {
+    const payments = await this.persistence.loadPaymentsForReceipt([...new Set(paymentIds)]);
+    if (payments.length !== new Set(paymentIds).size) throw new ApplicationError("PAYMENT_NOT_FOUND", "El pago no existe", 404);
+    if (command.clientId !== undefined && payments.some((payment) => payment.clientId !== command.clientId)) {
       throw new ApplicationError("PAYMENT_NOT_OWNED", "El pago no pertenece al cliente", 409);
     }
-    const allowed = new Set<string>([
-      TransactionPaymentStatus.PENDING,
-      TransactionPaymentStatus.IN_CREDIT,
-      TransactionPaymentStatus.REJECTED,
-      TransactionPaymentStatus.OVERDUE,
-    ]);
-    if (!allowed.has(payment.status)) {
-      const code = payment.status === TransactionPaymentStatus.PAID
-        ? "PAYMENT_ALREADY_CONFIRMED"
-        : "PAYMENT_DOES_NOT_ACCEPT_RECEIPT";
-      throw new ApplicationError(code, "El pago no admite otro comprobante", 409);
+    const byId = new Map(payments.map((payment) => [payment.id, payment]));
+    const ordered = paymentIds.map((id) => byId.get(id)!);
+    try {
+      this.policy.assertCanCover(ordered);
+    } catch (error) {
+      if (error instanceof DomainError) throw new ApplicationError(error.code, error.message, 409);
+      throw error;
     }
 
     const stored = await this.receiptProcessor.process(command.file);
     return this.persistence.saveUploadedReceipt({
-      paymentId: payment.id,
-      expectedPaymentVersion: payment.version,
+      clientId: ordered[0]!.clientId,
+      payments: ordered.map((payment) => ({ id: payment.id, expectedVersion: payment.version })),
       receipt: {
         id: stored.id,
         originalName: stored.originalName,

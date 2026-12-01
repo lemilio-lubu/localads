@@ -6,18 +6,15 @@ import { TransactionReceiptOcrDispatcher } from "../application/services/transac
 import { ApproveTransactionVerification } from "../application/use-cases/approve-transaction-verification";
 import { ProcessTransactionReceiptOcr } from "../application/use-cases/process-transaction-receipt-ocr";
 import { RejectTransactionVerification } from "../application/use-cases/reject-transaction-verification";
-import { MarkTransactionVerificationUnderReview } from "../application/use-cases/mark-transaction-verification-under-review";
 import { UploadPaymentReceipt } from "../application/use-cases/upload-payment-receipt";
 import { ApplicationErrorFilter } from "./application-error.filter";
 import { scopeFor } from "../../../common/access/manager-scope";
 import { AssertManagerScope } from "../application/ports/manager-scope.ports";
 import { CurrentUser, Roles } from "../../auth/auth.decorators";
 import { AuthPrincipal } from "../../auth/auth.types";
-import { PrismaService } from "../../../database/prisma.service";
 import {
   ApproveTransactionVerificationDto,
   RejectTransactionVerificationDto,
-  ReviewTransactionVerificationDto,
 } from "./dto/transaction-verification-decision.dto";
 
 @Controller()
@@ -29,8 +26,6 @@ export class TransactionVerificationsController {
     private readonly rejectVerification: RejectTransactionVerification,
     private readonly uploadReceipt: UploadPaymentReceipt,
     private readonly ocrDispatcher: TransactionReceiptOcrDispatcher,
-    private readonly database: PrismaService,
-    private readonly markVerificationUnderReview: MarkTransactionVerificationUnderReview,
     private readonly scope: AssertManagerScope,
   ) {}
 
@@ -74,22 +69,6 @@ export class TransactionVerificationsController {
     return this.rejectVerification.execute({ verificationId, reason: body.reason, administratorId: user?.userId ?? body.administratorId });
   }
 
-  @Patch("transaction-verifications/:verificationId/review")
-  @Roles("ADMIN", "GESTOR")
-  @HttpCode(HttpStatus.OK)
-  async review(
-    @Param("verificationId") verificationId: string,
-    @Body() body: ReviewTransactionVerificationDto,
-    @CurrentUser() user?: AuthPrincipal,
-  ) {
-    if (user) await this.scope.verification(verificationId, scopeFor(user));
-    return this.markVerificationUnderReview.execute({
-      verificationId,
-      reason: body.reason,
-      administratorId: user?.userId ?? body.administratorId,
-    });
-  }
-
   @Post("payments/:paymentId/receipts")
   @Roles("CLIENT")
   @UseInterceptors(FileInterceptor("receipt", receiptUploadOptions))
@@ -98,19 +77,45 @@ export class TransactionVerificationsController {
     @UploadedFile() file?: Express.Multer.File,
     @CurrentUser() user?: AuthPrincipal,
   ) {
+    return this.storeReceipt([paymentId], file, user);
+  }
+
+  /* Una transferencia que paga varias recargas pospago del mismo cliente. El
+     formulario repite el campo paymentIds una vez por pago. */
+  @Post("payment-receipts")
+  @Roles("CLIENT")
+  @UseInterceptors(FileInterceptor("receipt", receiptUploadOptions))
+  async addGroupedPaymentReceipt(
+    @Body("paymentIds") paymentIds: unknown,
+    @UploadedFile() file?: Express.Multer.File,
+    @CurrentUser() user?: AuthPrincipal,
+  ) {
+    const ids = (Array.isArray(paymentIds) ? paymentIds : [paymentIds])
+      .filter((id): id is string => typeof id === "string" && id.trim().length > 0);
+    if (ids.length === 0) throw new ApplicationError("PAYMENT_REQUIRED", "Elige al menos un pago");
+    return this.storeReceipt(ids, file, user);
+  }
+
+  /* La pertenencia la decide el caso de uso con el cliente del token: un pago
+     ajeno se rechaza antes de guardar el archivo. */
+  private async storeReceipt(paymentIds: readonly string[], file: Express.Multer.File | undefined, user: AuthPrincipal | undefined) {
     if (!file) throw new ApplicationError("RECEIPT_REQUIRED", "Debes adjuntar un comprobante valido");
-    if (user) {
-      const payment = await this.database.payment.findUnique({ where: { id: paymentId }, select: { transaction: { select: { clientId: true } } } });
-      if (!user.clientId || payment?.transaction.clientId !== user.clientId) throw new ForbiddenException("No puedes cargar comprobantes para este pago");
-    }
+    if (user && !user.clientId) throw new ForbiddenException("No puedes cargar comprobantes para este pago");
     const receipt = await this.uploadReceipt.execute({
-      paymentId,
+      paymentIds,
+      clientId: user?.clientId ?? undefined,
       file: {
         originalName: file.originalname,
         mimeType: file.mimetype,
         size: file.size,
         buffer: file.buffer,
       },
+    }).catch((error: unknown) => {
+      /* Mismo 403 para un pago inexistente y uno ajeno: no revela cuáles existen. */
+      if (error instanceof ApplicationError && ["PAYMENT_NOT_FOUND", "PAYMENT_NOT_OWNED"].includes(error.code)) {
+        throw new ForbiddenException("No puedes cargar comprobantes para este pago");
+      }
+      throw error;
     });
     this.ocrDispatcher.dispatch(receipt.id);
     return receipt;

@@ -48,6 +48,18 @@ function dueSoonMessage(daysLeft: number): Message {
   return { title: daysLeft === 1 ? "Tu pago vence mañana" : `Tu pago vence en ${daysLeft} días`, body: "Págalo a tiempo para seguir recargando sin interrupciones." };
 }
 
+type PaymentEvent = Extract<BusinessEvent, { type: "payment.review_required" | "payment.approved" | "payment.rejected" }>;
+
+/* Cuántas recargas cubre la transferencia; los hechos anteriores al pago
+   agrupado eran siempre de una. */
+const paymentCount = (event: PaymentEvent) => ("paymentCount" in event ? event.paymentCount : 1);
+const coverage = (event: PaymentEvent) => (paymentCount(event) > 1 ? ` por ${paymentCount(event)} recargas` : "");
+const paymentTitle = (event: PaymentEvent, outcome: "aprobado" | "rechazado") =>
+  paymentCount(event) > 1 ? `Tu pago de ${paymentCount(event)} recargas fue ${outcome}` : `Tu pago fue ${outcome}`;
+/* El aviso apunta a la verificación (la transferencia); los antiguos, a su transacción. */
+const paymentEntity = (event: PaymentEvent) =>
+  ("transactionId" in event ? { entityType: "transaction", entityId: event.transactionId } : { entityType: "verification", entityId: event.verificationId });
+
 export function planNotifications(event: BusinessEvent, context: RecipientContext): PlannedNotification[] {
   const actor = "actorUserId" in event ? event.actorUserId : null;
   const toClient = (message: Message, path: string, entityType: string, entityId: string) =>
@@ -77,15 +89,27 @@ export function planNotifications(event: BusinessEvent, context: RecipientContex
           title: "Comprobante por revisar",
           body: event.ocrFailed
             ? `No se pudo leer el comprobante de ${context.clientName}: hay que revisarlo a mano.`
-            : `El comprobante de ${context.clientName} está listo para revisar.`,
+            : `El comprobante de ${context.clientName}${coverage(event)} está listo para revisar.`,
         }, "/admin/verificaciones", "verification", event.verificationId);
-      case "payment.approved":
+      case "payment.approved": {
+        const { entityType, entityId } = paymentEntity(event);
+        /* En pospago la recarga ya se ejecutó antes de pagar: el pago salda la
+           deuda y no queda nada por ejecutar. En prepago, aprobar libera la recarga. */
+        if ("accountType" in event && event.accountType === "POSTPAGO") {
+          return [
+            ...toClient({ title: paymentTitle(event, "aprobado"), body: event.paymentCount > 1 ? "Esas recargas quedaron pagadas." : "Tu recarga quedó pagada." }, "/facturas", entityType, entityId),
+            ...toStaff({ title: "Pago recibido", body: paymentCount(event) > 1 ? `${context.clientName} pagó ${paymentCount(event)} recargas.` : `${context.clientName} pagó una recarga.` }, "/admin/transacciones", entityType, entityId),
+          ];
+        }
         return [
-          ...toClient({ title: "Tu pago fue aprobado", body: "Estamos procesando tu recarga." }, "/facturas", "transaction", event.transactionId),
-          ...toStaff({ title: "Pago aprobado", body: `La recarga de ${context.clientName} está lista para ejecutar.` }, "/admin/transacciones", "transaction", event.transactionId),
+          ...toClient({ title: "Tu pago fue aprobado", body: "Estamos procesando tu recarga." }, "/facturas", entityType, entityId),
+          ...toStaff({ title: "Pago aprobado", body: `La recarga de ${context.clientName} está lista para ejecutar.` }, "/admin/transacciones", entityType, entityId),
         ];
-      case "payment.rejected":
-        return toClient({ title: "Tu pago fue rechazado", body: event.reason }, "/facturas", "transaction", event.transactionId);
+      }
+      case "payment.rejected": {
+        const { entityType, entityId } = paymentEntity(event);
+        return toClient({ title: paymentTitle(event, "rechazado"), body: event.reason }, "/facturas", entityType, entityId);
+      }
       case "recharge.completed":
         return toClient({ title: "Tu recarga está lista", body: "El saldo ya está acreditado en tus cuentas." }, "/facturas", "transaction", event.transactionId);
       case "invoice.authorized":

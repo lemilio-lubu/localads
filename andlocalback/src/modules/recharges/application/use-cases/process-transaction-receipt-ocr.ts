@@ -1,8 +1,8 @@
 import { ApplicationError } from "../../../../common/errors/application.error";
 import { TransactionVerificationPolicy } from "../../domain/policies/transaction-verification.policy";
-import { TransactionPaymentStatus, TransactionRechargeStatus } from "../../domain/model/domain-status";
+import { ReceiptAllocationPolicy } from "../../domain/policies/receipt-allocation.policy";
+import { TransactionPaymentStatus } from "../../domain/model/domain-status";
 import { VerificationIssue } from "../../domain/recharge.types";
-import { MonetaryAmount } from "../../domain/value-objects/monetary-amount";
 import { IdGenerator } from "../ports/recharge.ports";
 import {
   ExtractedTransactionReceiptData,
@@ -24,6 +24,7 @@ export class ProcessTransactionReceiptOcr {
     private readonly policy = new TransactionVerificationPolicy(),
     private readonly now: () => Date = () => new Date(),
     private readonly realtime: VerificationRealtimePublisher = { publishVerification: () => undefined },
+    private readonly allocation = new ReceiptAllocationPolicy(),
   ) {}
 
   async execute(command: ProcessTransactionReceiptOcrCommand): Promise<TransactionVerificationView> {
@@ -37,7 +38,7 @@ export class ProcessTransactionReceiptOcr {
       context = await this.persistence.loadReceiptContext(command.receiptId);
       if (!context) throw new ApplicationError("RECEIPT_NOT_FOUND", "El comprobante no existe", 404);
     }
-    if (context.payment.status !== "UNDER_REVIEW") {
+    if (context.payments.some((payment) => payment.status !== TransactionPaymentStatus.UNDER_REVIEW)) {
       throw new ApplicationError("PAYMENT_NOT_UNDER_REVIEW", "El pago debe estar en revision", 409);
     }
     if (context.receipt.status !== "LOADED") {
@@ -61,18 +62,22 @@ export class ProcessTransactionReceiptOcr {
     }
 
     const duplicates = await this.persistence.findConfirmedDuplicates({
-      excludePaymentId: context.payment.id,
+      excludeReceiptId: context.receipt.id,
       checksum: context.receipt.checksum,
       transactionCode: analysis.bankReference,
     });
     const evaluatedAt = this.now();
     const evaluation = this.policy.evaluate({
-      expectedAmount: MonetaryAmount.fromMajorUnits(context.payment.expectedAmount),
+      /* Se compara con lo que suman todos los pagos que cubre la transferencia. */
+      expectedAmount: this.allocation.total(context.payments.map((payment) => payment.expectedAmount)),
       ocr: analysis,
       receiptAlreadyConfirmed: duplicates.checksumUsed,
       bankReferenceAlreadyConfirmed: duplicates.transactionCodeUsed,
-      transactionCode: context.transaction.code,
-      acceptedReferences: context.clientReference ? [context.clientReference] : [],
+      /* Vale cualquiera de los códigos de las recargas cubiertas o la referencia del cliente. */
+      acceptedReferences: [
+        ...context.payments.map((payment) => payment.transaction.code),
+        ...(context.clientReference ? [context.clientReference] : []),
+      ],
       evaluatedAt,
     });
 
@@ -97,18 +102,21 @@ export class ProcessTransactionReceiptOcr {
     result: TransactionVerificationView,
     reason: string | null,
   ): void {
-    this.realtime.publishVerification({
-      eventId: `${result.id}:${result.version}`,
-      verificationId: result.id,
-      transactionId: context.transaction.id,
-      accountId: context.transaction.accountId,
-      status: result.status,
-      paymentStatus: context.payment.status as TransactionPaymentStatus,
-      rechargeStatus: context.transaction.status as TransactionRechargeStatus,
-      reason,
-      version: result.version,
-      occurredAt: this.now().toISOString(),
-    });
+    const occurredAt = this.now().toISOString();
+    for (const payment of context.payments) {
+      this.realtime.publishVerification({
+        eventId: `${result.id}:${result.version}:${payment.id}`,
+        verificationId: result.id,
+        transactionId: payment.transaction.id,
+        accountId: payment.transaction.accountId,
+        status: result.status,
+        paymentStatus: payment.status,
+        rechargeStatus: payment.transaction.status,
+        reason,
+        version: result.version,
+        occurredAt,
+      });
+    }
   }
 
   private reviewReason(issues: readonly VerificationIssue[]): string | null {

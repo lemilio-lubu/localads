@@ -188,7 +188,6 @@ model RechargeTransaction {
   account               Account                   @relation(fields: [accountId], references: [id], onDelete: Restrict)
   details               TransactionDetail[]
   payment               Payment?
-  verifications         TransactionVerification[]
   invoice               Invoice?
 
   @@unique([clientId, idempotencyKey])
@@ -257,7 +256,6 @@ model Payment {
   // Comprobantes que cubren este pago. Una transferencia puede repartirse
   // entre varios pagos del mismo cliente; la asignación es el único vínculo.
   receiptAllocations PaymentReceiptAllocation[]
-  verifications      TransactionVerification[]
 
   @@index([status, dueDate])
 }
@@ -324,8 +322,6 @@ model OcrResult {
 
 model TransactionVerification {
   id                   String                      @id @default(cuid())
-  transactionId        String
-  paymentId            String
   receiptId            String                      @unique
   ocrResultId          String?                     @unique
   status               String                      @default("PENDING")
@@ -342,16 +338,12 @@ model TransactionVerification {
   version              Int                         @default(0)
   createdAt            DateTime                    @default(now())
   updatedAt            DateTime                    @updatedAt
-  transaction          RechargeTransaction         @relation(fields: [transactionId], references: [id], onDelete: Restrict)
-  payment              Payment                     @relation(fields: [paymentId], references: [id], onDelete: Restrict)
   receipt              PaymentReceipt              @relation(fields: [receiptId], references: [id], onDelete: Restrict)
   ocrResult            OcrResult?                  @relation(fields: [ocrResultId], references: [id], onDelete: Restrict)
   confirmedEvidence    ConfirmedPaymentEvidence?
   decisionAudits       VerificationDecisionAudit[]
 
   @@index([status, createdAt])
-  @@index([transactionId, createdAt])
-  @@index([paymentId, createdAt])
 }
 
 /// Transferencia ya confirmada. La unicidad es por transferencia: un mismo

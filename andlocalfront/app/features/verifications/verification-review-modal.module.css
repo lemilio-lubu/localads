@@ -55,3 +55,15 @@
   .modalHeader > :first-child { min-width: 0; flex: 1; }
   .modalHeader h2 { overflow-wrap: anywhere; }
 }
+
+/* La conciliación va primero y se lee como un recibo: cada recarga con su
+   importe y, debajo, lo esperado frente a lo leído. */
+.reconciliation { margin-bottom: var(--space-2); border-radius: var(--radius-control); background: var(--color-surface); padding: var(--space-1) var(--space-2); }
+.reconciliation ul { display: grid; margin: 0; border-bottom: 1px dashed var(--color-border-strong); padding: 0 0 var(--space-1); list-style: none; }
+.reconciliation li { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); padding: 6px 0; font-size: var(--font-size-caption); font-variant-numeric: tabular-nums; }
+.reconciliation li > span:first-child { display: grid; min-width: 0; }
+.reconciliation li small { color: var(--color-text-muted); font-size: var(--font-size-micro); }
+.paymentCode { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reconciliation dl div { font-variant-numeric: tabular-nums; }
+.reconciliation dl div:last-child { border-bottom: 0; }
+.difference dt, .difference dd { font-weight: var(--font-weight-bold); }

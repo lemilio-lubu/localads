@@ -8,6 +8,8 @@ export type TransactionVerificationIssue = VerificationIssue;
 
 export type TransactionReceiptSnapshot = Readonly<{
   id: string;
+  /* El cliente dueño de la transferencia. */
+  clientId: string;
   originalName: string;
   mimeType: string;
   size: number;
@@ -39,19 +41,37 @@ export type DuplicatePaymentEvidence = Readonly<{
   transactionCodeUsed: boolean;
 }>;
 
+/**
+ * Un pago que cubre la transferencia, con su recarga. Pagar una sola recarga es
+ * el caso de un único pago; el pago agrupado (solo pospago) trae varios, todos
+ * del mismo cliente. El orden es el que eligió el cliente al subirla.
+ */
+export type CoveredPayment = Readonly<{
+  id: string;
+  status: TransactionPaymentStatus;
+  expectedAmount: number;
+  dueDate: Date | null;
+  version: number;
+  transaction: Readonly<{
+    id: string;
+    code: string;
+    accountId: string;
+    accountTypeSnapshot: AccountType;
+    status: TransactionRechargeStatus;
+    version: number;
+  }>;
+}>;
+
 export type ReceiptProcessingContext = Readonly<{
-  transaction: Readonly<{ id: string; code: string; accountId: string; status: string; version: number }>;
   /* Referencia estable del cliente (AND-…): el cliente puede ponerla en la transferencia en vez del código de la recarga. */
   clientReference: string | null;
-  payment: Readonly<{ id: string; transactionId: string; status: string; expectedAmount: number; version: number }>;
+  payments: readonly CoveredPayment[];
   receipt: TransactionReceiptSnapshot;
   existingVerification: TransactionVerificationView | null;
 }>;
 
 export type TransactionVerificationView = Readonly<{
   id: string;
-  transactionId: string;
-  paymentId: string;
   receiptId: string;
   ocrResultId: string | null;
   status: TransactionVerificationStatus;
@@ -68,20 +88,7 @@ export type TransactionVerificationView = Readonly<{
 }>;
 
 export type VerificationDecisionContext = Readonly<{
-  transaction: Readonly<{
-    id: string;
-    accountId: string;
-    accountTypeSnapshot: AccountType;
-    status: TransactionRechargeStatus;
-    version: number;
-  }>;
-  payment: Readonly<{
-    id: string;
-    status: TransactionPaymentStatus;
-    expectedAmount: number;
-    dueDate: Date | null;
-    version: number;
-  }>;
+  payments: readonly CoveredPayment[];
   receipt: TransactionReceiptSnapshot;
   ocr: ExtractedTransactionReceiptData | null;
   verification: TransactionVerificationView;
@@ -94,8 +101,9 @@ export interface TransactionReceiptOcrPort {
 export interface TransactionVerificationPersistencePort {
   loadReceiptContext(receiptId: string): Promise<ReceiptProcessingContext | null>;
   loadVerificationContext(verificationId: string): Promise<VerificationDecisionContext | null>;
+  /* Evidencia ya confirmada por otra transferencia con el mismo archivo o código bancario. */
   findConfirmedDuplicates(input: Readonly<{
-    excludePaymentId: string;
+    excludeReceiptId: string;
     checksum: string;
     transactionCode: string | null;
   }>): Promise<DuplicatePaymentEvidence>;
@@ -133,7 +141,7 @@ export interface TransactionVerificationPersistencePort {
    */
   listUnreadReceipts(uploadedBefore: Date, limit: number): Promise<readonly string[]>;
 
-  /** Rechecks expected versions/states and commits verification, payment, transaction and all details. */
+  /** Rechecks expected versions/states and commits the verification and every covered payment (and, in prepaid, its recharge) at once. */
   approveAtomically(input: Readonly<{
     context: VerificationDecisionContext;
     administratorId: string;
@@ -141,15 +149,7 @@ export interface TransactionVerificationPersistencePort {
     decidedAt: Date;
   }>): Promise<TransactionVerificationView>;
 
-  /** Marks or keeps the verification under review without changing financial or recharge state. */
-  markUnderReviewAtomically(input: Readonly<{
-    context: VerificationDecisionContext;
-    administratorId: string;
-    reason: string;
-    reviewedAt: Date;
-  }>): Promise<TransactionVerificationView>;
-
-  /** Rechecks expected versions/states and rejects verification, receipt and payment atomically. */
+  /** Rechecks expected versions/states and rejects the verification, the receipt and every covered payment at once; each payment returns to the state its own due date says. */
   rejectAtomically(input: Readonly<{
     context: VerificationDecisionContext;
     administratorId: string;
@@ -158,16 +158,25 @@ export interface TransactionVerificationPersistencePort {
   }>): Promise<TransactionVerificationView>;
 }
 
+export type PaymentForReceipt = Readonly<{
+  id: string;
+  clientId: string;
+  accountType: AccountType;
+  status: string;
+  version: number;
+}>;
+
 export interface PaymentReceiptPersistencePort {
-  loadPaymentForReceipt(paymentId: string): Promise<Readonly<{
-    id: string;
-    clientId: string;
-    status: string;
-    version: number;
-  }> | null>;
+  /* Los pagos que existen entre los pedidos; los que no existen simplemente no vienen. */
+  loadPaymentsForReceipt(paymentIds: readonly string[]): Promise<readonly PaymentForReceipt[]>;
+  /**
+   * Crea la transferencia con una asignación por pago (por su monto completo) y
+   * pasa todos los pagos a UNDER_REVIEW en la misma transacción. Si alguno
+   * cambió de versión o ya está pagado, no guarda nada.
+   */
   saveUploadedReceipt(input: Readonly<{
-    paymentId: string;
-    expectedPaymentVersion: number;
+    clientId: string;
+    payments: readonly Readonly<{ id: string; expectedVersion: number }>[];
     receipt: Readonly<{
       id: string;
       originalName: string;

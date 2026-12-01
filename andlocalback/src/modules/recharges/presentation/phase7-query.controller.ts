@@ -9,6 +9,7 @@ import { GetRechargeContext } from "../application/use-cases/get-recharge-contex
 import { GetMyTransactionDetail } from "../application/use-cases/get-my-transaction-detail";
 import { GetMyTransactions } from "../application/use-cases/get-my-transactions";
 import { GetWalletOverview } from "../application/use-cases/get-wallet-overview";
+import { GetMyPayablePayments } from "../application/use-cases/get-my-payable-payments";
 import { ListAdminTransactions } from "../application/use-cases/list-admin-transactions";
 import { ListVerifications } from "../application/use-cases/list-verifications";
 import { ApplicationErrorFilter } from "./application-error.filter";
@@ -29,7 +30,13 @@ export class MyRechargeQueriesController {
     private readonly getWallet: GetWalletOverview,
     private readonly getTransactions: GetMyTransactions,
     private readonly getTransactionDetail: GetMyTransactionDetail,
+    private readonly getPayablePayments: GetMyPayablePayments,
   ) {}
+
+  @Get("payable-payments")
+  payablePayments(@CurrentUser() user: AuthPrincipal | string | undefined) {
+    return this.getPayablePayments.execute({ clientId: requireAuthenticatedClient(user) });
+  }
 
   @Get("recharge-context")
   rechargeContext(@CurrentUser() user: AuthPrincipal | string | undefined) {

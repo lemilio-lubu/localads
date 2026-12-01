@@ -51,7 +51,7 @@ describe("persistencia de consultas fase 7", () => {
       detectedDate: createdAt, detectedTransactionCode: "BANK-F7", confidence: 0.94, rawText: "auditoria OCR", createdAt,
     } });
     await prisma.transactionVerification.create({ data: {
-      id: "phase7-verification", transactionId: "phase7-tx-a1", paymentId: "phase7-payment-a1",
+      id: "phase7-verification",
       receiptId: "phase7-receipt", ocrResultId: "phase7-ocr", status: VerificationStatus.UNDER_REVIEW,
       expectedAmount: 661.25, detectedAmount: 661.25, amountMatches: true,
       issues: JSON.stringify([VerificationIssue.LOW_CONFIDENCE]), requiresManualReview: true, createdAt,
@@ -189,7 +189,7 @@ describe("persistencia de consultas fase 7", () => {
     });
     expect(result).toMatchObject({ totalItems: 1, totalPages: 1 });
     expect(result.items[0]).toMatchObject({
-      id: "phase7-verification", transactionCode: "F7-A1", clientName: "Cliente Uno",
+      id: "phase7-verification", payments: [expect.objectContaining({ transactionCode: "F7-A1" })], clientName: "Cliente Uno",
       bank: "Banco Pichincha", bankReference: "BANK-F7", requestedPautaAmount: 500,
       expectedTransferAmount: 661.25, detectedTransferAmount: 661.25, amountDifference: 0,
       receiptContentUrl: "/api/v1/files/receipts/phase7-receipt/content", receiptMimeType: "application/pdf",

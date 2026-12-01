@@ -54,6 +54,36 @@ describe("catálogo de avisos por rol", () => {
     expect(planned).toEqual([expect.objectContaining({ recipientUserId: "user-client", title: "Tu pago fue rechazado", body: "El monto no coincide" })]);
   });
 
+  describe("pagos por transferencia", () => {
+    const flex: RecipientContext = { ...withManager, clientName: "Todo Ecuador", clientUsers: [{ userId: "user-flex", accountType: "POSTPAGO" }] };
+
+    it("una transferencia de varias recargas pospago da un solo aviso con cuántas cubre", () => {
+      const approved = planNotifications({ type: "payment.approved", clientId: "c-1", verificationId: "v-1", paymentCount: 2, accountType: "POSTPAGO", actorUserId: "user-admin-1" }, flex);
+      expect(approved).toEqual([
+        expect.objectContaining({ recipientUserId: "user-flex", title: "Tu pago de 2 recargas fue aprobado", body: "Esas recargas quedaron pagadas.", linkPath: "/flex/facturas", entityType: "verification", entityId: "v-1" }),
+        expect.objectContaining({ recipientUserId: "user-gestor", title: "Pago recibido", body: "Todo Ecuador pagó 2 recargas." }),
+      ]);
+      const rejected = planNotifications({ type: "payment.rejected", clientId: "c-1", verificationId: "v-1", paymentCount: 2, reason: "Faltan US$ 26", actorUserId: "user-gestor" }, flex);
+      expect(rejected).toEqual([expect.objectContaining({ recipientUserId: "user-flex", title: "Tu pago de 2 recargas fue rechazado", body: "Faltan US$ 26" })]);
+      const review = planNotifications({ type: "payment.review_required", clientId: "c-1", verificationId: "v-1", paymentCount: 2, ocrFailed: false }, flex);
+      expect(review[0]?.body).toBe("El comprobante de Todo Ecuador por 2 recargas está listo para revisar.");
+    });
+
+    it("en pospago con una recarga no dice que la recarga se está procesando: ya se ejecutó", () => {
+      const approved = planNotifications({ type: "payment.approved", clientId: "c-1", verificationId: "v-1", paymentCount: 1, accountType: "POSTPAGO", actorUserId: null }, flex);
+      expect(approved.map((item) => [item.title, item.body])).toEqual([
+        ["Tu pago fue aprobado", "Tu recarga quedó pagada."],
+        ["Pago recibido", "Todo Ecuador pagó una recarga."],
+      ]);
+    });
+
+    it("en prepago aprobar sigue liberando la recarga", () => {
+      const approved = planNotifications({ type: "payment.approved", clientId: "c-1", verificationId: "v-1", paymentCount: 1, accountType: "PREPAGO", actorUserId: null }, withManager);
+      expect(approved.map((item) => item.body)).toEqual(["Estamos procesando tu recarga.", "La recarga de Migo Prepago está lista para ejecutar."]);
+      expect(subjectOf({ type: "payment.approved", clientId: "c-1", verificationId: "v-1", paymentCount: 1, accountType: "PREPAGO", actorUserId: null })).toEqual({ clientId: "c-1" });
+    });
+  });
+
   it("la asignación avisa solo al gestor nuevo", () => {
     const planned = planNotifications({ type: "client.manager_assigned", clientId: "c-1", managerId: "user-gestor-2" }, withManager);
     expect(recipients(planned)).toEqual(["user-gestor-2"]);

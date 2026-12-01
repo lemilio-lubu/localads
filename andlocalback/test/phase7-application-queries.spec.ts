@@ -63,6 +63,7 @@ const adminDetail: AdminTransactionDetailView = { ...detail, clientName: "Client
 function port(overrides: Partial<Phase7QueryPort> = {}): Phase7QueryPort {
   return {
     listPautasByClient: vi.fn().mockResolvedValue(pautas),
+    listPayablePaymentsByClient: vi.fn().mockResolvedValue([]),
     listTransactionsByClient: vi.fn().mockResolvedValue(page),
     findTransactionDetailByClient: vi.fn().mockResolvedValue(detail),
     listTransactions: vi.fn().mockResolvedValue(adminPage),

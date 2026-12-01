@@ -25,16 +25,3 @@ export class RejectTransactionVerificationDto {
   @MaxLength(500)
   reason!: string;
 }
-
-export class ReviewTransactionVerificationDto {
-  @IsOptional()
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(120)
-  administratorId!: string;
-
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(500)
-  reason!: string;
-}

@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ApplicationError } from "../src/common/errors/application.error";
 import { PrismaService } from "../src/database/prisma.service";
 import { VerificationIssue, VerificationStatus } from "../src/modules/recharges/domain/recharge.types";
+import { PrismaPhase7QueryRepository } from "../src/modules/recharges/infrastructure/persistence/prisma-phase7-query.repository";
 import { PrismaTransactionVerificationRepository } from "../src/modules/recharges/infrastructure/persistence/prisma-transaction-verification.repository";
 import { createTestDatabase } from "./support/postgres-test-database";
 
@@ -18,6 +19,7 @@ describe("PrismaTransactionVerificationRepository", () => {
     await prisma.client.create({ data: { id: "p3-client", name: "Phase 3", email: "phase3@example.test", status: "ACTIVE" } });
     await prisma.account.create({ data: { id: "p3-account", clientId: "p3-client", type: "PREPAGO", status: "ACTIVE" } });
     await prisma.pauta.create({ data: { id: "p3-pauta", clientId: "p3-client", platform: "META", status: "ACTIVE" } });
+    await prisma.account.create({ data: { id: "p3-post-account", clientId: "p3-client", type: "POSTPAGO", status: "ACTIVE", creditDays: 30, creditLimit: 10000 } });
   });
 
   afterAll(async () => {
@@ -86,10 +88,11 @@ describe("PrismaTransactionVerificationRepository", () => {
 
   it("carga un comprobante adicional con compare-and-swap sobre el pago", async () => {
     await createPending("upload", "hash-original");
-    const payment = (await repository.loadPaymentForReceipt("payment-upload"))!;
+    await prisma.payment.update({ where: { id: "payment-upload" }, data: { status: "REJECTED" } });
+    const [payment] = await repository.loadPaymentsForReceipt(["payment-upload"]);
     const receipt = await repository.saveUploadedReceipt({
-      paymentId: payment.id,
-      expectedPaymentVersion: payment.version,
+      clientId: payment!.clientId,
+      payments: [{ id: payment!.id, expectedVersion: payment!.version }],
       receipt: { id: "receipt-upload-2", originalName: "nuevo.pdf", mimeType: "application/pdf", size: 42, url: "/nuevo.pdf", checksum: "hash-nuevo" },
     });
 
@@ -99,13 +102,13 @@ describe("PrismaTransactionVerificationRepository", () => {
     expect(await prisma.paymentReceiptAllocation.findMany({ where: { receiptId: "receipt-upload-2" }, select: { paymentId: true, amount: true } }))
       .toEqual([{ paymentId: "payment-upload", amount: new Prisma.Decimal("132.25") }]);
     await expect(repository.saveUploadedReceipt({
-      paymentId: payment.id,
-      expectedPaymentVersion: payment.version,
+      clientId: payment!.clientId,
+      payments: [{ id: payment!.id, expectedVersion: payment!.version }],
       receipt: { id: "receipt-upload-3", originalName: "otro.pdf", mimeType: "application/pdf", size: 42, url: "/otro.pdf", checksum: "hash-otro" },
     })).rejects.toMatchObject({ code: "PAYMENT_DOES_NOT_ACCEPT_RECEIPT" });
   });
 
-  it("detecta checksum y codigo bancario usados solo en pagos confirmados y excluye el pago actual", async () => {
+  it("detecta checksum y codigo bancario usados solo en pagos confirmados y excluye la transferencia actual", async () => {
     await createPending("confirmed", "shared-hash");
     await evaluate("confirmed", "SHARED-CODE");
     const decision = (await repository.loadVerificationContext("verification-confirmed"))!;
@@ -128,10 +131,10 @@ describe("PrismaTransactionVerificationRepository", () => {
     await createPending("candidate", "shared-hash");
 
     expect(await repository.findConfirmedDuplicates({
-      excludePaymentId: "payment-candidate", checksum: "shared-hash", transactionCode: " shared-code ",
+      excludeReceiptId: "receipt-candidate", checksum: "shared-hash", transactionCode: " shared-code ",
     })).toEqual({ checksumUsed: true, transactionCodeUsed: true });
     expect(await repository.findConfirmedDuplicates({
-      excludePaymentId: "payment-confirmed", checksum: "shared-hash", transactionCode: "SHARED-CODE",
+      excludeReceiptId: "receipt-confirmed", checksum: "shared-hash", transactionCode: "SHARED-CODE",
     })).toEqual({ checksumUsed: false, transactionCodeUsed: false });
   });
 
@@ -197,37 +200,6 @@ describe("PrismaTransactionVerificationRepository", () => {
     });
   });
 
-  it("registra historial de revision sin modificar pago, comprobante ni recarga", async () => {
-    await createPending("review", "hash-review");
-    await evaluate("review", "REVIEW-1");
-    const automatic = await prisma.transactionVerification.update({
-      where: { id: "verification-review" },
-      data: { status: VerificationStatus.AUTOMATICALLY_VERIFIED },
-    });
-    const context = (await repository.loadVerificationContext(automatic.id))!;
-
-    const first = await repository.markUnderReviewAtomically({
-      context, administratorId: "admin-a", reason: "Validar referencia", reviewedAt: new Date("2026-09-11T12:00:00.000Z"),
-    });
-    const secondContext = (await repository.loadVerificationContext(automatic.id))!;
-    const second = await repository.markUnderReviewAtomically({
-      context: secondContext, administratorId: "admin-b", reason: "Validar titular", reviewedAt: new Date("2026-09-11T12:01:00.000Z"),
-    });
-
-    expect(first).toMatchObject({ status: VerificationStatus.UNDER_REVIEW, reviewReason: "Validar referencia" });
-    expect(second).toMatchObject({ status: VerificationStatus.UNDER_REVIEW, reviewReason: "Validar titular" });
-    expect(await prisma.verificationDecisionAudit.count({ where: { verificationId: automatic.id } })).toBe(2);
-    expect(await prisma.verificationDecisionAudit.findMany({
-      where: { verificationId: automatic.id }, orderBy: { createdAt: "asc" }, select: { decision: true, reviewReason: true },
-    })).toEqual([
-      { decision: "REVIEW", reviewReason: "Validar referencia" },
-      { decision: "REVIEW", reviewReason: "Validar titular" },
-    ]);
-    expect((await prisma.payment.findUnique({ where: { id: "payment-review" } }))?.status).toBe("UNDER_REVIEW");
-    expect((await prisma.paymentReceipt.findUnique({ where: { id: "receipt-review" } }))?.status).toBe("PROCESSED");
-    expect((await prisma.rechargeTransaction.findUnique({ where: { id: "transaction-review" } }))?.rechargeStatus).toBe("UNDER_REVIEW");
-  });
-
   it("lista solo los comprobantes sin leer, con el pago en revision y pasados de plazo", async () => {
     await createPending("unread", "hash-unread");
     await createPending("unread-read", "hash-unread-read");
@@ -252,12 +224,142 @@ describe("PrismaTransactionVerificationRepository", () => {
     });
   }
 
-  it("un comprobante repartido entre varios pagos aún no se procesa: lo rechaza en vez de elegir uno", async () => {
-    await createPending("split-a", "hash-split-a");
-    await createPending("split-b", "hash-split-b");
-    await prisma.paymentReceiptAllocation.create({ data: { receiptId: "receipt-split-a", paymentId: "payment-split-b", amount: 132.25 } });
+  describe("pago agrupado (pospago)", () => {
+    const pastDue = new Date("2026-01-01T00:00:00.000Z");
+    const future = new Date("2099-01-01T00:00:00.000Z");
 
-    await expect(repository.loadReceiptContext("receipt-split-a")).rejects.toMatchObject({ code: "RECEIPT_ALLOCATION_UNSUPPORTED" });
+    it("una transferencia reclama todos sus pagos y guarda las asignaciones en el orden pedido", async () => {
+      await createPostpaid("g-up-a", 100, future);
+      await createPostpaid("g-up-b", 50.5, pastDue, "OVERDUE");
+      const payments = await repository.loadPaymentsForReceipt(["payment-g-up-b", "payment-g-up-a"]);
+      expect(payments.every((payment) => payment.accountType === "POSTPAGO")).toBe(true);
+      const version = (id: string) => payments.find((payment) => payment.id === id)!.version;
+      await repository.saveUploadedReceipt({
+        clientId: "p3-client",
+        payments: [{ id: "payment-g-up-b", expectedVersion: version("payment-g-up-b") }, { id: "payment-g-up-a", expectedVersion: version("payment-g-up-a") }],
+        receipt: receiptData("receipt-g-up", "hash-g-up"),
+      });
+
+      expect(await prisma.payment.count({ where: { id: { in: ["payment-g-up-a", "payment-g-up-b"] }, status: "UNDER_REVIEW" } })).toBe(2);
+      const context = (await repository.loadReceiptContext("receipt-g-up"))!;
+      expect(context.payments.map((payment) => [payment.id, payment.expectedAmount])).toEqual([["payment-g-up-b", 50.5], ["payment-g-up-a", 100]]);
+    });
+
+    it("dos transferencias que comparten un pago a la vez: solo una gana y la otra no deja nada", async () => {
+      await createPostpaid("g-race-a", 10, future);
+      await createPostpaid("g-race-b", 20, future);
+      await createPostpaid("g-race-c", 30, future);
+      const loaded = await repository.loadPaymentsForReceipt(["payment-g-race-a", "payment-g-race-b", "payment-g-race-c"]);
+      const claim = (ids: string[]) => ids.map((id) => ({ id, expectedVersion: loaded.find((payment) => payment.id === id)!.version }));
+      const results = await Promise.allSettled([
+        repository.saveUploadedReceipt({ clientId: "p3-client", payments: claim(["payment-g-race-a", "payment-g-race-b"]), receipt: receiptData("receipt-g-race-1", "hash-g-race-1") }),
+        repository.saveUploadedReceipt({ clientId: "p3-client", payments: claim(["payment-g-race-b", "payment-g-race-c"]), receipt: receiptData("receipt-g-race-2", "hash-g-race-2") }),
+      ]);
+
+      expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+      expect(await prisma.paymentReceiptAllocation.count({ where: { paymentId: "payment-g-race-b" } })).toBe(1);
+      expect(await prisma.paymentReceipt.count({ where: { id: { in: ["receipt-g-race-1", "receipt-g-race-2"] } } })).toBe(1);
+      expect(await prisma.payment.count({ where: { id: { in: ["payment-g-race-a", "payment-g-race-b", "payment-g-race-c"] }, status: "UNDER_REVIEW" } })).toBe(2);
+    });
+
+    it("aprobar paga todos los pagos y libera del cupo la suma; dos aprobaciones a la vez dejan un solo pago", async () => {
+      await prisma.account.update({ where: { id: "p3-post-account" }, data: { creditUsed: 500 } });
+      await createGrouped("g-ok", [["a", 100.1, future], ["b", 50.25, pastDue]], "hash-g-ok");
+      await evaluateGrouped("g-ok", "G-OK-1");
+      const context = (await repository.loadVerificationContext("verification-g-ok"))!;
+      expect(context.payments).toHaveLength(2);
+      const results = await Promise.allSettled([
+        repository.approveAtomically({ context, administratorId: "admin-a", notes: null, decidedAt: new Date() }),
+        repository.approveAtomically({ context, administratorId: "admin-b", notes: null, decidedAt: new Date() }),
+      ]);
+
+      expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+      const paid = await prisma.payment.findMany({ where: { id: { in: ["payment-g-ok-a", "payment-g-ok-b"] } }, orderBy: { id: "asc" }, select: { status: true, confirmedAmount: true } });
+      expect(paid).toEqual([
+        { status: "PAID", confirmedAmount: new Prisma.Decimal("100.1") },
+        { status: "PAID", confirmedAmount: new Prisma.Decimal("50.25") },
+      ]);
+      expect((await prisma.account.findUnique({ where: { id: "p3-post-account" } }))?.creditUsed).toEqual(new Prisma.Decimal("349.65"));
+      expect((await prisma.transactionVerification.findUnique({ where: { id: "verification-g-ok" } }))?.expectedAmount).toEqual(new Prisma.Decimal("150.35"));
+      expect(await prisma.outboxEvent.count({ where: { type: "payment.approved", payload: { path: ["verificationId"], equals: "verification-g-ok" } } })).toBe(1);
+    });
+
+    it("rechazar devuelve cada pago según su propio vencimiento y no toca el cupo", async () => {
+      const before = (await prisma.account.findUnique({ where: { id: "p3-post-account" } }))!.creditUsed;
+      await createGrouped("g-no", [["a", 10, future], ["b", 20, pastDue]], "hash-g-no");
+      await evaluateGrouped("g-no", "G-NO-1");
+      const context = (await repository.loadVerificationContext("verification-g-no"))!;
+      await repository.rejectAtomically({ context, administratorId: "admin", reason: "No cuadra", decidedAt: new Date() });
+
+      expect((await prisma.payment.findUnique({ where: { id: "payment-g-no-a" } }))?.status).toBe("IN_CREDIT");
+      expect((await prisma.payment.findUnique({ where: { id: "payment-g-no-b" } }))?.status).toBe("OVERDUE");
+      expect((await prisma.paymentReceipt.findUnique({ where: { id: "receipt-g-no" } }))?.status).toBe("REJECTED");
+      expect((await prisma.account.findUnique({ where: { id: "p3-post-account" } }))?.creditUsed).toEqual(before);
+    });
+
+    it("un pago que cambió por fuera bloquea la decisión del grupo entero", async () => {
+      await createGrouped("g-stale", [["a", 10, future], ["b", 20, future]], "hash-g-stale");
+      await evaluateGrouped("g-stale", "G-STALE-1");
+      const context = (await repository.loadVerificationContext("verification-g-stale"))!;
+      await prisma.payment.update({ where: { id: "payment-g-stale-b" }, data: { version: { increment: 1 } } });
+
+      await expect(repository.approveAtomically({ context, administratorId: "admin", notes: null, decidedAt: new Date() }))
+        .rejects.toMatchObject({ code: "VERIFICATION_ALREADY_RESOLVED" });
+      expect(await prisma.payment.count({ where: { id: { in: ["payment-g-stale-a", "payment-g-stale-b"] }, status: "PAID" } })).toBe(0);
+    });
+
+    it("las deudas que el cliente puede pagar: pospago en crédito o vencidas, las vencidas primero", async () => {
+      await prisma.client.create({ data: { id: "p3-pay-client", name: "Paga", email: "paga@example.test", status: "ACTIVE" } });
+      await prisma.account.create({ data: { id: "p3-pay-account", clientId: "p3-pay-client", type: "POSTPAGO", status: "ACTIVE", creditDays: 30, creditLimit: 1000 } });
+      const debt = async (suffix: string, status: string, dueDate: Date) => prisma.rechargeTransaction.create({ data: {
+        id: `transaction-${suffix}`, code: `TX-${suffix}`, idempotencyKey: `idem-${suffix}`, clientId: "p3-pay-client", accountId: "p3-pay-account",
+        accountTypeSnapshot: "POSTPAGO", rechargeStatus: "COMPLETED", pautaAmount: 10, isdAmount: 0, agencyFeeAmount: 0, vatBaseAmount: 10, vatAmount: 0, totalAmount: 10,
+        payment: { create: { id: `payment-${suffix}`, status, expectedAmount: 10, dueDate } },
+      } });
+      await debt("pay-credit", "IN_CREDIT", future);
+      await debt("pay-overdue", "OVERDUE", pastDue);
+      await debt("pay-review", "UNDER_REVIEW", future);
+      await debt("pay-paid", "PAID", pastDue);
+
+      const payable = await new PrismaPhase7QueryRepository(prisma as PrismaService).listPayablePaymentsByClient("p3-pay-client");
+      expect(payable.map((payment) => [payment.paymentId, payment.status, payment.transactionCode])).toEqual([
+        ["payment-pay-overdue", "OVERDUE", "TX-pay-overdue"],
+        ["payment-pay-credit", "IN_CREDIT", "TX-pay-credit"],
+      ]);
+      expect(await new PrismaPhase7QueryRepository(prisma as PrismaService).listPayablePaymentsByClient("p3-client")).not.toContainEqual(expect.objectContaining({ paymentId: "payment-pay-credit" }));
+    });
+
+    async function createPostpaid(suffix: string, amount: number, dueDate: Date, status = "IN_CREDIT") {
+      await prisma.rechargeTransaction.create({
+        data: {
+          id: `transaction-${suffix}`, code: `TX-${suffix}`, idempotencyKey: `idem-${suffix}`,
+          clientId: "p3-client", accountId: "p3-post-account", accountTypeSnapshot: "POSTPAGO",
+          rechargeStatus: "COMPLETED", pautaAmount: amount, isdAmount: 0, agencyFeeAmount: 0,
+          vatBaseAmount: amount, vatAmount: 0, totalAmount: amount,
+          payment: { create: { id: `payment-${suffix}`, status, expectedAmount: amount, dueDate } },
+        },
+      });
+    }
+
+    async function createGrouped(suffix: string, parts: [string, number, Date][], checksum: string) {
+      for (const [part, amount, dueDate] of parts) await createPostpaid(`${suffix}-${part}`, amount, dueDate, "UNDER_REVIEW");
+      await prisma.paymentReceipt.create({ data: { ...receiptData(`receipt-${suffix}`, checksum), clientId: "p3-client" } });
+      await prisma.paymentReceiptAllocation.createMany({
+        data: parts.map(([part, amount], index) => ({ receiptId: `receipt-${suffix}`, paymentId: `payment-${suffix}-${part}`, amount, createdAt: new Date(Date.now() + index) })),
+      });
+    }
+
+    async function evaluateGrouped(suffix: string, code: string) {
+      const context = (await repository.loadReceiptContext(`receipt-${suffix}`))!;
+      return repository.saveOcrEvaluation({
+        context, ocrResultId: `ocr-${suffix}`, verificationId: `verification-${suffix}`, extracted: extracted(code),
+        evaluation: { status: VerificationStatus.UNDER_REVIEW, amountMatches: true, issues: [], requiresManualReview: true },
+      });
+    }
+
+    function receiptData(id: string, checksum: string) {
+      return { id, originalName: "transferencia.png", mimeType: "image/png", size: 10, url: `/${id}.png`, checksum };
+    }
   });
 
   async function createPending(suffix: string, checksum: string) {

@@ -51,6 +51,9 @@
 }
 .compact { padding: var(--space-2); }
 .compact .header { flex-direction: column; align-items: flex-start; }
+/* En columna, la base de 220px del título se aplicaba al alto y dejaba un
+   hueco en blanco bajo «a Produbanco…». Aquí el título mide lo que ocupa. */
+.compact .header > div { flex: none; }
 .compact .header h3 { font-size: var(--font-size-card-title); }
 .compact .row { grid-template-columns: 1fr; gap: 0; }
 /* Vista previa del admin: sin botones, así que el valor no necesita separarse a la derecha. */
