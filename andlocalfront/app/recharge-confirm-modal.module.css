@@ -34,6 +34,10 @@
 @media (max-width: 640px) {
   .modal { padding-block: var(--space-7) var(--space-4); padding-inline-start: var(--space-3); padding-inline-end: var(--space-3); }
   .layout { grid-template-columns: 1fr; justify-items: start; gap: var(--space-3); }
+  /* El círculo se queda a la izquierda, pero el contenido usa todo el ancho:
+     ceñido a su contenido, el monto y el deslizador medían lo de un celular y
+     en una tablet o una ventana estrecha sobraba media tarjeta. */
+  .body { justify-self: stretch; }
   .badge { width: 88px; height: 88px; }
   .badgeAsk { border-width: 6px; font-size: 48px; }
   .badgeDone svg { width: 40px; height: 40px; }
