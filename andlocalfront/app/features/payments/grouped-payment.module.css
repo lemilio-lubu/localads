@@ -1,10 +1,10 @@
 /* La deuda va encima de la lista: lo primero que lee quien entra a pagar. */
 .summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-3); border-radius: var(--radius-card); background: var(--color-surface-muted); padding: var(--space-2) var(--space-3); }
 .debt { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-2); margin: 0; color: var(--color-text); font-size: var(--font-size-body); }
-.debt strong { font-size: var(--font-size-card-title); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.actions { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.debt strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.copy { display: grid; gap: var(--space-half); }
+.hint { margin: 0; color: var(--color-text-muted); font-size: var(--font-size-body-sm); }
 .overdue { color: var(--color-danger); }
-.muted { color: var(--color-text-muted); }
 
 .modal { width: min(560px, 100%); }
 .modal h2 { margin: 0; font-size: var(--font-size-title); }

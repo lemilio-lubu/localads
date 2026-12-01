@@ -17,12 +17,11 @@ import styles from "./grouped-payment.module.css";
 function totalOf(payments: readonly PayablePayment[]) {
   return payments.reduce((cents, payment) => cents + Math.round(payment.expectedAmount * 100), 0) / 100;
 }
-const overdueIds = (payments: readonly PayablePayment[]) => payments.filter((payment) => payment.status === "OVERDUE").map((payment) => payment.paymentId);
 
 /**
- * Lo que debe un cliente pospago, encima de su lista de recargas, y la ventana
- * para pagar varias con una sola transferencia. Solo aparece si hay algo por
- * pagar. `refresh` cambia cuando la pantalla vuelve a pedir sus datos.
+ * Encima de la lista de un cliente pospago, la invitación a pagar juntas las
+ * recargas que debe, y la ventana para hacerlo con una sola transferencia.
+ * Solo aparece con dos o más por pagar. `refresh` cambia cuando la pantalla vuelve a pedir sus datos.
  */
 export default function GroupedPayment({ refresh, onPaid }: { refresh: number; onPaid: () => void }) {
   const [payments, setPayments] = useState<PayablePayment[]>([]);
@@ -40,20 +39,17 @@ export default function GroupedPayment({ refresh, onPaid }: { refresh: number; o
   /* Un pago aprobado o rechazado cambia lo que se debe. */
   useEffect(() => subscribeRealtime<VerificationRealtimeEvent>("verification:changed", () => setReloads((value) => value + 1)), []);
 
-  const overdue = overdueIds(payments);
-  if (payments.length === 0) return null;
+  /* Con una sola recarga por pagar no hay nada que juntar: se paga como
+     siempre, desde su detalle. La tarjeta habla de pagar, no de deber, para no
+     leerse como un permiso de pedir más recargas. */
+  if (payments.length < 2) return null;
   return <>
-    <section className={styles.summary} aria-labelledby="debt-summary-title">
-      <p id="debt-summary-title" className={styles.debt}>
-        <span>Debes <strong>{formatAmount(totalOf(payments))}</strong></span>
-        <span className={overdue.length ? styles.overdue : styles.muted}>
-          {overdue.length ? `${overdue.length} ${overdue.length === 1 ? "vencida" : "vencidas"}` : `${payments.length} por pagar`}
-        </span>
-      </p>
-      <div className={styles.actions}>
-        {overdue.length > 0 && <Button size="compact" onClick={() => openWith(overdue)}>pagar vencidas</Button>}
-        <Button size="compact" variant={overdue.length ? "secondary" : "primary"} onClick={() => openWith(overdue)}>elegir cuáles</Button>
+    <section className={styles.summary} aria-labelledby="pay-together-title">
+      <div className={styles.copy}>
+        <p id="pay-together-title" className={styles.debt}>Tienes {payments.length} recargas por pagar · <strong>{formatAmount(totalOf(payments))}</strong></p>
+        <p className={styles.hint}>Puedes pagarlas juntas con una sola transferencia.</p>
       </div>
+      <Button size="compact" onClick={() => openWith(payments.map((payment) => payment.paymentId))}>pagar juntas</Button>
     </section>
     <GroupedPaymentModal
       key={opening}
