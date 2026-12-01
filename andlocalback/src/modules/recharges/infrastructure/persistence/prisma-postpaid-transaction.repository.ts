@@ -44,7 +44,7 @@ type PostpaidTransactionRecordFromPrisma = Prisma.RechargeTransactionGetPayload<
 export class PrismaPostpaidTransactionRepository implements PostpaidTransactionPersistencePort {
   constructor(private readonly prisma: PrismaService) {}
 
-  async loadPostpaidContext(accountId: string): Promise<PostpaidRechargeContext> {
+  async loadPostpaidContext(accountId: string, asOf: Date): Promise<PostpaidRechargeContext> {
     const account = await this.prisma.account.findUnique({
       where: { id: accountId },
       select: {
@@ -69,7 +69,10 @@ export class PrismaPostpaidTransactionRepository implements PostpaidTransactionP
         orderBy: { createdAt: "asc" },
         include: { balanceMovements: { select: { transactionDetailId: true } } },
       }),
-      this.prisma.payment.count({ where: { status: "OVERDUE", transaction: { accountId } } }),
+      /* Por fecha y no por estado: un pago en revisión no se marca vencido
+         (no se castiga al cliente por la demora del equipo), pero sigue siendo
+         una deuda pasada de fecha. Los prepago no tienen fecha límite. */
+      this.prisma.payment.count({ where: { transaction: { accountId }, status: { not: "PAID" }, dueDate: { lt: asOf } } }),
     ]);
 
     return {

@@ -73,12 +73,14 @@ class MemoryPostpaidPersistence implements PostpaidTransactionPersistencePort {
   reminderCalls: Date[] = [];
   remindedCount = 0;
   loadCalls = 0;
+  loadAsOf: Date[] = [];
   findCalls = 0;
 
   constructor(public context: PostpaidRechargeContext) {}
 
-  async loadPostpaidContext(): Promise<PostpaidRechargeContext> {
+  async loadPostpaidContext(_accountId: string, asOf: Date): Promise<PostpaidRechargeContext> {
     this.loadCalls += 1;
+    this.loadAsOf.push(asOf);
     return this.context;
   }
 
@@ -192,6 +194,15 @@ describe("RequestPostpaidTransaction", () => {
 
     await expect(useCase.execute(command)).rejects.toMatchObject({ code: "PAYMENTS_OVERDUE", status: 409 });
     expect(persistence.saved).toBeNull();
+  });
+
+  it("cuenta las deudas vencidas con la misma hora con la que fecha la recarga", async () => {
+    const { useCase, persistence } = setup(activeContext());
+
+    const result = await useCase.execute(command);
+
+    expect(persistence.loadAsOf).toEqual([now]);
+    expect(result.createdAt).toBe(now.toISOString());
   });
 
   it("permite consumir exactamente todo el credito disponible", async () => {
