@@ -21,7 +21,7 @@ const fixedDate = new Date("2026-09-09T12:00:00.000Z");
 
 function verification(overrides: Partial<TransactionVerificationView> = {}): TransactionVerificationView {
   return {
-    id: "verification-1", transactionId: "transaction-1", paymentId: "payment-1", receiptId: "receipt-1",
+    id: "verification-1", receiptId: "receipt-1",
     ocrResultId: "ocr-1", status: VerificationStatus.UNDER_REVIEW, expectedAmount: 1058,
     detectedAmount: 1058, amountMatches: true, issues: [], requiresManualReview: true,
     decidedBy: null, decidedAt: null, reviewReason: null, rejectionReason: null, version: 0, ...overrides,
@@ -56,7 +56,7 @@ function receiptContext(existingVerification: TransactionVerificationView | null
     clientReference: "AND-3F9A1C7B",
     payments: [covered()],
     receipt: {
-      id: "receipt-1", originalName: "transfer.png", mimeType: "image/png",
+      id: "receipt-1", clientId: "client-1", originalName: "transfer.png", mimeType: "image/png",
       size: 100, url: "/receipts/transfer.png", checksum: "sha-1", status: "LOADED", version: 0,
     },
     existingVerification,
@@ -383,7 +383,7 @@ describe("UploadPaymentReceipt", () => {
       loadPaymentsForReceipt: async (ids) => payments.filter((payment) => ids.includes(payment.id)),
       saveUploadedReceipt: async (input) => {
         state.saved = input;
-        return { ...input.receipt, status: "LOADED" as const, version: 0 };
+        return { ...input.receipt, clientId: input.clientId, status: "LOADED" as const, version: 0 };
       },
     };
     return { persistence, state };

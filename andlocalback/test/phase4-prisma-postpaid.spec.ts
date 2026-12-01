@@ -232,7 +232,7 @@ describe("persistencia POSTPAGO fase 4", () => {
       url: `/receipt-${suffix}.png`, checksum: `hash-${suffix}`, status: receiptStatus,
     } });
     await prisma.transactionVerification.create({ data: {
-      id: `verification-${suffix}`, transactionId: `transaction-${transactionSuffix}`, paymentId,
+      id: `verification-${suffix}`,
       receiptId: `receipt-${suffix}`, status: VerificationStatus.UNDER_REVIEW,
       expectedAmount: (await prisma.payment.findUniqueOrThrow({ where: { id: paymentId } })).expectedAmount,
       issues: "[]", requiresManualReview: true,

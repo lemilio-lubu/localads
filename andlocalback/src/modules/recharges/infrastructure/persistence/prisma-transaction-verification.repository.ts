@@ -22,8 +22,7 @@ import {
   VerificationDecisionContext,
 } from "../../application/ports/transaction-verification.ports";
 
-/* Orden estable de los pagos de una transferencia: el primero es el que la
-   verificación guarda todavía en transactionId/paymentId (hasta la fase 3). */
+/* Orden estable de los pagos de una transferencia: el que eligió el cliente. */
 const allocationOrder = [{ createdAt: "asc" }, { id: "asc" }] satisfies Prisma.PaymentReceiptAllocationOrderByWithRelationInput[];
 
 const receiptContextInclude = {
@@ -110,8 +109,6 @@ implements TransactionVerificationPersistencePort, PaymentReceiptPersistencePort
         const verification = await database.transactionVerification.create({
           data: {
             id: input.verificationId,
-            transactionId: input.context.payments[0]!.transaction.id,
-            paymentId: input.context.payments[0]!.id,
             receiptId: input.context.receipt.id,
             ocrResultId: ocr.id,
             status: input.evaluation.status,
@@ -122,7 +119,7 @@ implements TransactionVerificationPersistencePort, PaymentReceiptPersistencePort
             requiresManualReview: input.evaluation.requiresManualReview,
           },
         });
-        await appendBusinessEvents(database, { type: "payment.review_required", transactionId: verification.transactionId, verificationId: verification.id, ocrFailed: false });
+        await appendBusinessEvents(database, { type: "payment.review_required", clientId: input.context.receipt.clientId, verificationId: verification.id, paymentCount: input.context.payments.length, ocrFailed: false });
         return toVerificationView(verification);
       });
     } catch (error) {
@@ -147,8 +144,6 @@ implements TransactionVerificationPersistencePort, PaymentReceiptPersistencePort
         const verification = await database.transactionVerification.create({
           data: {
             id: input.verificationId,
-            transactionId: input.context.payments[0]!.transaction.id,
-            paymentId: input.context.payments[0]!.id,
             receiptId: input.context.receipt.id,
             ocrResultId: ocr.id,
             status: VerificationStatus.UNDER_REVIEW,
@@ -157,7 +152,7 @@ implements TransactionVerificationPersistencePort, PaymentReceiptPersistencePort
             requiresManualReview: true,
           },
         });
-        await appendBusinessEvents(database, { type: "payment.review_required", transactionId: verification.transactionId, verificationId: verification.id, ocrFailed: true });
+        await appendBusinessEvents(database, { type: "payment.review_required", clientId: input.context.receipt.clientId, verificationId: verification.id, paymentCount: input.context.payments.length, ocrFailed: true });
         return toVerificationView(verification);
       });
     } catch (error) {
@@ -278,7 +273,11 @@ implements TransactionVerificationPersistencePort, PaymentReceiptPersistencePort
           WHERE "id" = ${accountId}
         `;
       }
-      await appendBusinessEvents(database, { type: "payment.approved", transactionId: input.context.payments[0]!.transaction.id, verificationId: verification.id, actorUserId: input.administratorId });
+      await appendBusinessEvents(database, {
+        type: "payment.approved", clientId: input.context.receipt.clientId, verificationId: verification.id,
+        paymentCount: input.context.payments.length, accountType: input.context.payments[0]!.transaction.accountTypeSnapshot,
+        actorUserId: input.administratorId,
+      });
       return toVerificationView(verification);
     });
   }
@@ -321,7 +320,10 @@ implements TransactionVerificationPersistencePort, PaymentReceiptPersistencePort
       });
       // The recharge is deliberately not authorized. It remains auditable and
       // can continue only through the receipt-regularization flow.
-      await appendBusinessEvents(database, { type: "payment.rejected", transactionId: input.context.payments[0]!.transaction.id, verificationId: verification.id, reason: input.reason, actorUserId: input.administratorId });
+      await appendBusinessEvents(database, {
+        type: "payment.rejected", clientId: input.context.receipt.clientId, verificationId: verification.id,
+        paymentCount: input.context.payments.length, reason: input.reason, actorUserId: input.administratorId,
+      });
       return toVerificationView(verification);
     });
   }
@@ -358,8 +360,7 @@ implements TransactionVerificationPersistencePort, PaymentReceiptPersistencePort
         select: { id: true, expectedAmount: true },
       });
       const amountById = new Map(amounts.map((payment) => [payment.id, payment.expectedAmount]));
-      // Cada asignación cubre su pago completo. Se crean en el orden pedido:
-      // el primero es el pago que la verificación guarda como principal.
+      // Cada asignación cubre su pago completo, en el orden que eligió el cliente.
       const receipt = await database.paymentReceipt.create({ data: {
         ...input.receipt,
         clientId: input.clientId,
@@ -475,11 +476,11 @@ async function assertProcessingContext(database: Prisma.TransactionClient, conte
 }
 
 function toReceiptSnapshot(record: {
-  id: string; originalName: string; mimeType: string; size: number;
+  id: string; clientId: string; originalName: string; mimeType: string; size: number;
   url: string; checksum: string; status: string; version: number;
 }): TransactionReceiptSnapshot {
   return {
-    id: record.id, originalName: record.originalName, mimeType: record.mimeType, size: record.size,
+    id: record.id, clientId: record.clientId, originalName: record.originalName, mimeType: record.mimeType, size: record.size,
     url: record.url, checksum: record.checksum, status: record.status as TransactionReceiptSnapshot["status"], version: record.version,
   };
 }
@@ -523,7 +524,7 @@ function postpaidCentsByAccount(payments: readonly CoveredPayment[]): Map<string
 }
 
 function toVerificationView(record: {
-  id: string; transactionId: string; paymentId: string; receiptId: string; ocrResultId: string | null;
+  id: string; receiptId: string; ocrResultId: string | null;
   status: string; expectedAmount: Prisma.Decimal; detectedAmount: Prisma.Decimal | null; amountMatches: boolean | null;
   issues: string; requiresManualReview: boolean; decidedBy: string | null; decidedAt: Date | null;
   reviewReason: string | null; rejectionReason: string | null; version: number;
@@ -531,7 +532,7 @@ function toVerificationView(record: {
   let issues: readonly TransactionVerificationIssue[] = [];
   try { issues = JSON.parse(record.issues) as TransactionVerificationIssue[]; } catch { issues = []; }
   return {
-    id: record.id, transactionId: record.transactionId, paymentId: record.paymentId,
+    id: record.id,
     receiptId: record.receiptId, ocrResultId: record.ocrResultId,
     status: record.status as TransactionVerificationStatus,
     expectedAmount: decimalToNumber(record.expectedAmount),

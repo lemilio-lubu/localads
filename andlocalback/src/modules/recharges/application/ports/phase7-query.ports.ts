@@ -174,9 +174,22 @@ export type OcrResultAdminView = Readonly<{
   createdAt: string;
 }>;
 
+/* Un pago que cubre la transferencia verificada. Pagar una recarga es un solo
+   pago; el pago agrupado (pospago) trae varios, en el orden que eligió el cliente. */
+export type VerificationPaymentView = Readonly<{
+  paymentId: string;
+  transactionId: string;
+  transactionCode: string;
+  expectedAmount: number;
+  pautaAmount: number;
+  dueDate: string | null;
+}>;
+
 export type VerificationAdminView = Readonly<{
   id: string;
   status: VerificationStatus;
+  payments: readonly VerificationPaymentView[];
+  /* Suma de la pauta de todas las recargas cubiertas. */
   requestedPautaAmount: number;
   expectedTransferAmount: number;
   detectedTransferAmount: number | null;
@@ -248,8 +261,7 @@ export type VerificationScope = "ALL" | "REVIEW" | "APPROVED" | "REJECTED";
 
 export type VerificationListItemView = Readonly<{
   id: string;
-  transactionId: string;
-  transactionCode: string;
+  payments: readonly VerificationPaymentView[];
   clientId: string;
   clientName: string;
   status: VerificationStatus;

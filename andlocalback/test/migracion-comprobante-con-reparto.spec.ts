@@ -33,7 +33,10 @@ describe("migración comprobante con reparto", () => {
     }
     await prisma.$executeRawUnsafe(`INSERT INTO "ConfirmedPaymentEvidence" ("id", "paymentId", "receiptId", "verificationId", "receiptChecksum", "bankReferenceNormalized", "confirmedAt") VALUES ('mig-evidence', 'mig-payment-a', 'mig-receipt-a2', 'ver-mig-receipt-a2', 'hash-a2', 'BANK123', NOW())`);
 
-    executeSqlFile(database.url, resolve(migrationsDir, target, "migration.sql"));
+    /* La migración y las que la siguen: la siguiente quita de la verificación
+       la transacción y el pago, que ya se leen de la asignación. */
+    const pending = readdirSync(migrationsDir).filter((name) => /^\d{14}_/.test(name) && name >= target).sort();
+    for (const name of pending) executeSqlFile(database.url, resolve(migrationsDir, name, "migration.sql"));
   }, 120_000);
 
   afterAll(async () => {
@@ -71,7 +74,9 @@ describe("migración comprobante con reparto", () => {
 
   it("las verificaciones existentes no cambian", async () => {
     expect(await prisma.transactionVerification.count()).toBe(3);
-    expect(await prisma.transactionVerification.findUnique({ where: { id: "ver-mig-receipt-b1" }, select: { paymentId: true, receiptId: true } }))
-      .toEqual({ paymentId: "mig-payment-b", receiptId: "mig-receipt-b1" });
+    expect(await prisma.transactionVerification.findUnique({
+      where: { id: "ver-mig-receipt-b1" },
+      select: { receiptId: true, receipt: { select: { allocations: { select: { paymentId: true } } } } },
+    })).toEqual({ receiptId: "mig-receipt-b1", receipt: { allocations: [{ paymentId: "mig-payment-b" }] } });
   });
 });

@@ -8,6 +8,8 @@ export type TransactionVerificationIssue = VerificationIssue;
 
 export type TransactionReceiptSnapshot = Readonly<{
   id: string;
+  /* El cliente dueño de la transferencia. */
+  clientId: string;
   originalName: string;
   mimeType: string;
   size: number;
@@ -42,8 +44,7 @@ export type DuplicatePaymentEvidence = Readonly<{
 /**
  * Un pago que cubre la transferencia, con su recarga. Pagar una sola recarga es
  * el caso de un único pago; el pago agrupado (solo pospago) trae varios, todos
- * del mismo cliente. El orden es estable: el primero es el que la verificación
- * guarda todavía en transactionId/paymentId (se quitan en la fase 3).
+ * del mismo cliente. El orden es el que eligió el cliente al subirla.
  */
 export type CoveredPayment = Readonly<{
   id: string;
@@ -71,8 +72,6 @@ export type ReceiptProcessingContext = Readonly<{
 
 export type TransactionVerificationView = Readonly<{
   id: string;
-  transactionId: string;
-  paymentId: string;
   receiptId: string;
   ocrResultId: string | null;
   status: TransactionVerificationStatus;

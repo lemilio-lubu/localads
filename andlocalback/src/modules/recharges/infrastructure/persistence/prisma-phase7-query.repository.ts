@@ -22,6 +22,7 @@ import {
   TransactionListItemView,
   TransactionPaymentQueryView,
   VerificationAdminView,
+  VerificationPaymentView,
 } from "../../application/ports/phase7-query.ports";
 import {
   InvoiceStatus,
@@ -72,28 +73,35 @@ const clientDetailSelect = {
   details: { orderBy: [{ createdAt: "asc" as const }, { id: "asc" as const }], include: { pauta: { select: { status: true } } } },
   payment: {
     /* Los comprobantes llegan por la asignación al pago: una transferencia puede cubrir varios. */
-    include: { receiptAllocations: { include: { receipt: true }, orderBy: [{ createdAt: "desc" as const }, { id: "desc" as const }] } },
+    include: {
+      receiptAllocations: {
+        include: { receipt: { include: { verification: { select: { status: true, reviewReason: true, updatedAt: true } } } } },
+        orderBy: [{ createdAt: "desc" as const }, { id: "desc" as const }],
+      },
+    },
   },
   invoice: true,
-  verifications: {
-    select: { status: true, reviewReason: true, updatedAt: true },
-    orderBy: [{ updatedAt: "desc" as const }, { id: "desc" as const }],
-    take: 1,
-  },
 } satisfies Prisma.RechargeTransactionSelect;
 
 const adminDetailSelect = {
   ...clientDetailSelect,
   client: { select: { name: true } },
-  verifications: {
-    include: {
-      receipt: true,
-      ocrResult: true,
-      decisionAudits: { orderBy: [{ createdAt: "desc" as const }, { id: "desc" as const }] },
-    },
-    orderBy: [{ createdAt: "desc" as const }, { id: "desc" as const }],
-  },
 } satisfies Prisma.RechargeTransactionSelect;
+
+/* Los pagos de una transferencia, en el orden que eligió el cliente. */
+const coveredPaymentsInclude = {
+  allocations: {
+    select: { payment: { select: { id: true, expectedAmount: true, dueDate: true, transaction: { select: { id: true, code: true, pautaAmount: true } } } } },
+    orderBy: [{ createdAt: "asc" as const }, { id: "asc" as const }],
+  },
+} satisfies Prisma.PaymentReceiptSelect;
+
+const verificationAdminInclude = {
+  receipt: { include: coveredPaymentsInclude },
+  ocrResult: true,
+  decisionAudits: { orderBy: [{ createdAt: "desc" as const }, { id: "desc" as const }] },
+} satisfies Prisma.TransactionVerificationInclude;
+type VerificationAdminRecord = Prisma.TransactionVerificationGetPayload<{ include: typeof verificationAdminInclude }>;
 
 type TransactionListRecord = Prisma.RechargeTransactionGetPayload<{ select: typeof transactionListSelect }>;
 type ClientDetailRecord = Prisma.RechargeTransactionGetPayload<{ select: typeof clientDetailSelect }>;
@@ -247,7 +255,15 @@ export class PrismaPhase7QueryRepository implements Phase7QueryPort {
       where: { id: transactionId, ...managedClient({ managerId }) },
       select: adminDetailSelect,
     });
-    return record ? toAdminDetail(record) : null;
+    if (!record) return null;
+    /* Las verificaciones de las transferencias que cubren el pago de esta
+       recarga, también las que pagan otras recargas a la vez. */
+    const verifications = await this.prisma.transactionVerification.findMany({
+      where: { receipt: { allocations: { some: { payment: { transactionId } } } } },
+      include: verificationAdminInclude,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    });
+    return toAdminDetail(record, verifications);
   }
 
   async listVerifications(
@@ -263,23 +279,25 @@ export class PrismaPhase7QueryRepository implements Phase7QueryPort {
       ]);
       search = {
         OR: [
-          { transaction: { is: { code: containsIgnoringCase(term) } } },
-          { transaction: { is: { clientId: { in: clientIds } } } },
+          { receipt: { is: { allocations: { some: { payment: { transaction: { code: containsIgnoringCase(term) } } } } } } },
+          { receipt: { is: { clientId: { in: clientIds } } } },
           { ocrResult: { is: { id: { in: ocrIds } } } },
           { ocrResult: { is: { detectedTransactionCode: containsIgnoringCase(term) } } },
         ],
       };
     }
     /* Cliente y gestor se combinan dentro del mismo filtro de relacion: dos
-       claves `transaction` separadas se pisarian y el recorte desapareceria. */
-    const transactionFilter: Prisma.RechargeTransactionWhereInput = {
+       claves `receipt` separadas se pisarian y el recorte desapareceria. La
+       transferencia es de un solo cliente: se filtra por el suyo. */
+    const ownership = clientOwnershipWhere(input);
+    const receiptFilter: Prisma.PaymentReceiptWhereInput = {
       ...(input.clientId ? { clientId: input.clientId } : {}),
-      ...managedClient(input),
+      ...(Object.keys(ownership).length ? { client: { is: ownership as Prisma.ClientWhereInput } } : {}),
     };
     const where: Prisma.TransactionVerificationWhereInput = {
       ...search,
       status: input.status ?? verificationStatusFilter(input.scope),
-      transaction: Object.keys(transactionFilter).length ? { is: transactionFilter } : undefined,
+      ...(Object.keys(receiptFilter).length ? { receipt: { is: receiptFilter } } : {}),
       ocrResult: input.bank ? { is: { bank: containsIgnoringCase(input.bank) } } : undefined,
       createdAt: dateRange(input.dateFrom, input.dateTo),
     };
@@ -298,9 +316,8 @@ export class PrismaPhase7QueryRepository implements Phase7QueryPort {
           decidedAt: true,
           decidedBy: true,
           reviewReason: true,
-          receipt: { select: { mimeType: true } },
+          receipt: { select: { mimeType: true, clientId: true, client: { select: { name: true } }, ...coveredPaymentsInclude } },
           ocrResult: { select: { bank: true, confidence: true, detectedTransactionCode: true } },
-          transaction: { select: { id: true, code: true, clientId: true, pautaAmount: true, client: { select: { name: true } } } },
         },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         skip: offset(input.page, input.pageSize),
@@ -312,12 +329,11 @@ export class PrismaPhase7QueryRepository implements Phase7QueryPort {
     const names = await resolveInternalNames(this.prisma, records.map((record) => record.decidedBy));
     const items: VerificationListItemView[] = records.map((record) => ({
       id: record.id,
-      transactionId: record.transaction.id,
-      transactionCode: record.transaction.code,
-      clientId: record.transaction.clientId,
-      clientName: record.transaction.client.name,
+      payments: toVerificationPayments(record.receipt.allocations),
+      clientId: record.receipt.clientId,
+      clientName: record.receipt.client.name,
       status: record.status as VerificationStatus,
-      requestedPautaAmount: money(record.transaction.pautaAmount),
+      requestedPautaAmount: pautaTotal(record.receipt.allocations),
       expectedTransferAmount: money(record.expectedAmount),
       detectedTransferAmount: nullableMoney(record.detectedAmount),
       amountDifference: record.detectedAmount === null ? null : money(record.detectedAmount.minus(record.expectedAmount)),
@@ -399,20 +415,42 @@ function toClientDetail(record: ClientDetailRecord): ClientTransactionDetailView
     details: record.details.map(toDetail),
     payment: record.payment ? toPayment(record.payment) : null,
     invoice: record.invoice ? toInvoice(record.invoice) : null,
-    verification: record.verifications[0] ? {
-      status: record.verifications[0].status as VerificationStatus,
-      reviewReason: record.verifications[0].reviewReason,
-      updatedAt: record.verifications[0].updatedAt.toISOString(),
-    } : null,
+    verification: latestVerification(record.payment),
   };
 }
 
-function toAdminDetail(record: AdminDetailRecord): AdminTransactionDetailView {
+function toAdminDetail(record: AdminDetailRecord, verifications: readonly VerificationAdminRecord[]): AdminTransactionDetailView {
   return {
     ...toClientDetail(record),
     clientName: record.client.name,
-    verifications: record.verifications.map((verification) => toVerification(verification, record.pautaAmount)),
+    verifications: verifications.map(toVerification),
   };
+}
+
+/* La verificación más reciente de las transferencias que cubren el pago. */
+function latestVerification(payment: ClientDetailRecord["payment"]): ClientTransactionDetailView["verification"] {
+  const latest = (payment?.receiptAllocations ?? [])
+    .map((allocation) => allocation.receipt.verification)
+    .filter((verification): verification is NonNullable<typeof verification> => verification !== null)
+    .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())[0];
+  return latest ? { status: latest.status as VerificationStatus, reviewReason: latest.reviewReason, updatedAt: latest.updatedAt.toISOString() } : null;
+}
+
+type CoveredAllocation = Readonly<{ payment: Readonly<{ id: string; expectedAmount: Prisma.Decimal; dueDate: Date | null; transaction: Readonly<{ id: string; code: string; pautaAmount: Prisma.Decimal }> }> }>;
+
+function toVerificationPayments(allocations: readonly CoveredAllocation[]): VerificationPaymentView[] {
+  return allocations.map(({ payment }) => ({
+    paymentId: payment.id,
+    transactionId: payment.transaction.id,
+    transactionCode: payment.transaction.code,
+    expectedAmount: money(payment.expectedAmount),
+    pautaAmount: money(payment.transaction.pautaAmount),
+    dueDate: iso(payment.dueDate),
+  }));
+}
+
+function pautaTotal(allocations: readonly CoveredAllocation[]): number {
+  return money(allocations.reduce((sum, { payment }) => sum.plus(payment.transaction.pautaAmount), new Prisma.Decimal(0)));
 }
 
 function toDetail(record: ClientDetailRecord["details"][number]): TransactionDetailQueryView {
@@ -450,7 +488,7 @@ function toPayment(record: NonNullable<ClientDetailRecord["payment"]>): Transact
   };
 }
 
-function toReceipt(record: NonNullable<ClientDetailRecord["payment"]>["receiptAllocations"][number]["receipt"]): PaymentReceiptClientView {
+function toReceipt(record: Readonly<{ id: string; originalName: string; mimeType: string; size: number; url: string; status: string; createdAt: Date }>): PaymentReceiptClientView {
   return {
     id: record.id,
     originalName: record.originalName,
@@ -479,11 +517,12 @@ function toInvoice(record: NonNullable<ClientDetailRecord["invoice"]>): InvoiceQ
   };
 }
 
-function toVerification(record: AdminDetailRecord["verifications"][number], pautaAmount: Prisma.Decimal): VerificationAdminView {
+function toVerification(record: VerificationAdminRecord): VerificationAdminView {
   return {
     id: record.id,
     status: record.status as VerificationStatus,
-    requestedPautaAmount: money(pautaAmount),
+    payments: toVerificationPayments(record.receipt.allocations),
+    requestedPautaAmount: pautaTotal(record.receipt.allocations),
     expectedTransferAmount: money(record.expectedAmount),
     detectedTransferAmount: nullableMoney(record.detectedAmount),
     amountDifference: record.detectedAmount === null ? null : money(record.detectedAmount.minus(record.expectedAmount)),

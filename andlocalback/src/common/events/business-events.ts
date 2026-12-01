@@ -13,8 +13,15 @@ export type BusinessEvent =
   | Readonly<{ type: "activation.approved"; requestId: string; clientId: string; platform: string; actorUserId: string | null }>
   | Readonly<{ type: "activation.rejected"; requestId: string; clientId: string; platform: string; reason: string; actorUserId: string | null }>
   | Readonly<{ type: "recharge.postpaid_requested"; transactionId: string }>
-  /* El OCR terminó y el comprobante espera una decisión. ocrFailed: no se
-     pudo leer y hay que revisarlo a mano. */
+  /* Hechos de una transferencia (un comprobante), que puede pagar varias
+     recargas pospago: un solo hecho por transferencia. paymentCount: cuántos
+     pagos cubre. El OCR terminó y el comprobante espera una decisión;
+     ocrFailed: no se pudo leer y hay que revisarlo a mano. */
+  | Readonly<{ type: "payment.review_required"; clientId: string; verificationId: string; paymentCount: number; ocrFailed: boolean }>
+  | Readonly<{ type: "payment.approved"; clientId: string; verificationId: string; paymentCount: number; accountType: string; actorUserId: string | null }>
+  | Readonly<{ type: "payment.rejected"; clientId: string; verificationId: string; paymentCount: number; reason: string; actorUserId: string | null }>
+  /* La forma anterior (un pago, por transacción), escrita antes del
+     2026-12-01: puede quedar alguno en cola durante el despliegue. */
   | Readonly<{ type: "payment.review_required"; transactionId: string; verificationId: string; ocrFailed: boolean }>
   | Readonly<{ type: "payment.approved"; transactionId: string; verificationId: string; actorUserId: string | null }>
   | Readonly<{ type: "payment.rejected"; transactionId: string; verificationId: string; reason: string; actorUserId: string | null }>

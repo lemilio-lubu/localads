@@ -15,7 +15,7 @@ export class PrismaManagerScopeRepository implements ManagerScopeQueryPort, Real
   }
 
   async ownsVerification(verificationId: string, managerId: string) {
-    return Boolean(await this.prisma.transactionVerification.findFirst({ where: { id: verificationId, transaction: { is: { client: { is: { managerId } } } } }, select: { id: true } }));
+    return Boolean(await this.prisma.transactionVerification.findFirst({ where: { id: verificationId, receipt: { is: { client: { is: { managerId } } } } }, select: { id: true } }));
   }
 
   async ownsActivationRequest(requestId: string, managerId: string) {
