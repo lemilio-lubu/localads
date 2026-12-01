@@ -71,7 +71,8 @@ describe("PrismaMultiRechargeRepository", () => {
     expect(await prisma.rechargeTransaction.count({ where: { clientId } })).toBe(1);
     expect(await prisma.transactionDetail.count({ where: { transaction: { clientId } } })).toBe(2);
     expect(await prisma.payment.count({ where: { transaction: { clientId } } })).toBe(1);
-    expect(await prisma.paymentReceipt.count({ where: { payment: { transaction: { clientId } } } })).toBe(1);
+    expect(await prisma.paymentReceipt.count({ where: { clientId } })).toBe(1);
+    expect(await prisma.paymentReceiptAllocation.count({ where: { payment: { transaction: { clientId } } } })).toBe(1);
   });
 
   it("ante P2002 por idempotencia devuelve el ganador sin duplicar datos", async () => {
@@ -83,7 +84,8 @@ describe("PrismaMultiRechargeRepository", () => {
     expect(await prisma.rechargeTransaction.count({ where: { clientId } })).toBe(1);
     expect(await prisma.transactionDetail.count({ where: { transaction: { clientId } } })).toBe(2);
     expect(await prisma.payment.count({ where: { transaction: { clientId } } })).toBe(1);
-    expect(await prisma.paymentReceipt.count({ where: { payment: { transaction: { clientId } } } })).toBe(1);
+    expect(await prisma.paymentReceipt.count({ where: { clientId } })).toBe(1);
+    expect(await prisma.paymentReceiptAllocation.count({ where: { payment: { transaction: { clientId } } } })).toBe(1);
   });
 
   function createRecord(suffix: string, idempotencyKey: string) {

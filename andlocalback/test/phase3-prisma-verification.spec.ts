@@ -1,4 +1,4 @@
-import { PrismaClient } from "@prisma/client";
+import { Prisma, PrismaClient } from "@prisma/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ApplicationError } from "../src/common/errors/application.error";
 import { PrismaService } from "../src/database/prisma.service";
@@ -93,7 +93,11 @@ describe("PrismaTransactionVerificationRepository", () => {
       receipt: { id: "receipt-upload-2", originalName: "nuevo.pdf", mimeType: "application/pdf", size: 42, url: "/nuevo.pdf", checksum: "hash-nuevo" },
     });
 
-    expect(receipt).toMatchObject({ id: "receipt-upload-2", paymentId: "payment-upload", status: "LOADED", version: 0 });
+    expect(receipt).toMatchObject({ id: "receipt-upload-2", status: "LOADED", version: 0 });
+    // La transferencia queda del cliente y asignada al pago completo.
+    expect(await prisma.paymentReceipt.findUnique({ where: { id: "receipt-upload-2" }, select: { clientId: true } })).toEqual({ clientId: "p3-client" });
+    expect(await prisma.paymentReceiptAllocation.findMany({ where: { receiptId: "receipt-upload-2" }, select: { paymentId: true, amount: true } }))
+      .toEqual([{ paymentId: "payment-upload", amount: new Prisma.Decimal("132.25") }]);
     await expect(repository.saveUploadedReceipt({
       paymentId: payment.id,
       expectedPaymentVersion: payment.version,
@@ -248,6 +252,14 @@ describe("PrismaTransactionVerificationRepository", () => {
     });
   }
 
+  it("un comprobante repartido entre varios pagos aún no se procesa: lo rechaza en vez de elegir uno", async () => {
+    await createPending("split-a", "hash-split-a");
+    await createPending("split-b", "hash-split-b");
+    await prisma.paymentReceiptAllocation.create({ data: { receiptId: "receipt-split-a", paymentId: "payment-split-b", amount: 132.25 } });
+
+    await expect(repository.loadReceiptContext("receipt-split-a")).rejects.toMatchObject({ code: "RECEIPT_ALLOCATION_UNSUPPORTED" });
+  });
+
   async function createPending(suffix: string, checksum: string) {
     await prisma.rechargeTransaction.create({
       data: {
@@ -256,7 +268,7 @@ describe("PrismaTransactionVerificationRepository", () => {
         rechargeStatus: "UNDER_REVIEW", pautaAmount: 100, isdAmount: 5, agencyFeeAmount: 10,
         vatBaseAmount: 115, vatAmount: 17.25, totalAmount: 132.25,
         details: { create: { id: `detail-${suffix}`, pautaId: "p3-pauta", platformSnapshot: "META", requestedAmount: 100, isdAmount: 5, agencyFeeAmount: 10, vatBaseAmount: 115, vatAmount: 17.25, totalAmount: 132.25 } },
-        payment: { create: { id: `payment-${suffix}`, status: "UNDER_REVIEW", expectedAmount: 132.25, receipts: { create: { id: `receipt-${suffix}`, originalName: "receipt.png", mimeType: "image/png", size: 10, url: "/receipt.png", checksum } } } },
+        payment: { create: { id: `payment-${suffix}`, status: "UNDER_REVIEW", expectedAmount: 132.25, receiptAllocations: { create: { amount: 132.25, receipt: { create: { id: `receipt-${suffix}`, client: { connect: { id: "p3-client" } }, originalName: "receipt.png", mimeType: "image/png", size: 10, url: "/receipt.png", checksum } } } } } },
       },
     });
   }

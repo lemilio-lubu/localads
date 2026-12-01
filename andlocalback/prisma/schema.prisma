@@ -98,6 +98,7 @@ model Client {
   pautas               Pauta[]
   activationRequests   CampaignActivationRequest[]
   rechargeTransactions RechargeTransaction[]
+  paymentReceipts      PaymentReceipt[]
 
   @@index([managerId, status])
 }
@@ -239,9 +240,9 @@ model PlatformLifecycleAudit {
 }
 
 model Payment {
-  id                 String                    @id @default(cuid())
-  transactionId      String                    @unique
-  status             String                    @default("PENDING")
+  id                 String                     @id @default(cuid())
+  transactionId      String                     @unique
+  status             String                     @default("PENDING")
   expectedAmount     Decimal
   confirmedAmount    Decimal?
   dueDate            DateTime?
@@ -249,36 +250,56 @@ model Payment {
   // Recordatorios de vencimiento ya avisados (unos días antes y el mismo día).
   dueSoonRemindedAt  DateTime?
   dueTodayRemindedAt DateTime?
-  version            Int                       @default(0)
-  createdAt          DateTime                  @default(now())
-  updatedAt          DateTime                  @updatedAt
-  transaction        RechargeTransaction       @relation(fields: [transactionId], references: [id], onDelete: Restrict)
-  receipts           PaymentReceipt[]
+  version            Int                        @default(0)
+  createdAt          DateTime                   @default(now())
+  updatedAt          DateTime                   @updatedAt
+  transaction        RechargeTransaction        @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+  // Comprobantes que cubren este pago. Una transferencia puede repartirse
+  // entre varios pagos del mismo cliente; la asignación es el único vínculo.
+  receiptAllocations PaymentReceiptAllocation[]
   verifications      TransactionVerification[]
-  confirmedEvidence  ConfirmedPaymentEvidence?
 
   @@index([status, dueDate])
 }
 
+/// Una transferencia subida por el cliente: su comprobante, la lectura OCR y
+/// la verificación. Cubre uno o varios pagos a través de sus asignaciones.
 model PaymentReceipt {
-  id                String                    @id @default(cuid())
-  paymentId         String
+  id                String                     @id @default(cuid())
+  // Dueño de la transferencia: todos los pagos que cubre son suyos.
+  clientId          String
   originalName      String
   mimeType          String
   size              Int
   url               String
   checksum          String
-  status            String                    @default("LOADED")
-  version           Int                       @default(0)
-  createdAt         DateTime                  @default(now())
-  updatedAt         DateTime                  @updatedAt
-  payment           Payment                   @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  status            String                     @default("LOADED")
+  version           Int                        @default(0)
+  createdAt         DateTime                   @default(now())
+  updatedAt         DateTime                   @updatedAt
+  client            Client                     @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  allocations       PaymentReceiptAllocation[]
   ocrResult         OcrResult?
   verification      TransactionVerification?
   confirmedEvidence ConfirmedPaymentEvidence?
 
-  @@index([paymentId, createdAt])
+  @@index([clientId, createdAt])
   @@index([checksum])
+}
+
+/// Parte de una transferencia aplicada a un pago. La suma de las asignaciones
+/// es lo que la transferencia debe cubrir.
+model PaymentReceiptAllocation {
+  id        String         @id @default(cuid())
+  receiptId String
+  paymentId String
+  amount    Decimal
+  createdAt DateTime       @default(now())
+  receipt   PaymentReceipt @relation(fields: [receiptId], references: [id], onDelete: Restrict)
+  payment   Payment        @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+
+  @@unique([receiptId, paymentId])
+  @@index([paymentId, createdAt])
 }
 
 model OcrResult {
@@ -333,15 +354,16 @@ model TransactionVerification {
   @@index([paymentId, createdAt])
 }
 
+/// Transferencia ya confirmada. La unicidad es por transferencia: un mismo
+/// comprobante o código bancario no puede confirmar una segunda transferencia,
+/// aunque la primera haya cubierto varios pagos.
 model ConfirmedPaymentEvidence {
   id                      String                  @id @default(cuid())
-  paymentId               String                  @unique
   receiptId               String                  @unique
   verificationId          String                  @unique
   receiptChecksum         String                  @unique
   bankReferenceNormalized String?                 @unique
   confirmedAt             DateTime
-  payment                 Payment                 @relation(fields: [paymentId], references: [id], onDelete: Restrict)
   receipt                 PaymentReceipt          @relation(fields: [receiptId], references: [id], onDelete: Restrict)
   verification            TransactionVerification @relation(fields: [verificationId], references: [id], onDelete: Restrict)
 

@@ -21,7 +21,7 @@ import {
 } from "../../application/ports/transaction-verification.ports";
 
 const receiptContextInclude = {
-  payment: { include: { transaction: { include: { client: { select: { paymentReference: true } } } } } },
+  allocations: { include: { payment: { include: { transaction: { include: { client: { select: { paymentReference: true } } } } } } } },
   verification: true,
 } satisfies Prisma.PaymentReceiptInclude;
 
@@ -43,21 +43,22 @@ implements TransactionVerificationPersistencePort, PaymentReceiptPersistencePort
       include: receiptContextInclude,
     });
     if (!record) return null;
+    const { payment } = singleAllocation(record.allocations);
     return {
       transaction: {
-        id: record.payment.transaction.id,
-        code: record.payment.transaction.code,
-        accountId: record.payment.transaction.accountId,
-        status: record.payment.transaction.rechargeStatus,
-        version: record.payment.transaction.version,
+        id: payment.transaction.id,
+        code: payment.transaction.code,
+        accountId: payment.transaction.accountId,
+        status: payment.transaction.rechargeStatus,
+        version: payment.transaction.version,
       },
-      clientReference: record.payment.transaction.client.paymentReference,
+      clientReference: payment.transaction.client.paymentReference,
       payment: {
-        id: record.payment.id,
-        transactionId: record.payment.transactionId,
-        status: record.payment.status,
-        expectedAmount: decimalToNumber(record.payment.expectedAmount),
-        version: record.payment.version,
+        id: payment.id,
+        transactionId: payment.transactionId,
+        status: payment.status,
+        expectedAmount: decimalToNumber(payment.expectedAmount),
+        version: payment.version,
       },
       receipt: toReceiptSnapshot(record),
       existingVerification: record.verification ? toVerificationView(record.verification) : null,
@@ -99,12 +100,12 @@ implements TransactionVerificationPersistencePort, PaymentReceiptPersistencePort
     const normalizedCode = normalizeBankReference(input.transactionCode);
     const [receipt, code] = await Promise.all([
       this.prisma.confirmedPaymentEvidence.findFirst({
-        where: { receiptChecksum: input.checksum, paymentId: { not: input.excludePaymentId } },
+        where: { receiptChecksum: input.checksum, ...confirmedForAnotherPayment(input.excludePaymentId) },
         select: { id: true },
       }),
       normalizedCode
         ? this.prisma.confirmedPaymentEvidence.findFirst({
-          where: { bankReferenceNormalized: normalizedCode, paymentId: { not: input.excludePaymentId } },
+          where: { bankReferenceNormalized: normalizedCode, ...confirmedForAnotherPayment(input.excludePaymentId) },
           select: { id: true },
         })
         : Promise.resolve(null),
@@ -204,7 +205,7 @@ implements TransactionVerificationPersistencePort, PaymentReceiptPersistencePort
 
   async listUnreadReceipts(uploadedBefore: Date, limit: number) {
     const receipts = await this.prisma.paymentReceipt.findMany({
-      where: { status: "LOADED", createdAt: { lte: uploadedBefore }, verification: { is: null }, payment: { status: "UNDER_REVIEW" } },
+      where: { status: "LOADED", createdAt: { lte: uploadedBefore }, verification: { is: null }, allocations: { some: { payment: { status: "UNDER_REVIEW" } } } },
       orderBy: { createdAt: "asc" },
       take: limit,
       select: { id: true },
@@ -230,7 +231,6 @@ implements TransactionVerificationPersistencePort, PaymentReceiptPersistencePort
       }
       await database.confirmedPaymentEvidence.create({
         data: {
-          paymentId: input.context.payment.id,
           receiptId: input.context.receipt.id,
           verificationId: input.context.verification.id,
           receiptChecksum: input.context.receipt.checksum,
@@ -396,7 +396,17 @@ implements TransactionVerificationPersistencePort, PaymentReceiptPersistencePort
         data: { status: "UNDER_REVIEW", version: { increment: 1 } },
       });
       if (claimed.count !== 1) throw conflict("PAYMENT_DOES_NOT_ACCEPT_RECEIPT", "El pago ya no admite comprobantes");
-      const receipt = await database.paymentReceipt.create({ data: { ...input.receipt, paymentId: input.paymentId, status: "LOADED" } });
+      const payment = await database.payment.findUniqueOrThrow({
+        where: { id: input.paymentId },
+        select: { expectedAmount: true, transaction: { select: { clientId: true } } },
+      });
+      // La transferencia cubre el pago completo: una sola asignación por su monto.
+      const receipt = await database.paymentReceipt.create({ data: {
+        ...input.receipt,
+        clientId: payment.transaction.clientId,
+        status: "LOADED",
+        allocations: { create: { paymentId: input.paymentId, amount: payment.expectedAmount } },
+      } });
       return toReceiptSnapshot(receipt);
     });
   }
@@ -487,10 +497,28 @@ async function assertProcessingContext(database: Prisma.TransactionClient, conte
 }
 
 function toReceiptSnapshot(record: {
-  id: string; paymentId: string; originalName: string; mimeType: string; size: number;
+  id: string; originalName: string; mimeType: string; size: number;
   url: string; checksum: string; status: string; version: number;
 }): TransactionReceiptSnapshot {
-  return { ...record, status: record.status as TransactionReceiptSnapshot["status"] };
+  return {
+    id: record.id, originalName: record.originalName, mimeType: record.mimeType, size: record.size,
+    url: record.url, checksum: record.checksum, status: record.status as TransactionReceiptSnapshot["status"], version: record.version,
+  };
+}
+
+/* Por ahora cada transferencia cubre un solo pago; el pago agrupado (varias
+   asignaciones) llega en la siguiente fase y aquí se rechaza explícitamente
+   en vez de tomar uno al azar. */
+function singleAllocation<T>(allocations: readonly T[]): T {
+  if (allocations.length !== 1) {
+    throw conflict("RECEIPT_ALLOCATION_UNSUPPORTED", "El comprobante debe cubrir exactamente un pago");
+  }
+  return allocations[0]!;
+}
+
+/* Evidencia ya confirmada por una transferencia que no cubre este pago. */
+function confirmedForAnotherPayment(paymentId: string): Prisma.ConfirmedPaymentEvidenceWhereInput {
+  return { receipt: { allocations: { none: { paymentId } } } };
 }
 
 function toVerificationView(record: {
@@ -550,12 +578,12 @@ async function findConfirmedDuplicatesInTransaction(
   input: { excludePaymentId: string; checksum: string; transactionCode: string | null },
 ): Promise<DuplicatePaymentEvidence> {
   const receipt = await database.confirmedPaymentEvidence.findFirst({
-    where: { receiptChecksum: input.checksum, paymentId: { not: input.excludePaymentId } },
+    where: { receiptChecksum: input.checksum, ...confirmedForAnotherPayment(input.excludePaymentId) },
     select: { id: true },
   });
   const normalizedCode = normalizeBankReference(input.transactionCode);
   const code = normalizedCode ? await database.confirmedPaymentEvidence.findFirst({
-    where: { bankReferenceNormalized: normalizedCode, paymentId: { not: input.excludePaymentId } },
+    where: { bankReferenceNormalized: normalizedCode, ...confirmedForAnotherPayment(input.excludePaymentId) },
     select: { id: true },
   }) : null;
   return { checksumUsed: receipt !== null, transactionCodeUsed: code !== null };

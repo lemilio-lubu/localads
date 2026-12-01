@@ -24,7 +24,7 @@ import { MonetaryAmount } from "../../domain/value-objects/monetary-amount";
 
 const prepaidTransactionInclude = {
   details: { orderBy: { createdAt: "asc" as const } },
-  payment: { include: { receipts: { orderBy: { createdAt: "asc" as const } } } },
+  payment: { include: { receiptAllocations: { include: { receipt: true }, orderBy: { createdAt: "asc" as const } } } },
 } satisfies Prisma.RechargeTransactionInclude;
 
 type PrepaidTransactionRecordFromPrisma = Prisma.RechargeTransactionGetPayload<{
@@ -135,16 +135,23 @@ export class PrismaMultiRechargeRepository implements MultiRechargePersistencePo
               dueDate: payment.dueDate,
               confirmedAt: payment.confirmedAt,
               createdAt: payment.createdAt,
-              receipts: {
+              // La transferencia del prepago cubre su único pago por el monto completo.
+              receiptAllocations: {
                 create: {
-                  id: receipt.id,
-                  originalName: receipt.originalName,
-                  mimeType: receipt.mimeType,
-                  size: receipt.size,
-                  url: receipt.url,
-                  checksum: receipt.checksum,
-                  status: "LOADED",
-                  createdAt: receipt.createdAt ? new Date(receipt.createdAt) : undefined,
+                  amount: monetaryAmountToDecimal(payment.expectedAmount),
+                  receipt: {
+                    create: {
+                      id: receipt.id,
+                      client: { connect: { id: transaction.clientId } },
+                      originalName: receipt.originalName,
+                      mimeType: receipt.mimeType,
+                      size: receipt.size,
+                      url: receipt.url,
+                      checksum: receipt.checksum,
+                      status: "LOADED",
+                      createdAt: receipt.createdAt ? new Date(receipt.createdAt) : undefined,
+                    },
+                  },
                 },
               },
             },
@@ -183,10 +190,10 @@ function decimalToSafeNumber(amount: Prisma.Decimal): number {
 }
 
 function toPrepaidTransactionView(record: PrepaidTransactionRecordFromPrisma): PrepaidTransactionView {
-  if (!record.payment || record.payment.receipts.length !== 1) {
+  if (!record.payment || record.payment.receiptAllocations.length !== 1) {
     throw new Error(`La transaccion prepago ${record.id} no contiene exactamente un pago y un comprobante`);
   }
-  const receipt = record.payment.receipts[0];
+  const receipt = record.payment.receiptAllocations[0]!.receipt;
   return {
     id: record.id,
     code: record.code,

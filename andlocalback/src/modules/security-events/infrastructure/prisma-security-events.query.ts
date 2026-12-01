@@ -43,11 +43,11 @@ export class PrismaSecurityEventsQuery implements SecurityEventsQuery {
     const [users, clients, receipts] = await Promise.all([
       userIds.size ? this.database.authUser.findMany({ where: { id: { in: [...userIds] } }, select: { id: true, username: true, name: true } }) : [],
       clientIds.size ? this.database.client.findMany({ where: { id: { in: [...clientIds] } }, select: { id: true, name: true } }) : [],
-      receiptIds.size ? this.database.paymentReceipt.findMany({ where: { id: { in: [...receiptIds] } }, select: { id: true, payment: { select: { transaction: { select: { code: true, client: { select: { name: true } } } } } } } }) : [],
+      receiptIds.size ? this.database.paymentReceipt.findMany({ where: { id: { in: [...receiptIds] } }, select: { id: true, client: { select: { name: true } }, allocations: { orderBy: { createdAt: "asc" }, select: { payment: { select: { transaction: { select: { code: true } } } } } } } }) : [],
     ]);
     const people = Object.fromEntries(users.map((user) => [user.id, user.name?.trim() || user.username]));
     const clientNames = new Map(clients.map((client) => [client.id, client.name]));
-    const receiptLabels = new Map(receipts.map((receipt) => [receipt.id, `${receipt.payment.transaction.code} · ${receipt.payment.transaction.client.name}`]));
+    const receiptLabels = new Map(receipts.map((receipt) => [receipt.id, `${receipt.allocations.map((allocation) => allocation.payment.transaction.code).join(", ")} · ${receipt.client.name}`]));
     const targetLabel = (type: string, id: string) =>
       (type === "USER" ? people[id] : type === "CLIENT" ? clientNames.get(id) : type === "RECEIPT" ? receiptLabels.get(id) : undefined) ?? "registro eliminado";
 

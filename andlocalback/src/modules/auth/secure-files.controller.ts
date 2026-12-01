@@ -26,7 +26,8 @@ function assertCanRead(user: AuthPrincipal, owner: ReceiptOwner) {
   if (user.clientId !== owner.clientId) throw new ForbiddenException("No puedes consultar este comprobante");
 }
 
-const ownerSelect = { payment: { select: { transaction: { select: { clientId: true, client: { select: { managerId: true } } } } } } } as const;
+/* El dueño de la transferencia es su cliente, cubra uno o varios pagos. */
+const ownerSelect = { clientId: true, client: { select: { managerId: true } } } as const;
 
 @Controller("files")
 export class SecureFilesController {
@@ -50,7 +51,7 @@ export class SecureFilesController {
     if (!receipt) throw new NotFoundException("Comprobante no encontrado");
     /* Quien abre un comprobante bancario, y quien lo intenta sin permiso. */
     const target = { type: "RECEIPT", id: receiptId } as const;
-    try { assertCanRead(user, receipt.payment.transaction); }
+    try { assertCanRead(user, receipt); }
     catch (error) { await this.audit.record({ action: "RECEIPT_ACCESS_DENIED", outcome: "DENIED", actorUserId: user.userId, target, detail: { role: user.role } }); throw error; }
     await this.audit.record({ action: "RECEIPT_VIEWED", outcome: "SUCCESS", actorUserId: user.userId, target, detail: { role: user.role } });
     return this.sendReceipt(response, receipt.url, receipt.originalName, receipt.mimeType);

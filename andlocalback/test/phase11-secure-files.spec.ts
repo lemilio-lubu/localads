@@ -15,7 +15,7 @@ describe("SecureFilesController fase 11", () => {
   function setup(mimeType = "image/png") {
     const database = { paymentReceipt: { findUnique: vi.fn().mockResolvedValue({
       originalName: "transferencia cliente.png", mimeType, url: "/uploads/receipts/receipt-1.png",
-      payment: { transaction: { clientId: "client-1", client: { managerId: "gestor-1" } } },
+      clientId: "client-1", client: { managerId: "gestor-1" },
     }) } };
     const response = { type: vi.fn(), set: vi.fn(), sendFile: vi.fn().mockReturnValue("sent") };
     const storage = { put: vi.fn(), get: vi.fn() };

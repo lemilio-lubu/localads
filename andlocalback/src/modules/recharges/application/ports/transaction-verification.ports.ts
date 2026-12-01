@@ -8,7 +8,6 @@ export type TransactionVerificationIssue = VerificationIssue;
 
 export type TransactionReceiptSnapshot = Readonly<{
   id: string;
-  paymentId: string;
   originalName: string;
   mimeType: string;
   size: number;
