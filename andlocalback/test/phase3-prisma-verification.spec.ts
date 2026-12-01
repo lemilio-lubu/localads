@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ApplicationError } from "../src/common/errors/application.error";
 import { PrismaService } from "../src/database/prisma.service";
 import { VerificationIssue, VerificationStatus } from "../src/modules/recharges/domain/recharge.types";
+import { PrismaPhase7QueryRepository } from "../src/modules/recharges/infrastructure/persistence/prisma-phase7-query.repository";
 import { PrismaTransactionVerificationRepository } from "../src/modules/recharges/infrastructure/persistence/prisma-transaction-verification.repository";
 import { createTestDatabase } from "./support/postgres-test-database";
 
@@ -305,6 +306,27 @@ describe("PrismaTransactionVerificationRepository", () => {
       await expect(repository.approveAtomically({ context, administratorId: "admin", notes: null, decidedAt: new Date() }))
         .rejects.toMatchObject({ code: "VERIFICATION_ALREADY_RESOLVED" });
       expect(await prisma.payment.count({ where: { id: { in: ["payment-g-stale-a", "payment-g-stale-b"] }, status: "PAID" } })).toBe(0);
+    });
+
+    it("las deudas que el cliente puede pagar: pospago en crédito o vencidas, las vencidas primero", async () => {
+      await prisma.client.create({ data: { id: "p3-pay-client", name: "Paga", email: "paga@example.test", status: "ACTIVE" } });
+      await prisma.account.create({ data: { id: "p3-pay-account", clientId: "p3-pay-client", type: "POSTPAGO", status: "ACTIVE", creditDays: 30, creditLimit: 1000 } });
+      const debt = async (suffix: string, status: string, dueDate: Date) => prisma.rechargeTransaction.create({ data: {
+        id: `transaction-${suffix}`, code: `TX-${suffix}`, idempotencyKey: `idem-${suffix}`, clientId: "p3-pay-client", accountId: "p3-pay-account",
+        accountTypeSnapshot: "POSTPAGO", rechargeStatus: "COMPLETED", pautaAmount: 10, isdAmount: 0, agencyFeeAmount: 0, vatBaseAmount: 10, vatAmount: 0, totalAmount: 10,
+        payment: { create: { id: `payment-${suffix}`, status, expectedAmount: 10, dueDate } },
+      } });
+      await debt("pay-credit", "IN_CREDIT", future);
+      await debt("pay-overdue", "OVERDUE", pastDue);
+      await debt("pay-review", "UNDER_REVIEW", future);
+      await debt("pay-paid", "PAID", pastDue);
+
+      const payable = await new PrismaPhase7QueryRepository(prisma as PrismaService).listPayablePaymentsByClient("p3-pay-client");
+      expect(payable.map((payment) => [payment.paymentId, payment.status, payment.transactionCode])).toEqual([
+        ["payment-pay-overdue", "OVERDUE", "TX-pay-overdue"],
+        ["payment-pay-credit", "IN_CREDIT", "TX-pay-credit"],
+      ]);
+      expect(await new PrismaPhase7QueryRepository(prisma as PrismaService).listPayablePaymentsByClient("p3-client")).not.toContainEqual(expect.objectContaining({ paymentId: "payment-pay-credit" }));
     });
 
     async function createPostpaid(suffix: string, amount: number, dueDate: Date, status = "IN_CREDIT") {

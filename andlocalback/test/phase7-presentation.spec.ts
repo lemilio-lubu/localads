@@ -83,6 +83,7 @@ describe("Fase 7 - endpoints de lectura", () => {
     const listAdminTransactions = { execute: vi.fn(async () => ({ items: [] })) };
     const getAdminTransactionDetail = { execute: vi.fn(async () => ({ id: "tx-1" })) };
     const listVerifications = { execute: vi.fn(async () => ({ items: [] })) };
+    const getPayablePayments = { execute: vi.fn(async () => []) };
     const getRechargeContext = { execute: vi.fn(async () => ({ account: { id: "account-1" }, rates: {}, pautas: [] })) };
 
     return {
@@ -92,6 +93,7 @@ describe("Fase 7 - endpoints de lectura", () => {
         getWallet as never,
         getMyTransactions as never,
         getMyTransactionDetail as never,
+        getPayablePayments as never,
       ),
       admin: new AdminRechargeQueriesController(
         listAdminTransactions as never,

@@ -257,6 +257,17 @@ export type AdminTransactionFilters = PageRequest & Readonly<{
 export type TransactionTotals = Readonly<{ pautaAmount: number; totalAmount: number }>;
 export type AdminTransactionPage = PageResult<TransactionListItemView> & Readonly<{ totals: TransactionTotals }>;
 
+/* Una deuda pospago que el cliente puede pagar con una transferencia. */
+export type PayablePaymentView = Readonly<{
+  paymentId: string;
+  transactionId: string;
+  transactionCode: string;
+  status: TransactionPaymentStatus;
+  expectedAmount: number;
+  dueDate: string | null;
+  createdAt: string;
+}>;
+
 export type VerificationScope = "ALL" | "REVIEW" | "APPROVED" | "REJECTED";
 
 export type VerificationListItemView = Readonly<{
@@ -303,6 +314,9 @@ export type VerificationFilters = PageRequest & Readonly<{
 export interface Phase7QueryPort {
   getRechargeContext(clientId: string): Promise<RechargeContextView | null>;
   listPautasByClient(clientId: string): Promise<readonly PautaQueryView[]>;
+  /* Las deudas pospago del cliente que se pueden pagar ahora (en crédito o
+     vencidas), las vencidas primero y luego por fecha límite. */
+  listPayablePaymentsByClient(clientId: string): Promise<readonly PayablePaymentView[]>;
   listTransactionsByClient(input: ClientTransactionFilters): Promise<PageResult<TransactionListItemView>>;
   findTransactionDetailByClient(input: Readonly<{ transactionId: string; clientId: string }>): Promise<ClientTransactionDetailView | null>;
   listTransactions(input: AdminTransactionFilters): Promise<AdminTransactionPage>;

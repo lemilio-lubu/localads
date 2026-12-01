@@ -23,6 +23,7 @@ import {
   TransactionPaymentQueryView,
   VerificationAdminView,
   VerificationPaymentView,
+  PayablePaymentView,
 } from "../../application/ports/phase7-query.ports";
 import {
   InvoiceStatus,
@@ -141,6 +142,25 @@ export class PrismaPhase7QueryRepository implements Phase7QueryPort {
       },
       pautas: await this.listPautasByClient(clientId),
     };
+  }
+
+  async listPayablePaymentsByClient(clientId: string): Promise<readonly PayablePaymentView[]> {
+    const payments = await this.prisma.payment.findMany({
+      where: { status: { in: ["IN_CREDIT", "OVERDUE"] }, transaction: { clientId, accountTypeSnapshot: AccountType.POSTPAID } },
+      select: { id: true, status: true, expectedAmount: true, dueDate: true, createdAt: true, transaction: { select: { id: true, code: true } } },
+      orderBy: [{ dueDate: "asc" }, { createdAt: "asc" }],
+    });
+    /* Las vencidas primero: es lo que bloquea pedir más recargas. */
+    const rank = (status: string) => (status === "OVERDUE" ? 0 : 1);
+    return [...payments].sort((a, b) => rank(a.status) - rank(b.status)).map((payment) => ({
+      paymentId: payment.id,
+      transactionId: payment.transaction.id,
+      transactionCode: payment.transaction.code,
+      status: payment.status as TransactionPaymentStatus,
+      expectedAmount: money(payment.expectedAmount),
+      dueDate: iso(payment.dueDate),
+      createdAt: payment.createdAt.toISOString(),
+    }));
   }
 
   async listPautasByClient(clientId: string): Promise<readonly PautaQueryView[]> {

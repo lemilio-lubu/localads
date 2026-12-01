@@ -55,6 +55,7 @@ import { GetRechargeContext } from "./application/use-cases/get-recharge-context
 import { GetMyTransactionDetail } from "./application/use-cases/get-my-transaction-detail";
 import { GetMyTransactions } from "./application/use-cases/get-my-transactions";
 import { GetWalletOverview } from "./application/use-cases/get-wallet-overview";
+import { GetMyPayablePayments } from "./application/use-cases/get-my-payable-payments";
 import { ListAdminTransactions } from "./application/use-cases/list-admin-transactions";
 import { ListVerifications } from "./application/use-cases/list-verifications";
 import { PHASE7_QUERY_PORT, Phase7QueryPort } from "./application/ports/phase7-query.ports";
@@ -318,6 +319,7 @@ import { R2ReceiptProcessor } from "./infrastructure/services/r2-receipt-process
       GetMyPautas,
       GetRechargeContext,
       GetWalletOverview,
+      GetMyPayablePayments,
       GetMyTransactions,
       GetMyTransactionDetail,
       ListAdminTransactions,
