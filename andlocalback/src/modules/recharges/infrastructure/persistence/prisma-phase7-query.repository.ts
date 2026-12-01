@@ -71,7 +71,8 @@ const clientDetailSelect = {
   createdAt: true,
   details: { orderBy: [{ createdAt: "asc" as const }, { id: "asc" as const }], include: { pauta: { select: { status: true } } } },
   payment: {
-    include: { receipts: { orderBy: [{ createdAt: "desc" as const }, { id: "desc" as const }] } },
+    /* Los comprobantes llegan por la asignación al pago: una transferencia puede cubrir varios. */
+    include: { receiptAllocations: { include: { receipt: true }, orderBy: [{ createdAt: "desc" as const }, { id: "desc" as const }] } },
   },
   invoice: true,
   verifications: {
@@ -445,11 +446,11 @@ function toPayment(record: NonNullable<ClientDetailRecord["payment"]>): Transact
     dueDate: iso(record.dueDate),
     confirmedAt: iso(record.confirmedAt),
     createdAt: record.createdAt.toISOString(),
-    receipts: record.receipts.map(toReceipt),
+    receipts: record.receiptAllocations.map((allocation) => toReceipt(allocation.receipt)),
   };
 }
 
-function toReceipt(record: NonNullable<ClientDetailRecord["payment"]>["receipts"][number]): PaymentReceiptClientView {
+function toReceipt(record: NonNullable<ClientDetailRecord["payment"]>["receiptAllocations"][number]["receipt"]): PaymentReceiptClientView {
   return {
     id: record.id,
     originalName: record.originalName,

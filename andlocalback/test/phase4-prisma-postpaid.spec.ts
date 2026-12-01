@@ -226,9 +226,9 @@ describe("persistencia POSTPAGO fase 4", () => {
 
   async function addReceiptAndVerification(transactionSuffix: string, suffix: string, receiptStatus: string, dueDate: Date) {
     const paymentId = `payment-${transactionSuffix}`;
-    await prisma.payment.update({ where: { id: paymentId }, data: { status: "UNDER_REVIEW", dueDate } });
+    const payment = await prisma.payment.update({ where: { id: paymentId }, data: { status: "UNDER_REVIEW", dueDate } });
     await prisma.paymentReceipt.create({ data: {
-      id: `receipt-${suffix}`, paymentId, originalName: "receipt.png", mimeType: "image/png", size: 10,
+      id: `receipt-${suffix}`, clientId, allocations: { create: { paymentId, amount: payment.expectedAmount } }, originalName: "receipt.png", mimeType: "image/png", size: 10,
       url: `/receipt-${suffix}.png`, checksum: `hash-${suffix}`, status: receiptStatus,
     } });
     await prisma.transactionVerification.create({ data: {

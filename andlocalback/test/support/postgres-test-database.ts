@@ -26,7 +26,9 @@ function withDatabase(url: string, database: string) {
   return parsed.toString();
 }
 
-export async function createTestDatabase(prefix: string) {
+/* Base vacía, sin migraciones ni seed: para probar una migración partiendo
+   del estado anterior a ella. */
+export async function createEmptyTestDatabase(prefix: string) {
   const base = serverUrl();
   if (!base.startsWith("postgres")) throw new Error(`Los tests de persistencia necesitan PostgreSQL; la URL configurada es ${base.split(":")[0]}`);
   const name = `andlocal_test_${prefix}_${process.pid}_${Date.now()}`.toLowerCase().replace(/[^a-z0-9_]/g, "_");
@@ -34,19 +36,28 @@ export async function createTestDatabase(prefix: string) {
      mantenimiento: no se puede borrar la base a la que uno está conectado. */
   const admin = new PrismaClient({ datasourceUrl: withDatabase(base, "postgres") });
   await admin.$executeRawUnsafe(`CREATE DATABASE "${name}"`);
-  const url = withDatabase(base, name);
-  const env = { ...process.env, DATABASE_URL: url };
+  return {
+    url: withDatabase(base, name),
+    async drop() {
+      await admin.$executeRawUnsafe(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
+      await admin.$disconnect();
+    },
+  };
+}
+
+/* Ejecuta un archivo SQL entero (varias sentencias) contra la base indicada. */
+export function executeSqlFile(url: string, file: string) {
+  execFileSync("npx", ["prisma", "db", "execute", "--file", file, "--url", url], { cwd: backendRoot, stdio: "pipe" });
+}
+
+export async function createTestDatabase(prefix: string) {
+  const database = await createEmptyTestDatabase(prefix);
+  const env = { ...process.env, DATABASE_URL: database.url };
   execFileSync("npx", ["prisma", "migrate", "deploy"], { cwd: backendRoot, env, stdio: "pipe" });
   /* Con el seed, el punto de partida es el que tenían los tests cuando
      copiaban dev.db: usuarios demo (auth-admin, auth-gestor…), clientes y
      pautas. Los tests crean además sus propios datos con identificadores
      únicos. */
   execFileSync("npx", ["prisma", "db", "seed"], { cwd: backendRoot, env, stdio: "pipe" });
-  return {
-    url,
-    async drop() {
-      await admin.$executeRawUnsafe(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
-      await admin.$disconnect();
-    },
-  };
+  return database;
 }

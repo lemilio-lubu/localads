@@ -23,7 +23,7 @@ export class PrismaManagerScopeRepository implements ManagerScopeQueryPort, Real
   }
 
   async ownsReceipt(receiptId: string, managerId: string) {
-    return Boolean(await this.prisma.paymentReceipt.findFirst({ where: { id: receiptId, payment: { is: { transaction: { is: { client: { is: { managerId } } } } } } }, select: { id: true } }));
+    return Boolean(await this.prisma.paymentReceipt.findFirst({ where: { id: receiptId, client: { is: { managerId } } }, select: { id: true } }));
   }
 
   async managerOfClient(clientId: string) {

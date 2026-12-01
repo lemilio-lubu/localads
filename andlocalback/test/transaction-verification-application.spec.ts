@@ -32,7 +32,7 @@ function receiptContext(existingVerification: TransactionVerificationView | null
     clientReference: "AND-3F9A1C7B",
     payment: { id: "payment-1", transactionId: "transaction-1", status: "UNDER_REVIEW", expectedAmount: 1058, version: 3 },
     receipt: {
-      id: "receipt-1", paymentId: "payment-1", originalName: "transfer.png", mimeType: "image/png",
+      id: "receipt-1", originalName: "transfer.png", mimeType: "image/png",
       size: 100, url: "/receipts/transfer.png", checksum: "sha-1", status: "LOADED", version: 0,
     },
     existingVerification,

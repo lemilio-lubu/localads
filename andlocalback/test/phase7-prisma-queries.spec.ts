@@ -43,7 +43,7 @@ describe("persistencia de consultas fase 7", () => {
       vatBaseAmount: 575, vatAmount: 86.25, totalAmount: 661.25, documentUrl: "/invoices/f7.pdf",
     } });
     await prisma.paymentReceipt.create({ data: {
-      id: "phase7-receipt", paymentId: "phase7-payment-a1", originalName: "pago.pdf", mimeType: "application/pdf",
+      id: "phase7-receipt", clientId: clientA, allocations: { create: { paymentId: "phase7-payment-a1", amount: 661.25 } }, originalName: "pago.pdf", mimeType: "application/pdf",
       size: 1234, url: "/receipts/pago.pdf", checksum: "secret-checksum", status: "PROCESSED", createdAt,
     } });
     await prisma.ocrResult.create({ data: {
