@@ -9,9 +9,9 @@ import SegmentedFilter, { type SegmentOption } from "../../components/molecules/
 import { getCurrentUser } from "../../lib/auth-api";
 import {
   approveVerification,
+  rejectVerification,
   getAdminTransactionDetail,
   getAdminVerifications,
-  markVerificationUnderReview,
   retryReceiptOcr,
   type PendingVerification,
 } from "../../lib/admin-recharges-api";
@@ -132,15 +132,15 @@ export default function VerificationsDashboard() {
     } finally { setBusy(false); }
   }
 
-  /* Devuelve si se resolvió: la revisión cierra su formulario del motivo solo entonces. */
-  async function decide(action: "approve" | "review", reason = ""): Promise<boolean> {
-    if (!selected || (action === "review" && !reason.trim())) return false;
+  /* Devuelve si se resolvió: el rechazo cierra su formulario del motivo solo entonces. */
+  async function decide(action: "approve" | "reject", reason = ""): Promise<boolean> {
+    if (!selected || (action === "reject" && !reason.trim())) return false;
     const current = selected;
     setBusy(true);
     setError("");
     try {
       if (action === "approve") await approveVerification(current.detail.id);
-      else await markVerificationUnderReview(current.detail.id, reason);
+      else await rejectVerification(current.detail.id, reason);
       const [page, transaction] = await Promise.all([
         fetchVerifications(filter, search, pageNumber, unassignedOnly, dates),
         getAdminTransactionDetail(current.item.transactionId),
@@ -211,6 +211,6 @@ export default function VerificationsDashboard() {
 
     <Pagination page={pageNumber} totalPages={pageInfo.totalPages} disabled={loading} label="Paginación de verificaciones" onChange={setPageNumber} />
 
-    <VerificationReviewModal selected={selected} busy={busy} error={error} onClose={() => setSelected(null)} onApprove={() => void decide("approve")} onReview={(reason) => decide("review", reason)} onRetryOcr={() => void retryOcr()} />
+    <VerificationReviewModal selected={selected} busy={busy} error={error} onClose={() => setSelected(null)} onApprove={() => void decide("approve")} onReject={(reason) => decide("reject", reason)} onRetryOcr={() => void retryOcr()} />
   </div>;
 }

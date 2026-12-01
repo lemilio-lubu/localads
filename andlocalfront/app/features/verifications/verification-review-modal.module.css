@@ -35,6 +35,7 @@
 @starting-style { .reviewForm { opacity: 0; } }
 .reviewForm label { display: grid; gap: 6px; color: var(--color-text-muted); font-size: var(--font-size-caption); }
 .reviewForm > div { display: flex; justify-content: flex-end; gap: var(--space-1); }
+.reasonHint { margin: 0; color: var(--color-text-muted); font-size: var(--font-size-caption); }
 .reviewNotice { display: grid; gap: 4px; margin-top: var(--space-2); border-radius: var(--radius-menu); background: var(--color-amber-surface); padding: 13px 16px; color: var(--color-amber-text-strong); font-size: var(--font-size-caption); }
 .reviewNotice small, .reviewNotice span { color: var(--color-amber-text-soft); }
 .reviewNotice p { margin: 0; color: var(--color-text); }
