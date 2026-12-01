@@ -36,7 +36,8 @@ export const getAdminVerifications = (filters: { owner?: "unassigned"; page?: nu
 export const approveVerification = (id: string, notes?: string) => request<unknown>(`/transaction-verifications/${encodeURIComponent(id)}/approve`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...(notes?.trim() ? { notes: notes.trim() } : {}) }) });
 /* Repite la lectura de un comprobante cuyo OCR falló y sigue sin resolver. */
 export const retryReceiptOcr = (receiptId: string) => request<unknown>(`/transaction-receipts/${encodeURIComponent(receiptId)}/ocr`, { method: "POST" });
-export const markVerificationUnderReview = (id: string, reason: string) => request<unknown>(`/transaction-verifications/${encodeURIComponent(id)}/review`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason: reason.trim() }) });
+/* Devuelve el pago al cliente para que suba otro comprobante; el motivo le llega en el aviso. */
+export const rejectVerification = (id: string, reason: string) => request<unknown>(`/transaction-verifications/${encodeURIComponent(id)}/reject`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason: reason.trim() }) });
 
 export async function getAdminActivationRequests(status?: ActivationRequest["status"], owner?: "unassigned"): Promise<ActivationRequest[]> {
   if (status) return request<ActivationRequest[]>(`/admin/campaign-activation-requests${queryString({ status, owner })}`);

@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { Check, CircleAlert, ExternalLink, RotateCw, ShieldAlert } from "lucide-react";
+import { Check, ExternalLink, RotateCw, ShieldAlert, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import StatusPill from "../../components/atoms/status-pill";
 import ModalShell from "../../components/organisms/modal-shell";
@@ -28,8 +28,9 @@ type Props = {
   error: string;
   onClose: () => void;
   onApprove: () => void;
-  /* Devuelve si se envió: solo entonces se cierra el formulario del motivo. */
-  onReview: (reason: string) => Promise<boolean>;
+  /* Devuelve el pago al cliente para que suba otro comprobante. Devuelve si se
+     envió: solo entonces se cierra el formulario del motivo. */
+  onReject: (reason: string) => Promise<boolean>;
   onRetryOcr: () => void;
 };
 
@@ -46,12 +47,12 @@ export default function VerificationReviewModal({ selected, ...props }: Props) {
 
 /* Se monta al abrir y se desmonta al cerrar: comprobante y motivo empiezan de
    cero en cada revisión. */
-function ReviewContent({ selected, destination, busy, error, onApprove, onReview, onRetryOcr }: Omit<Props, "selected" | "onClose"> & { selected: VerificationSelection; destination: string }) {
+function ReviewContent({ selected, destination, busy, error, onApprove, onReject, onRetryOcr }: Omit<Props, "selected" | "onClose"> & { selected: VerificationSelection; destination: string }) {
   const [previewUrl, setPreviewUrl] = useState("");
   const [previewLoading, setPreviewLoading] = useState(true);
   const [previewError, setPreviewError] = useState("");
   const [reason, setReason] = useState("");
-  const [reviewing, setReviewing] = useState(false);
+  const [rejecting, setRejecting] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -71,8 +72,10 @@ function ReviewContent({ selected, destination, busy, error, onApprove, onReview
   const canRetryOcr = selected.detail.status === "EN_REVISION" && selected.detail.receipt.status === "FAILED" && selected.detail.decisionAudit === null;
   const hardBlocked = selected.detail.issues.some((issue) => ["COMPROBANTE_DUPLICADO", "REFERENCIA_BANCARIA_DUPLICADA"].includes(issue));
 
-  async function sendReview() {
-    if (await onReview(reason)) { setReviewing(false); setReason(""); }
+  function closeReject() { setRejecting(false); setReason(""); }
+
+  async function sendReject() {
+    if (await onReject(reason)) closeReject();
   }
 
   return <>
@@ -111,8 +114,15 @@ function ReviewContent({ selected, destination, busy, error, onApprove, onReview
         </div>}
         {selected.detail.issues.length > 0 && <div className={styles.issues}><strong>Señales de revisión</strong><ul>{selected.detail.issues.map((issue) => <li key={issue}>{verificationIssueLabel(issue)}</li>)}</ul></div>}
         {canRetryOcr && <div className={styles.actions}><Button disabled={busy} onClick={onRetryOcr}><RotateCw size={17} />{busy ? "Leyendo…" : "Reintentar lectura"}</Button></div>}
-        {reviewStatuses.includes(selected.detail.status) && <div className={styles.actions}>{reviewing ? <div className={styles.reviewForm}><label>Motivo de revisión<TextArea tone="amber" autoFocus maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} /></label><div><Button variant="neutral" onClick={() => { setReviewing(false); setReason(""); }}>Cancelar</Button><Button variant="amber" disabled={!reason.trim() || busy} onClick={() => void sendReview()}><CircleAlert size={16} />Enviar a revisión</Button></div></div> : <><Button variant="amber" disabled={busy} onClick={() => { setReason(selected.detail.reviewReason ?? ""); setReviewing(true); }}><CircleAlert size={17} />En revisión</Button><Button disabled={busy || hardBlocked} title={hardBlocked ? "La evidencia duplicada no puede aprobarse" : undefined} onClick={onApprove}><Check size={17} />Aprobar transferencia</Button></>}</div>}
-        {hardBlocked && !reviewing && <p className={styles.error}>La aprobación está bloqueada: el comprobante o código bancario ya fue utilizado.</p>}
+        {reviewStatuses.includes(selected.detail.status) && <div className={styles.actions}>{rejecting ? <div className={styles.reviewForm}>
+          <label>Motivo del rechazo<TextArea tone="danger" autoFocus maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} /></label>
+          <p className={styles.reasonHint}>El cliente recibirá este motivo y podrá subir otro comprobante.</p>
+          <div><Button variant="neutral" onClick={closeReject}>Cancelar</Button><Button variant="danger" disabled={!reason.trim() || busy} onClick={() => void sendReject()}><X size={16} aria-hidden="true" />Confirmar rechazo</Button></div>
+        </div> : <>
+          <Button variant="danger-soft" disabled={busy} onClick={() => setRejecting(true)}><X size={17} aria-hidden="true" />Rechazar</Button>
+          <Button disabled={busy || hardBlocked} title={hardBlocked ? "La evidencia duplicada no puede aprobarse" : undefined} onClick={onApprove}><Check size={17} />Aprobar transferencia</Button>
+        </>}</div>}
+        {hardBlocked && !rejecting && <p className={styles.error}>La aprobación está bloqueada: el comprobante o código bancario ya fue utilizado.</p>}
         {error && <p className={styles.error} role="alert">{error}</p>}
       </section>
     </div>
