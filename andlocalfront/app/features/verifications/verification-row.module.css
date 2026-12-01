@@ -39,3 +39,4 @@
    en su propia fila, encima, para no quitarle 46px a cada línea de datos. */
 @media (max-width: 560px) { .row { grid-template-columns: repeat(2, minmax(0, 1fr)); border-radius: var(--radius-control) }.transferIcon { grid-column: 1 / -1; grid-row: auto; }.reviewButton { grid-column: 1 / -1; justify-self: start; }.transferIcon, .transferIcon img { width: 44px; height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .row { transition-duration: 0ms; } }
+.covered { color: var(--color-text-muted); font-size: var(--font-size-caption); }

@@ -123,7 +123,7 @@ export default function VerificationsDashboard() {
     setBusy(true);
     setError("");
     try {
-      const transaction = await getAdminTransactionDetail(item.transactionId);
+      const transaction = await getAdminTransactionDetail(item.payments[0].transactionId);
       const detail = transaction.verifications.find((verification) => verification.id === item.id);
       if (!detail) throw new Error("La verificación ya no está disponible");
       setSelected({ item, detail });
@@ -133,17 +133,19 @@ export default function VerificationsDashboard() {
   }
 
   /* Devuelve si se resolvió: el rechazo cierra su formulario del motivo solo entonces. */
+  /* La verificación se consulta por cualquiera de sus recargas: el detalle de
+     la primera ya trae todas las verificaciones de su transferencia. */
   async function decide(action: "approve" | "reject", reason = ""): Promise<boolean> {
     if (!selected || (action === "reject" && !reason.trim())) return false;
     const current = selected;
     setBusy(true);
     setError("");
     try {
-      if (action === "approve") await approveVerification(current.detail.id);
+      if (action === "approve") await approveVerification(current.detail.id, reason);
       else await rejectVerification(current.detail.id, reason);
       const [page, transaction] = await Promise.all([
         fetchVerifications(filter, search, pageNumber, unassignedOnly, dates),
-        getAdminTransactionDetail(current.item.transactionId),
+        getAdminTransactionDetail(current.item.payments[0].transactionId),
       ]);
       setItems(page.items);
       setPageInfo({ totalItems: page.totalItems, totalPages: page.totalPages });
@@ -165,7 +167,7 @@ export default function VerificationsDashboard() {
       await retryReceiptOcr(current.detail.receipt.id);
       const [page, transaction] = await Promise.all([
         fetchVerifications(filter, search, pageNumber, unassignedOnly, dates),
-        getAdminTransactionDetail(current.item.transactionId),
+        getAdminTransactionDetail(current.item.payments[0].transactionId),
       ]);
       setItems(page.items);
       setPageInfo({ totalItems: page.totalItems, totalPages: page.totalPages });
@@ -211,6 +213,6 @@ export default function VerificationsDashboard() {
 
     <Pagination page={pageNumber} totalPages={pageInfo.totalPages} disabled={loading} label="Paginación de verificaciones" onChange={setPageNumber} />
 
-    <VerificationReviewModal selected={selected} busy={busy} error={error} onClose={() => setSelected(null)} onApprove={() => void decide("approve")} onReject={(reason) => decide("reject", reason)} onRetryOcr={() => void retryOcr()} />
+    <VerificationReviewModal selected={selected} busy={busy} error={error} onClose={() => setSelected(null)} onApprove={(notes) => decide("approve", notes)} onReject={(reason) => decide("reject", reason)} onRetryOcr={() => void retryOcr()} />
   </div>;
 }

@@ -61,6 +61,18 @@ export function uploadPaymentReceipt(paymentId: string, receipt: File) {
   body.append("receipt", receipt);
   return api<{ id: string; originalName: string; status: string }>(`/payments/${encodeURIComponent(paymentId)}/receipts`, { method: "POST", body });
 }
+/* Una transferencia que paga varias recargas pospago a la vez. El campo
+   paymentIds se repite una vez por pago, que es como lo lee el servidor. */
+export function uploadGroupedPaymentReceipt(paymentIds: readonly string[], receipt: File) {
+  const body = new FormData();
+  body.append("receipt", receipt);
+  for (const id of paymentIds) body.append("paymentIds", id);
+  return api<{ id: string; originalName: string; status: string }>("/payment-receipts", { method: "POST", body });
+}
+/* Lo que el cliente pospago debe y puede pagar ahora: en crédito o vencido,
+   sin comprobante en revisión. Vienen primero los vencidos. */
+export type PayablePayment = { paymentId: string; transactionId: string; transactionCode: string; status: "IN_CREDIT" | "OVERDUE"; expectedAmount: number; dueDate: string | null; createdAt: string };
+export const getMyPayablePayments = () => api<PayablePayment[]>("/me/payable-payments");
 export const getMyWallet = (clientId?: string) => { void clientId; return api<WalletResponse>("/me/wallet"); };
 export type MyTransactionFilters = { page?: number; limit?: number; search?: string; from?: string; to?: string };
 export const getMyTransactions = (filters: MyTransactionFilters = {}) => {

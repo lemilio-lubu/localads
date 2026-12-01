@@ -53,8 +53,8 @@ export class ReceiptAllocationPolicy {
    * Al aprobar una transferencia agrupada a la que le falta dinero, quien
    * aprueba debe dejar el motivo. Sin monto detectado no hay diferencia que
    * explicar (la lectura pudo fallar); con sobrante basta el aviso.
-   * Con N = 1 todavía no se exige: la pantalla de revisión no pide notas al
-   * aprobar hasta la fase 3.
+   * Con N = 1 no se exige: es el flujo de siempre y la diferencia ya la ve
+   * quien aprueba. La pantalla de revisión aplica la misma regla.
    */
   requiresShortfallNote(input: Readonly<{ paymentCount: number; total: MonetaryAmount; detected: number | null }>): boolean {
     if (input.paymentCount < 2 || input.detected === null) return false;

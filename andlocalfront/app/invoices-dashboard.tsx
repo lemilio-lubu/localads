@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import AccountShell from "./account-shell";
 import DateCell from "./components/atoms/date-cell";
 import InvoiceDetailModal from "./features/payments/invoice-detail-modal";
+import GroupedPayment from "./features/payments/grouped-payment";
 import PlatformPill from "./components/atoms/platform-pill";
 import StatusPill from "./components/atoms/status-pill";
 import type { AccountType, AdvertisingPlatform } from "./design-system/types";
@@ -110,6 +111,8 @@ export default function InvoicesDashboard({ accountType }: { accountType: Accoun
   return <AccountShell accountType={accountType} activePage="invoices" contentSize="wide"><>
     <section className={styles.invoiceModule} aria-labelledby="transactions-heading">
       <h1 id="transactions-heading" className={styles.srOnly}>Mis transacciones</h1>
+      {/* Solo pospago debe recargas ya hechas; en prepago cada recarga se paga al pedirla. */}
+      {accountType === "flex" && <GroupedPayment refresh={revision + reloads} onPaid={() => setReloads((value) => value + 1)} />}
       <div className={styles.toolbar}>
         <SearchField value={query} onChange={changeQuery} placeholder="Buscar por código" placeholderTone="muted" />
         <div className={styles.filters}>
