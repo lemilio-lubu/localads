@@ -92,6 +92,12 @@ class MemoryVerificationPersistence implements TransactionVerificationPersistenc
     this.duplicateQuery = input;
     return this.duplicates;
   }
+  similarTransfer = false;
+  similarQuery: Parameters<TransactionVerificationPersistencePort["hasSimilarTransfer"]>[0] | null = null;
+  async hasSimilarTransfer(input: Parameters<TransactionVerificationPersistencePort["hasSimilarTransfer"]>[0]) {
+    this.similarQuery = input;
+    return this.similarTransfer;
+  }
   async saveOcrEvaluation(input: Parameters<TransactionVerificationPersistencePort["saveOcrEvaluation"]>[0]) {
     this.savedEvaluation = input;
     return verification({
@@ -189,6 +195,38 @@ describe("ProcessTransactionReceiptOcr", () => {
     expect(result.issues).toEqual(expect.arrayContaining([
       VerificationIssue.DUPLICATE_RECEIPT, VerificationIssue.DUPLICATE_BANK_REFERENCE,
     ]));
+  });
+
+  it("avisa de una posible transferencia repetida sin bloquear; sobra si el duplicado ya es seguro", async () => {
+    const run = async (duplicates: DuplicatePaymentEvidence) => {
+      const persistence = new MemoryVerificationPersistence();
+      persistence.similarTransfer = true;
+      persistence.duplicates = duplicates;
+      const result = await new ProcessTransactionReceiptOcr(persistence, { process: async () => ({
+        originalText: "Banco Local 1058.00 AND-3F9A1C7B", confidence: 99,
+        detectedAmounts: [MonetaryAmount.fromMajorUnits(1058)],
+        bank: "Banco Local", transactionDate: fixedDate, bankReference: null, orderingParty: null,
+      }) }, { generate: () => "id" }, undefined, () => fixedDate).execute({ receiptId: "receipt-1" });
+      return { persistence, result };
+    };
+
+    const { persistence, result } = await run({ checksumUsed: false, transactionCodeUsed: false });
+    expect(result.status).toBe(VerificationStatus.UNDER_REVIEW);
+    expect(result.issues).toContain(VerificationIssue.POSSIBLE_REPEATED_TRANSFER);
+    expect(persistence.similarQuery).toEqual({
+      clientId: "client-1", excludeReceiptId: "receipt-1", amounts: [1058], date: fixedDate, transactionCode: null,
+    });
+
+    const certain = await run({ checksumUsed: true, transactionCodeUsed: false });
+    expect(certain.result.issues).not.toContain(VerificationIssue.POSSIBLE_REPEATED_TRANSFER);
+  });
+
+  it("un aviso de transferencia repetida no impide aprobar", async () => {
+    const persistence = new MemoryVerificationPersistence();
+    persistence.decision = decisionContext({ verification: verification({ issues: [VerificationIssue.POSSIBLE_REPEATED_TRANSFER] }) });
+    await new ApproveTransactionVerification(persistence, () => fixedDate)
+      .execute({ verificationId: "verification-1", administratorId: "admin-1" });
+    expect(persistence.approved).not.toBeNull();
   });
 
   it("compara el monto con la suma de los pagos agrupados y acepta cualquiera de sus códigos", async () => {

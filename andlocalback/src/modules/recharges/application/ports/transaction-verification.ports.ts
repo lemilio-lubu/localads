@@ -108,6 +108,16 @@ export interface TransactionVerificationPersistencePort {
     transactionCode: string | null;
   }>): Promise<DuplicatePaymentEvidence>;
 
+  /* Si el cliente tiene otro comprobante, no rechazado, con uno de esos montos y
+     la misma fecha. Dos números de banco distintos son dos transferencias. */
+  hasSimilarTransfer(input: Readonly<{
+    clientId: string;
+    excludeReceiptId: string;
+    amounts: readonly number[];
+    date: Date;
+    transactionCode: string | null;
+  }>): Promise<boolean>;
+
   /** Marks the receipt processed and creates both OCR result and verification atomically. */
   saveOcrEvaluation(input: Readonly<{
     context: ReceiptProcessingContext;

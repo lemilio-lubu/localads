@@ -96,6 +96,26 @@ implements TransactionVerificationPersistencePort, PaymentReceiptPersistencePort
     return { checksumUsed: receipt !== null, transactionCodeUsed: code !== null };
   }
 
+  async hasSimilarTransfer(input: Parameters<TransactionVerificationPersistencePort["hasSimilarTransfer"]>[0]) {
+    const similar = await this.prisma.ocrResult.findMany({
+      where: {
+        detectedAmount: { in: input.amounts.map((amount) => new Prisma.Decimal(amount)) },
+        detectedDate: input.date,
+        receipt: {
+          clientId: input.clientId,
+          id: { not: input.excludeReceiptId },
+          verification: { is: { status: { not: VerificationStatus.REJECTED } } },
+        },
+      },
+      select: { detectedTransactionCode: true },
+    });
+    const code = normalizeBankReference(input.transactionCode);
+    return similar.some((other) => {
+      const otherCode = normalizeBankReference(other.detectedTransactionCode);
+      return !code || !otherCode || code === otherCode;
+    });
+  }
+
   async saveOcrEvaluation(input: Parameters<TransactionVerificationPersistencePort["saveOcrEvaluation"]>[0]) {
     const existing = await this.findExistingVerification(input.context.receipt.id);
     if (existing) return existing;

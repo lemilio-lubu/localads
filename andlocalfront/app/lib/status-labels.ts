@@ -61,6 +61,7 @@ const verificationIssueLabels: Labels = {
   FECHA_FUERA_DE_RANGO: "La fecha está fuera del rango esperado",
   COMPROBANTE_DUPLICADO: "El comprobante ya fue utilizado",
   REFERENCIA_BANCARIA_DUPLICADA: "La referencia bancaria ya fue utilizada",
+  POSIBLE_TRANSFERENCIA_REPETIDA: "Puede estar repetida: el cliente ya subió otra transferencia con el mismo monto y fecha",
   CODIGO_TRANSACCION_NO_ENCONTRADO: "El comprobante no menciona la referencia de pago ni el código de la transacción",
 };
 
