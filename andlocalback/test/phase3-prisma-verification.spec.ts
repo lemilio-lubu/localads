@@ -200,6 +200,28 @@ describe("PrismaTransactionVerificationRepository", () => {
     });
   });
 
+  it("reconoce otra transferencia del cliente con el mismo monto y fecha, salvo rechazada o con otro numero", async () => {
+    const date = new Date("2025-03-04T00:00:00.000Z");
+    await createPending("similar", "hash-similar");
+    await evaluate("similar", "SIM-1");
+    await prisma.ocrResult.update({ where: { id: "ocr-similar" }, data: { detectedDate: date, detectedAmount: 2326.28 } });
+    const similar = (overrides: Partial<Parameters<typeof repository.hasSimilarTransfer>[0]> = {}) => repository.hasSimilarTransfer({
+      clientId: "p3-client", excludeReceiptId: "receipt-other", amounts: [0.41, 2326.28], date, transactionCode: null, ...overrides,
+    });
+
+    expect(await similar()).toBe(true);
+    expect(await similar({ transactionCode: "sim 1" })).toBe(true);
+    expect(await similar({ transactionCode: "SIM-2" })).toBe(false);
+    expect(await similar({ amounts: [2326.29] })).toBe(false);
+    expect(await similar({ date: new Date("2025-03-05T00:00:00.000Z") })).toBe(false);
+    expect(await similar({ clientId: "otro-cliente" })).toBe(false);
+    expect(await similar({ excludeReceiptId: "receipt-similar" })).toBe(false);
+
+    const context = (await repository.loadVerificationContext("verification-similar"))!;
+    await repository.rejectAtomically({ context, administratorId: "admin", reason: "repetida", decidedAt: new Date() });
+    expect(await similar()).toBe(false);
+  });
+
   it("lista solo los comprobantes sin leer, con el pago en revision y pasados de plazo", async () => {
     await createPending("unread", "hash-unread");
     await createPending("unread-read", "hash-unread-read");

@@ -9,6 +9,8 @@ export type VerificationEvaluationInput = {
   ocrFailure?: OcrFailure | null;
   receiptAlreadyConfirmed?: boolean;
   bankReferenceAlreadyConfirmed?: boolean;
+  /** El cliente ya subió otra transferencia con el mismo monto y fecha. */
+  similarTransferExists?: boolean;
   /** Nuestro código (TX-…): el cliente lo pone como referencia de la transferencia. */
   transactionCode?: string;
   /* Otras referencias que también valen (la del cliente, AND-…): basta con que el comprobante mencione una. */
@@ -81,6 +83,11 @@ export class TransactionVerificationPolicy {
     }
     if (input.receiptAlreadyConfirmed) issues.push(VerificationIssue.DUPLICATE_RECEIPT);
     if (input.bankReferenceAlreadyConfirmed) issues.push(VerificationIssue.DUPLICATE_BANK_REFERENCE);
+    /* Solo un aviso: un cliente puede hacer dos transferencias iguales el mismo
+       día. Sobra si ya consta que el archivo o el número están usados. */
+    if (input.similarTransferExists && !input.receiptAlreadyConfirmed && !input.bankReferenceAlreadyConfirmed) {
+      issues.push(VerificationIssue.POSSIBLE_REPEATED_TRANSFER);
+    }
 
     const automaticallyVerified = issues.length === 0;
     return {

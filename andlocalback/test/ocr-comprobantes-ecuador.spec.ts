@@ -106,6 +106,51 @@ describe("referencia: el número del banco", () => {
   });
 });
 
+/* Diseños de los comprobantes que los clientes subieron en producción, tal como
+   los lee Tesseract, con nombres, cuentas y números inventados. */
+describe("comprobantes reales (anonimizados)", () => {
+  const read = (text: string) => {
+    const result = interpreter.interpret(text, 90);
+    return {
+      amount: result.detectedAmounts[0]?.toMajorUnits() ?? null,
+      date: result.transactionDate?.toISOString().slice(0, 10) ?? null,
+      bank: result.bank,
+      reference: result.bankReference,
+      payer: result.orderingParty,
+    };
+  };
+
+  it("app de Banco Pichincha", () => {
+    expect(read(`E BANCO PICHINCHA\n¡Transferencia exitosa!\n$ 1500,00\nA Empresa Ejemplo\nEl 09 de noviembre de 2026\nDe Cliente Ejemplo Maria\nCuenta destino Mead\nBanco destino Banco Produbanco\nCuenta origen 220000 1382\nN" de comprobante 169000001\nCosto de transacción $0.36\nIVA s0.05\nMotivo Pauta.`))
+      .toEqual({ amount: "1500.00", date: "2026-11-09", bank: "BANCO PICHINCHA", reference: "169000001", payer: "Cliente Ejemplo Maria" });
+  });
+
+  it("app de Produbanco: «Comprobante Nro.» y el banco de «Para:» no es el que paga", () => {
+    expect(read("Produbanco YA\nTransferencia exitosa\n$198.38\nTx-8Bef8eda-Eab7-477E-9Ee\nMartes 20 Oct. 2026 - 09:14 pm\nTerceros Produbanco\nComprobante Nro. 123000001\nPara: Empresa Ejemplo Sociedad\nSimplificada\nProdubanco\nCorriente Nro. 2eee407\nDe: Cliente Ejemplo S.A.S.\nCuenta Pro Pyme Nro. 2eee531"))
+      .toEqual({ amount: "198.38", date: "2026-10-20", bank: "PRODUBANCO", reference: "123000001", payer: "Cliente Ejemplo S.A.S." });
+    expect(read("Transferencia exitosa\n$147.00\nJueves 05 Nov. 2026 - 09:20 am\nInterbancaria En Línea\nComprobante Nro. 808000000001\nPara: Persona Ejemplo\nBanco Pichincha\nAhorros Nro. 2897\nDe: Empresa Ejemplo"))
+      .toEqual({ amount: "147.00", date: "2026-11-05", bank: null, reference: "808000000001", payer: "Empresa Ejemplo" });
+  });
+
+  it("banca web en tabla: la institución financiera es la del beneficiario y los cargos no son el monto", () => {
+    expect(read("Su transacción se ha realizado correctamente\n*Numero de Comprobante — 71000001\n*Cuenta Débito 300000001\n“Institución Financiera — 8. PRODUBANCO\nMoneda uso\nTotal Cargos — 0.41\n\"Monto 1,000.00\nFecha y Hora 23/11/2026 13:53:16"))
+      .toEqual({ amount: "1000.00", date: "2026-11-23", bank: null, reference: "71000001", payer: null });
+  });
+
+  it("detalle del movimiento: el concepto no es un número de comprobante", () => {
+    expect(read("VER DETALLE\nNúmero de cuenta del titular: 2100000000 ; BANCO PICHINCHA C.A. ; CTE ; USD\nFecha transacción: 27/11/2026\nConcepto transacción: 17000000-CLIENTE-RT-PAUTA DIGITAL A\nTipo: D\nOficina: AG. NORTE\nMoneda: UusD\nValor: 2,326.28"))
+      .toEqual({ amount: "2326.28", date: "2026-11-27", bank: "BANCO PICHINCHA", reference: null, payer: null });
+  });
+
+  it("si solo se leyó la comisión, no hay monto", () => {
+    expect(amounts("Comisión: $0,41\nTotal Cargos 0.41")).toEqual([]);
+  });
+
+  it("no toma un importe como número de comprobante", () => {
+    expect(read("Comprobante\n198.38").reference).toBeNull();
+  });
+});
+
 describe("código de nuestra transacción en el comprobante", () => {
   const policy = new TransactionVerificationPolicy();
   const evaluatedAt = new Date("2026-10-21T23:00:00.000Z");

@@ -66,6 +66,14 @@ export class ProcessTransactionReceiptOcr {
       checksum: context.receipt.checksum,
       transactionCode: analysis.bankReference,
     });
+    const similarTransferExists = analysis.transactionDate !== null && analysis.detectedAmounts.length > 0
+      && await this.persistence.hasSimilarTransfer({
+        clientId: context.receipt.clientId,
+        excludeReceiptId: context.receipt.id,
+        amounts: analysis.detectedAmounts.map((amount) => amount.toSafeNumber()),
+        date: analysis.transactionDate,
+        transactionCode: analysis.bankReference,
+      });
     const evaluatedAt = this.now();
     const evaluation = this.policy.evaluate({
       /* Se compara con lo que suman todos los pagos que cubre la transferencia. */
@@ -73,6 +81,7 @@ export class ProcessTransactionReceiptOcr {
       ocr: analysis,
       receiptAlreadyConfirmed: duplicates.checksumUsed,
       bankReferenceAlreadyConfirmed: duplicates.transactionCodeUsed,
+      similarTransferExists,
       /* Vale cualquiera de los códigos de las recargas cubiertas o la referencia del cliente. */
       acceptedReferences: [
         ...context.payments.map((payment) => payment.transaction.code),
@@ -131,6 +140,7 @@ export class ProcessTransactionReceiptOcr {
       [VerificationIssue.DATE_OUT_OF_RANGE]: "La fecha detectada requiere revisión",
       [VerificationIssue.DUPLICATE_RECEIPT]: "El comprobante podría estar duplicado",
       [VerificationIssue.DUPLICATE_BANK_REFERENCE]: "La referencia bancaria podría estar duplicada",
+      [VerificationIssue.POSSIBLE_REPEATED_TRANSFER]: "El cliente ya subió otra transferencia con el mismo monto y fecha",
       [VerificationIssue.TRANSACTION_CODE_NOT_FOUND]: "El comprobante no menciona la referencia de pago ni el código de la transacción",
     };
     return issues.map((issue) => labels[issue]).join(". ");
