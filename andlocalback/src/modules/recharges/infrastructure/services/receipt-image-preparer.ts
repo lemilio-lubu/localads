@@ -1,5 +1,3 @@
-import sharp from "sharp";
-
 /* Los comprobantes que llegan por WhatsApp miden 375–800 px de ancho: la letra
    queda por debajo de lo que Tesseract distingue. */
 const SMALL_WIDTH = 1200;
@@ -10,6 +8,8 @@ const DARK_MEAN = 100;
 
 /** Deja la imagen como mejor la lee el OCR: derecha, en grises, contrastada, ampliada y con letra oscura sobre fondo claro. */
 export async function prepareReceiptImage(buffer: Buffer): Promise<Buffer> {
+  // Se carga al usarla: es nativa, y si no cargara en el servidor fallaría esta lectura y no el arranque de la API.
+  const { default: sharp } = await import("sharp");
   const upright = await sharp(buffer, { limitInputPixels: MAX_INPUT_PIXELS })
     .rotate()
     .flatten({ background: "#ffffff" })
