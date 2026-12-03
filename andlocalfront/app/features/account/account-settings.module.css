@@ -1,0 +1,23 @@
+.page { width: min(100%, 880px); min-height: 100dvh; margin-inline: auto; padding: var(--space-5) var(--space-3) var(--space-8); }
+.top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.back { display: inline-flex; min-height: var(--hit-target); align-items: center; gap: var(--space-half); }
+.title { margin: var(--space-5) 0 var(--space-3); color: var(--color-text); font-size: var(--font-size-headline); line-height: 1.25; letter-spacing: -.8px; }
+.card { display: grid; min-height: 480px; grid-template-columns: 208px minmax(0, 1fr); border-radius: var(--radius-card); background: var(--color-surface-raised); box-shadow: var(--shadow-card); }
+.nav { display: flex; flex-direction: column; gap: var(--space-half); border-right: 1px solid var(--color-border); padding: var(--space-3) var(--space-2); }
+.nav a { display: flex; min-height: 44px; align-items: center; gap: var(--space-1); border-radius: var(--radius-menu); padding: 0 var(--space-2); color: var(--color-text-muted); font-size: var(--font-size-body); text-decoration: none; transition: background-color var(--duration-fast) ease; }
+.nav a[aria-current="page"] { background: var(--color-brand-surface); color: var(--color-brand); font-weight: var(--font-weight-bold); }
+.nav a:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+.content { min-width: 0; padding: var(--space-4) var(--space-5) var(--space-5); }
+.loading { margin: 0; color: var(--color-text-muted); font-size: var(--font-size-body-sm); }
+@media (hover: hover) and (pointer: fine) { .nav a:not([aria-current]):hover { background: var(--color-surface-muted); } }
+/* En móvil las secciones pasan arriba, repartidas en una fila. */
+@media (max-width: 650px) {
+  .page { padding: var(--space-3) var(--space-2) var(--space-5); }
+  .title { margin-top: var(--space-3); }
+  .card { min-height: 0; grid-template-columns: minmax(0, 1fr); align-content: start; }
+  .nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-right: 0; border-bottom: 1px solid var(--color-border); padding: var(--space-1); }
+  .nav a { justify-content: center; gap: var(--space-half); padding: 0 var(--space-half); font-size: var(--font-size-body-sm); }
+  .content { padding: var(--space-3) var(--space-2) var(--space-4); }
+}
+@media (max-width: 360px) { .nav a svg { display: none; } }
+@media (prefers-reduced-motion: reduce) { .nav a { transition-duration: 0ms; } }

@@ -47,9 +47,21 @@ model AuthUser {
   notifications           Notification[]
   pushSubscriptions       PushSubscription[]
   notificationPreferences NotificationPreference[]
+  avatar                  UserAvatar?
 
   @@index([clientId])
   @@index([role, status])
+}
+
+/// Foto o logo del usuario, ya recortada y reducida (unos 10 KB). Va aparte
+/// para que leer un usuario no arrastre la imagen. Sin fila, sus iniciales.
+model UserAvatar {
+  userId    String   @id
+  content   Bytes
+  // Cambia con cada imagen: el navegador sabe si la que tiene sigue valiendo.
+  version   String
+  updatedAt DateTime @updatedAt
+  user      AuthUser @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model RefreshSession {

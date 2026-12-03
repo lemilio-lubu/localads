@@ -435,7 +435,7 @@ describe("2.2 consulta del registro", () => {
   it("cada accion del registro esta en un solo grupo", () => {
     const grouped = Object.values(actionsByCategory).flat();
     expect(new Set(grouped).size).toBe(grouped.length);
-    expect(grouped).toHaveLength(26);
+    expect(grouped).toHaveLength(28);
   });
 
   it("solo el admin la consulta", () => {

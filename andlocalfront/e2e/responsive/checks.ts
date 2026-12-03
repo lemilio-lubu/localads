@@ -117,7 +117,10 @@ export function measure(page: Page, options: Options): Promise<Finding[]> {
       /* 4. Texto truncado cuyo contenido completo solo vive en `title`: con el
          dedo no hay hover y el tooltip nunca aparece. */
       for (const element of scope.querySelectorAll<HTMLElement>("[title]")) {
-        if (isVisible(element) && element.scrollWidth > element.clientWidth + 1) {
+        /* Solo si de verdad recorta: un contador que sobresale a propósito
+           (la campana) se ve entero. */
+        const clips = getComputedStyle(element).overflowX !== "visible";
+        if (clips && isVisible(element) && element.scrollWidth > element.clientWidth + 1) {
           findings.push({ severity: "P1", rule: "truncado-solo-title", detail: `title «${element.title.slice(0, 40)}»`, target: describe(element) });
         }
       }

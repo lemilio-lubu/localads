@@ -1,0 +1,3 @@
+.editor { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin: var(--space-3) 0; }
+.controls { display: grid; min-width: 0; flex: 1 1 240px; gap: var(--space-1); }
+.actions { display: flex; flex-wrap: wrap; gap: var(--space-1); }

@@ -125,6 +125,8 @@ export function planNotifications(event: BusinessEvent, context: RecipientContex
         return toClient(dueSoonMessage(event.daysLeft), "/facturas", "payment", event.paymentId);
       case "security.password_changed":
         return toOwner(event.userId, { title: "Tu contraseña cambió", body: `Si no fuiste tú, ${unknownActivity}` });
+      case "security.login_email_changed":
+        return toOwner(event.userId, { title: "Cambió tu correo de acceso", body: `Desde ahora entras con el correo nuevo. Si no fuiste tú, ${unknownActivity}` });
       case "security.mfa_enabled":
         return toOwner(event.userId, { title: "Activaste la verificación en dos pasos", body: `Ahora tu cuenta pide un código al entrar. Si no fuiste tú, cambia tu contraseña y ${unknownActivity}` });
       case "security.mfa_disabled":

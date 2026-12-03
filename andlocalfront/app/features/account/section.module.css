@@ -1,0 +1,13 @@
+/* Piezas comunes de las secciones de «mi cuenta». */
+.heading h2 { margin: 0; color: var(--color-text); font-size: var(--font-size-title); line-height: 1.25; }
+.heading p { margin: var(--space-half) 0 0; color: var(--color-text-muted); font-size: var(--font-size-body-sm); line-height: 1.5; }
+.hint { margin: 0; color: var(--color-text-muted); font-size: var(--font-size-caption); line-height: 1.5; }
+.error { margin: 0; color: var(--color-danger); font-size: var(--font-size-caption); font-weight: var(--font-weight-semibold); }
+.message { margin: 0; color: var(--color-success); font-size: var(--font-size-caption); font-weight: var(--font-weight-semibold); }
+.message:empty { display: none; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); border-top: 1px solid var(--color-border); padding: var(--space-2) 0; }
+.row dt, .row h3 { margin: 0; color: var(--color-text); font-size: var(--font-size-body); font-weight: var(--font-weight-regular); }
+.row dt { color: var(--color-text-muted); font-size: var(--font-size-caption); }
+.row dd { margin: 0; color: var(--color-text); font-size: var(--font-size-body); overflow-wrap: anywhere; }
+.row > :first-child { min-width: 0; }
+.row svg { flex: none; color: var(--color-text-muted); }

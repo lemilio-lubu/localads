@@ -4,6 +4,8 @@
 .debt strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .copy { display: grid; gap: var(--space-half); }
 .hint { margin: 0; color: var(--color-text-muted); font-size: var(--font-size-body-sm); }
+/* Mide 32 de alto: con el dedo, su área llega a los 40. */
+.pay { composes: hitArea from "../../design-system/hit-area.module.css"; }
 .overdue { color: var(--color-danger); }
 
 .modal { width: min(560px, 100%); }

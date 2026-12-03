@@ -1,18 +1,18 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useState } from "react";
 import { popoverExitTransition, popoverTransition } from "../../design-system/motion";
+import Avatar from "../atoms/avatar";
 import styles from "./profile-menu.module.css";
 
 /** `placement` decide hacia dónde abre el menú: al pie de una barra lateral
  *  tiene que subir, o se saldría de la pantalla. */
 type ProfileMenuLink = { label: string; href: string };
-type ProfileMenuProps = { onLogout: () => void; userName?: string; role?: string; compact?: boolean; placement?: "down" | "up"; links?: readonly ProfileMenuLink[] };
+type ProfileMenuProps = { onLogout: () => void; userName?: string; avatarSrc?: string | null; role?: string; compact?: boolean; placement?: "down" | "up"; links?: readonly ProfileMenuLink[] };
 
-export default function ProfileMenu({ onLogout, userName = "user name", role, compact = false, placement = "down", links = [] }: ProfileMenuProps) {
+export default function ProfileMenu({ onLogout, userName = "user name", avatarSrc = null, role, compact = false, placement = "down", links = [] }: ProfileMenuProps) {
   const [open, setOpen] = useState(false);
   const reduceMotion = useReducedMotion();
 
@@ -20,10 +20,7 @@ export default function ProfileMenu({ onLogout, userName = "user name", role, co
     <div className={`${styles.profileArea} ${compact ? styles.compact : ""} ${placement === "up" ? styles.dropUp : ""}`}>
       <button type="button" className={styles.trigger} onClick={() => setOpen((value) => !value)} aria-expanded={open} aria-haspopup="menu" title={userName}>
         <span className={styles.identity}><strong>{userName}</strong>{role && <small>{role}</small>}</span>
-        <span className={styles.avatar}>
-          <Image src="/figma/avatar-bg.svg" alt="" width={72} height={72} />
-          <Image className={styles.person} src="/figma/avatar-person.svg" alt="" width={39} height={39} />
-        </span>
+        <Avatar name={userName} src={avatarSrc} />
       </button>
       <AnimatePresence initial={false}>
         {open && (
