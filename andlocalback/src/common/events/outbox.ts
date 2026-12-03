@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../../database/prisma-client";
 import { BusinessEvent } from "./business-events";
 
 /* Se llama SIEMPRE con el cliente de la transacción en curso (`database`

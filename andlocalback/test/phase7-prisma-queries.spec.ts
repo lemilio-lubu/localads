@@ -1,10 +1,11 @@
-import { Prisma, PrismaClient } from "@prisma/client";
+import { Prisma, PrismaClient } from "../src/database/prisma-client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PrismaService } from "../src/database/prisma.service";
 import { TransactionDetailStatus, TransactionPaymentStatus, TransactionRechargeStatus } from "../src/modules/recharges/domain/model/domain-status";
 import { AccountType, AdvertisingPlatform, VerificationIssue, VerificationStatus } from "../src/modules/recharges/domain/recharge.types";
 import { PrismaPhase7QueryRepository } from "../src/modules/recharges/infrastructure/persistence/prisma-phase7-query.repository";
 import { createTestDatabase } from "./support/postgres-test-database";
+import { testPrismaClient } from "./support/prisma-client";
 
 describe("persistencia de consultas fase 7", () => {
   let testDatabase: Awaited<ReturnType<typeof createTestDatabase>>;
@@ -16,7 +17,7 @@ describe("persistencia de consultas fase 7", () => {
 
   beforeAll(async () => {
     testDatabase = await createTestDatabase("phase7_prisma_queries");
-    prisma = new PrismaClient({ datasourceUrl: testDatabase.url });
+    prisma = testPrismaClient(testDatabase.url);
     repository = new PrismaPhase7QueryRepository(prisma as PrismaService);
 
     await prisma.client.createMany({ data: [

@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { PaymentAccount } from "@prisma/client";
+import { PaymentAccount } from "../../../database/prisma-client";
 import { PrismaService } from "../../../database/prisma.service";
 import { NormalizedPaymentAccount } from "../domain/payment-account";
 import { PaymentAccountChange, PaymentAccountRepository, PaymentAccountView } from "../application/ports/payment-account.repository";

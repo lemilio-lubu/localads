@@ -1,6 +1,6 @@
 import { recordingAudit } from "./support/security-audit";
 import { randomUUID } from "node:crypto";
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient } from "../src/database/prisma-client";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { PrismaService } from "../src/database/prisma.service";
 import { isValidCedula, validateRuc } from "../src/modules/clients/domain/ruc";
@@ -10,6 +10,7 @@ import { PrismaClientAdminRepository } from "../src/modules/clients/infrastructu
 import { AccountType, AdvertisingPlatform } from "../src/modules/recharges/domain/recharge.types";
 import { validRuc } from "./ruc-fixture";
 import { createTestDatabase } from "./support/postgres-test-database";
+import { testPrismaClient } from "./support/prisma-client";
 
 const rejects = (value: string, message: RegExp) => expect(() => validateRuc(value)).toThrowError(expect.objectContaining({ code: "INVALID_RUC", message: expect.stringMatching(message) }));
 
@@ -106,7 +107,7 @@ describe("Fase 16 - RUC contra la base", () => {
 
   beforeAll(async () => {
     testDatabase = await createTestDatabase("phase16_ruc_cliente");
-    prisma = new PrismaClient({ datasourceUrl: testDatabase.url });
+    prisma = testPrismaClient(testDatabase.url);
     clients = new PrismaClientAdminRepository(prisma as PrismaService);
   });
 

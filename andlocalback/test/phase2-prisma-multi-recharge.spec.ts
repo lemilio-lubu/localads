@@ -1,4 +1,4 @@
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient } from "../src/database/prisma-client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PrismaService } from "../src/database/prisma.service";
 import { Payment } from "../src/modules/recharges/domain/entities/payment";
@@ -8,6 +8,7 @@ import { AccountType, AdvertisingPlatform } from "../src/modules/recharges/domai
 import { MonetaryAmount } from "../src/modules/recharges/domain/value-objects/monetary-amount";
 import { PrismaMultiRechargeRepository } from "../src/modules/recharges/infrastructure/persistence/prisma-multi-recharge.repository";
 import { createTestDatabase } from "./support/postgres-test-database";
+import { testPrismaClient } from "./support/prisma-client";
 
 describe("PrismaMultiRechargeRepository", () => {
   let testDatabase: Awaited<ReturnType<typeof createTestDatabase>>;
@@ -19,7 +20,7 @@ describe("PrismaMultiRechargeRepository", () => {
 
   beforeAll(async () => {
     testDatabase = await createTestDatabase("phase2_prisma_multi_rech");
-    prisma = new PrismaClient({ datasourceUrl: testDatabase.url });
+    prisma = testPrismaClient(testDatabase.url);
     repository = new PrismaMultiRechargeRepository(prisma as PrismaService);
 
     await prisma.client.create({

@@ -1,4 +1,4 @@
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient } from "../src/database/prisma-client";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { appendBusinessEvents } from "../src/common/events/outbox";
 import { PrismaService } from "../src/database/prisma.service";
@@ -12,6 +12,7 @@ import { PrismaRecipientDirectory } from "../src/modules/notifications/infrastru
 import { PrismaEmailDeliveryStore } from "../src/modules/notifications/infrastructure/prisma-email-delivery.store";
 import { PrismaEmailUsage } from "../src/modules/notifications/infrastructure/prisma-email-usage";
 import { createTestDatabase } from "./support/postgres-test-database";
+import { testPrismaClient } from "./support/prisma-client";
 
 /* PostgreSQL de verdad: la reserva con SKIP LOCKED, el ON CONFLICT de la
    bandeja y la atomicidad del outbox solo se comprueban contra la base real. */
@@ -23,7 +24,7 @@ describe("outbox y bandeja de avisos", () => {
 
   beforeAll(async () => {
     database = await createTestDatabase("notifications");
-    prisma = new PrismaClient({ datasourceUrl: database.url });
+    prisma = testPrismaClient(database.url);
     reader = new PrismaOutboxReader(prisma as PrismaService);
     store = new PrismaNotificationStore(prisma as PrismaService);
   });
@@ -65,7 +66,7 @@ describe("outbox y bandeja de avisos", () => {
     });
     const now = new Date();
     const lock = new Date(now.getTime() + 60_000);
-    const otherReader = new PrismaOutboxReader(new PrismaClient({ datasourceUrl: database.url }) as PrismaService);
+    const otherReader = new PrismaOutboxReader(testPrismaClient(database.url) as PrismaService);
     const [first, second] = await Promise.all([reader.claim(now, lock, 6), otherReader.claim(now, lock, 6)]);
     const ids = [...first, ...second].map((item) => item.id);
     expect(new Set(ids).size).toBe(ids.length);
@@ -141,7 +142,7 @@ describe("outbox y bandeja de avisos", () => {
     const now = new Date();
     await deliveries.markFailed(ids, new Date(now.getTime() - 1_000));
     const lock = new Date(now.getTime() + 600_000);
-    const other = new PrismaEmailDeliveryStore(new PrismaClient({ datasourceUrl: database.url }) as PrismaService);
+    const other = new PrismaEmailDeliveryStore(testPrismaClient(database.url) as PrismaService);
     const [first, second] = await Promise.all([deliveries.claimRetries(now, lock, 10), other.claimRetries(now, lock, 10)]);
     expect([...first, ...second]).toEqual([expect.objectContaining({ id: ids[0], recipientUserId: "auth-prepago", dedupeKey: "outbox:correo", emailAttempts: 1 })]);
     expect(await deliveries.claimRetries(now, lock, 10)).toEqual([]);

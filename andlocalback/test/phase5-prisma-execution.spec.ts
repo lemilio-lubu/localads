@@ -1,10 +1,11 @@
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient } from "../src/database/prisma-client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PrismaService } from "../src/database/prisma.service";
 import { TransactionDetailStatus, TransactionRechargeStatus } from "../src/modules/recharges/domain/model/domain-status";
 import { MonetaryAmount } from "../src/modules/recharges/domain/value-objects/monetary-amount";
 import { PrismaTransactionExecutionRepository } from "../src/modules/recharges/infrastructure/persistence/prisma-transaction-execution.repository";
 import { createTestDatabase } from "./support/postgres-test-database";
+import { testPrismaClient } from "./support/prisma-client";
 
 describe("persistencia de ejecucion de recarga fase 5", () => {
   let testDatabase: Awaited<ReturnType<typeof createTestDatabase>>;
@@ -13,7 +14,7 @@ describe("persistencia de ejecucion de recarga fase 5", () => {
 
   beforeAll(async () => {
     testDatabase = await createTestDatabase("phase5_prisma_execution");
-    prisma = new PrismaClient({ datasourceUrl: testDatabase.url });
+    prisma = testPrismaClient(testDatabase.url);
     repository = new PrismaTransactionExecutionRepository(prisma as PrismaService);
     await prisma.client.create({
       data: { id: "p5-client", name: "Cliente Phase 5", email: "phase5@example.test", status: "ACTIVE" },

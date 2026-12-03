@@ -1,4 +1,4 @@
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient } from "../src/database/prisma-client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PrismaService } from "../src/database/prisma.service";
 import { PrismaClientAdminRepository } from "../src/modules/clients/infrastructure/prisma-client-admin.repository";
@@ -7,6 +7,7 @@ import { AccountType, AdvertisingPlatform } from "../src/modules/recharges/domai
 import { PrismaCampaignActivationRepository } from "../src/modules/recharges/infrastructure/persistence/prisma-campaign-activation.repository";
 import { validRuc } from "./ruc-fixture";
 import { createTestDatabase } from "./support/postgres-test-database";
+import { testPrismaClient } from "./support/prisma-client";
 
 describe("persistencia de primera pauta fase 6", () => {
   let testDatabase: Awaited<ReturnType<typeof createTestDatabase>>;
@@ -17,7 +18,7 @@ describe("persistencia de primera pauta fase 6", () => {
 
   beforeAll(async () => {
     testDatabase = await createTestDatabase("phase6_prisma_campaign_a");
-    prisma = new PrismaClient({ datasourceUrl: testDatabase.url });
+    prisma = testPrismaClient(testDatabase.url);
     repository = new PrismaCampaignActivationRepository(prisma as PrismaService);
     await prisma.client.create({
       data: { id: clientId, name: "Cliente Fase 6", email: "phase6@example.test", status: "ACTIVE" },

@@ -1,5 +1,5 @@
 import { Injectable, Logger } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../../database/prisma-client";
 import { PrismaService } from "../../database/prisma.service";
 import { serializeError } from "../observability/logger";
 import { RequestContext } from "../observability/request-context";

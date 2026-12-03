@@ -11,7 +11,7 @@ npm run start:dev
 
 La API escucha en `http://localhost:3001/api/v1` y acepta el frontend en `http://localhost:3000`.
 
-La persistencia usa Prisma con PostgreSQL. Configura `DATABASE_URL` en `.env` con una URL PostgreSQL local o de Railway. Las migraciones de PostgreSQL están en `prisma/migrations`; las migraciones históricas de SQLite se conservaron en `prisma/migrations-sqlite-backup` y no se ejecutan en PostgreSQL. El proceso del backend ya no inserta usuarios ni datos demo al iniciar; carga esos datos sólo con `npm run prisma:seed` cuando sea necesario.
+La persistencia usa Prisma 7 con PostgreSQL y su driver de Node (`src/database/postgres-adapter.ts`). La CLI se configura en `prisma.config.ts`: la dirección de la base ya no va en `schema.prisma`. `migrate dev` ya no genera el cliente ni carga el seed: ejecuta `npx prisma generate` y `npm run prisma:seed` aparte. El cliente se genera en `src/generated/prisma` (fuera de Git; lo generan `build`, `test`, `typecheck` y `start:dev`) y el código lo importa solo desde `src/database/prisma-client.ts`. El `override` de `effect` en `package.json` evita una versión vulnerable que Prisma fija; quítalo cuando la actualice. Configura `DATABASE_URL` en `.env` con una URL PostgreSQL local o de Railway. Las migraciones de PostgreSQL están en `prisma/migrations`; las migraciones históricas de SQLite se conservaron en `prisma/migrations-sqlite-backup` y no se ejecutan en PostgreSQL. El proceso del backend ya no inserta usuarios ni datos demo al iniciar; carga esos datos sólo con `npm run prisma:seed` cuando sea necesario.
 
 ```bash
 npm run prisma:deploy

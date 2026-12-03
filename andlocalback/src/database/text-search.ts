@@ -1,4 +1,4 @@
-import { Prisma, PrismaClient } from "@prisma/client";
+import { Prisma, PrismaClient } from "./prisma-client";
 
 /* Búsqueda de texto sin mayúsculas ni tildes: «perseo» encuentra «PERSEOSOFT
    S.A.» y «jose» encuentra «José». Prisma solo sabe ignorar mayúsculas

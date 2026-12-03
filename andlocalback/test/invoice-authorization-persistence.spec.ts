@@ -1,4 +1,4 @@
-import { Prisma, PrismaClient } from "@prisma/client";
+import { Prisma, PrismaClient } from "../src/database/prisma-client";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -7,6 +7,7 @@ import { TransactionDetailStatus, TransactionRechargeStatus } from "../src/modul
 import { AccountType, AdvertisingPlatform } from "../src/modules/recharges/domain/recharge.types";
 import { PrismaInvoiceAuthorizationRepository } from "../src/modules/recharges/infrastructure/persistence/prisma-invoice-authorization.repository";
 import { createTestDatabase } from "./support/postgres-test-database";
+import { testPrismaClient } from "./support/prisma-client";
 
 describe("persistencia de la autorización de facturas", () => {
   let testDatabase: Awaited<ReturnType<typeof createTestDatabase>>;
@@ -17,7 +18,7 @@ describe("persistencia de la autorización de facturas", () => {
 
   beforeAll(async () => {
     testDatabase = await createTestDatabase("invoice_authorization");
-    prisma = new PrismaClient({ datasourceUrl: testDatabase.url });
+    prisma = testPrismaClient(testDatabase.url);
     repository = new PrismaInvoiceAuthorizationRepository(prisma as PrismaService);
     await prisma.client.create({ data: { id: "fac-client", name: "Cliente Factura", email: "factura@example.test", ruc: "1790012345001", status: "ACTIVE", managerId: null } });
     await prisma.account.create({ data: { id: "fac-account", clientId: "fac-client", status: "ACTIVE", type: AccountType.POSTPAID, creditDays: 30 } });

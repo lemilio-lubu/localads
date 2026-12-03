@@ -1,6 +1,6 @@
 import { recordingAudit } from "./support/security-audit";
 import { randomUUID } from "node:crypto";
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient } from "../src/database/prisma-client";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { PrismaService } from "../src/database/prisma.service";
 import { PasswordService } from "../src/modules/auth/password.service";
@@ -10,6 +10,7 @@ import { PrismaClientAdminRepository } from "../src/modules/clients/infrastructu
 import { AccountType, AdvertisingPlatform } from "../src/modules/recharges/domain/recharge.types";
 import { validRuc } from "./ruc-fixture";
 import { createTestDatabase } from "./support/postgres-test-database";
+import { testPrismaClient } from "./support/prisma-client";
 
 const profile = (email: string) => ({ name: "Cliente", email, ruc: validRuc(), accountType: AccountType.PREPAID, platforms: [AdvertisingPlatform.META], creditDays: 0 });
 const issuer = () => ({
@@ -76,7 +77,7 @@ describe("Fase 15 - restablecer la clave de un cliente contra la base", () => {
 
   beforeAll(async () => {
     testDatabase = await createTestDatabase("phase15_restablecer_clav");
-    prisma = new PrismaClient({ datasourceUrl: testDatabase.url });
+    prisma = testPrismaClient(testDatabase.url);
     clients = new PrismaClientAdminRepository(prisma as PrismaService);
   });
 

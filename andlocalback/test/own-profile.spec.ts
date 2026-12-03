@@ -1,4 +1,4 @@
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient } from "../src/database/prisma-client";
 import { Reflector } from "@nestjs/core";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { PrismaService } from "../src/database/prisma.service";
@@ -10,6 +10,7 @@ import { PrismaOwnLogin } from "../src/modules/team/infrastructure/prisma-own-lo
 import { OwnProfileController } from "../src/modules/team/presentation/own-profile.controller";
 import { createTestDatabase } from "./support/postgres-test-database";
 import { recordingAudit } from "./support/security-audit";
+import { testPrismaClient } from "./support/prisma-client";
 
 const member = { id: "a1", username: "ana@example.test", name: "Ana", role: "ADMIN" } as TeamMemberDetailView;
 
@@ -77,7 +78,7 @@ describe("PrismaOwnLogin", () => {
 
   beforeAll(async () => {
     testDatabase = await createTestDatabase("own_profile");
-    prisma = new PrismaClient({ datasourceUrl: testDatabase.url });
+    prisma = testPrismaClient(testDatabase.url);
     login = new PrismaOwnLogin(prisma as PrismaService, passwords);
     await prisma.authUser.create({ data: { id: "own-1", username: "own1@example.test", passwordHash: await passwords.hash("clave buena"), role: "ADMIN" } });
     await prisma.authUser.create({ data: { id: "own-2", username: "own2@example.test", passwordHash: "x", role: "ADMIN" } });

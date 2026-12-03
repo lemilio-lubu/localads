@@ -1,7 +1,7 @@
 import { resolveInternalNames } from "./internal-user-names";
 import { clientOwnershipWhere } from "../../../../common/access/manager-scope";
 import { Injectable } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../../../../database/prisma-client";
 import { ApplicationError } from "../../../../common/errors/application.error";
 import { appendBusinessEvents } from "../../../../common/events/outbox";
 import { PrismaService } from "../../../../database/prisma.service";

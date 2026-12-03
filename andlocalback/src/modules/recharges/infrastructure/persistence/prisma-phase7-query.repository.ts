@@ -1,7 +1,7 @@
 import { resolveInternalNames } from "./internal-user-names";
 import { clientOwnershipWhere } from "../../../../common/access/manager-scope";
 import { Injectable } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../../../../database/prisma-client";
 import { PrismaService } from "../../../../database/prisma.service";
 import { containsIgnoringCase, idsMatchingText } from "../../../../database/text-search";
 import {

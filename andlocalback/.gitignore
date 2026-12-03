@@ -10,3 +10,6 @@ prisma/*.sqlite-backup-*
 
 # registros de servidores locales
 *.log
+
+# cliente generado por Prisma (npm run prisma:generate)
+src/generated/

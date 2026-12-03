@@ -1,8 +1,9 @@
 import { readdirSync } from "node:fs";
 import { resolve } from "node:path";
-import { Prisma, PrismaClient } from "@prisma/client";
+import { Prisma, PrismaClient } from "../src/database/prisma-client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createEmptyTestDatabase, executeSqlFile } from "./support/postgres-test-database";
+import { testPrismaClient } from "./support/prisma-client";
 
 /* La migración traslada cada comprobante de «cuelga de un pago» a «se reparte
    entre pagos». Se prueba partiendo de una base en el estado anterior, con
@@ -18,7 +19,7 @@ describe("migración comprobante con reparto", () => {
     database = await createEmptyTestDatabase("migracion_reparto");
     const previous = readdirSync(migrationsDir).filter((name) => /^\d{14}_/.test(name) && name < target).sort();
     for (const name of previous) executeSqlFile(database.url, resolve(migrationsDir, name, "migration.sql"));
-    prisma = new PrismaClient({ datasourceUrl: database.url });
+    prisma = testPrismaClient(database.url);
 
     await prisma.$executeRawUnsafe(`INSERT INTO "Client" ("id", "name", "email", "status", "updatedAt") VALUES ('mig-client', 'Cliente', 'mig@example.test', 'ACTIVE', NOW())`);
     await prisma.$executeRawUnsafe(`INSERT INTO "Account" ("id", "clientId", "status", "type", "creditDays", "creditLimit") VALUES ('mig-account', 'mig-client', 'ACTIVE', 'POSTPAGO', 30, 5000)`);

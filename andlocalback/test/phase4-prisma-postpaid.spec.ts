@@ -1,4 +1,4 @@
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient } from "../src/database/prisma-client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ApplicationError } from "../src/common/errors/application.error";
 import { PrismaService } from "../src/database/prisma.service";
@@ -10,6 +10,7 @@ import { MonetaryAmount } from "../src/modules/recharges/domain/value-objects/mo
 import { PrismaPostpaidTransactionRepository } from "../src/modules/recharges/infrastructure/persistence/prisma-postpaid-transaction.repository";
 import { PrismaTransactionVerificationRepository } from "../src/modules/recharges/infrastructure/persistence/prisma-transaction-verification.repository";
 import { createTestDatabase } from "./support/postgres-test-database";
+import { testPrismaClient } from "./support/prisma-client";
 
 describe("persistencia POSTPAGO fase 4", () => {
   let database: Awaited<ReturnType<typeof createTestDatabase>>;
@@ -24,7 +25,7 @@ describe("persistencia POSTPAGO fase 4", () => {
     /* PostgreSQL de verdad: las reservas de crédito son SQL escrito a mano y
        solo una base real comprueba su dialecto. */
     database = await createTestDatabase("phase4");
-    prisma = new PrismaClient({ datasourceUrl: database.url });
+    prisma = testPrismaClient(database.url);
     postpaid = new PrismaPostpaidTransactionRepository(prisma as PrismaService);
     verification = new PrismaTransactionVerificationRepository(prisma as PrismaService);
     await prisma.client.create({

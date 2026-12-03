@@ -1,9 +1,10 @@
 import { Injectable } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../../../database/prisma-client";
 import { randomUUID } from "node:crypto";
 import { ManagerScope, clientOwnershipWhere } from "../../../common/access/manager-scope";
 import { ApplicationError } from "../../../common/errors/application.error";
 import { appendBusinessEvents } from "../../../common/events/outbox";
+import { uniqueViolation } from "../../../database/unique-violation";
 import { PrismaService } from "../../../database/prisma.service";
 import { AdminClientDetailView, ClientAdminRepository, ClientPlatformSummary, UpdateClientInput } from "../application/ports/client-admin.repository";
 import { PreparedCredentials } from "../application/ports/client-credentials.port";
@@ -287,10 +288,10 @@ export class PrismaClientAdminRepository implements ClientAdminRepository {
   }
 
   private handlePersistenceError(error: unknown): never {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      /* El mismo codigo cubre dos UNIQUE distintos. Distinguirlos importa: el
+    const target = uniqueViolation(error);
+    if (target !== null) {
+      /* El mismo codigo cubre varios UNIQUE distintos. Distinguirlos importa: el
          correo lo corrige quien crea el cliente, el usuario no. */
-      const target = Array.isArray(error.meta?.target) ? (error.meta.target as string[]).join(",") : String(error.meta?.target ?? "");
       if (target.includes("username")) throw new ApplicationError("USERNAME_TAKEN", "Ya existe un acceso con este correo", 409);
       if (target.includes("ruc")) throw new ApplicationError("CLIENT_RUC_EXISTS", "Ya existe un cliente con este RUC", 409);
       throw new ApplicationError("CLIENT_EMAIL_EXISTS", "Ya existe un cliente con este correo", 409);

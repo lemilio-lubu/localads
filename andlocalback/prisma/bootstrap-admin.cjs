@@ -1,7 +1,10 @@
 const { randomBytes, scryptSync } = require("node:crypto");
-const { PrismaClient } = require("@prisma/client");
+const { existsSync } = require("node:fs");
+const { postgresAdapter } = require("../src/database/postgres-adapter");
+const { PrismaClient } = require("../src/database/prisma-client");
 
-const database = new PrismaClient();
+if (existsSync(".env")) process.loadEnvFile(".env");
+const database = new PrismaClient({ adapter: postgresAdapter(process.env.DATABASE_URL) });
 
 async function bootstrapAdmin() {
   /* El administrador entra con su correo, como todos. La variable conserva su nombre para no romper los despliegues que ya la tienen. */

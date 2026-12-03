@@ -1,4 +1,4 @@
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient } from "../src/database/prisma-client";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { PrismaService } from "../src/database/prisma.service";
@@ -7,6 +7,7 @@ import { ChangeAvatar } from "../src/modules/avatars/application/use-cases/chang
 import { PrismaAvatarRepository } from "../src/modules/avatars/infrastructure/prisma-avatar.repository";
 import { SharpAvatarImageProcessor } from "../src/modules/avatars/infrastructure/sharp-avatar-image.processor";
 import { createTestDatabase } from "./support/postgres-test-database";
+import { testPrismaClient } from "./support/prisma-client";
 
 const solid = (alpha = 1) => sharp({ create: { width: 600, height: 300, channels: 4, background: { r: 10, g: 90, b: 20, alpha } } });
 
@@ -58,7 +59,7 @@ describe("PrismaAvatarRepository", () => {
 
   beforeAll(async () => {
     testDatabase = await createTestDatabase("avatars");
-    prisma = new PrismaClient({ datasourceUrl: testDatabase.url });
+    prisma = testPrismaClient(testDatabase.url);
     repository = new PrismaAvatarRepository(prisma as PrismaService);
     for (const id of ["c1", "c2"]) {
       await prisma.authUser.create({ data: { id: `user-${id}`, username: `${id}@example.test`, passwordHash: "x", role: "ADMIN" } });

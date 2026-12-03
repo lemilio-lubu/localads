@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../../../../database/prisma-client";
 import { appendBusinessEvents } from "../../../../common/events/outbox";
 import { ApplicationError } from "../../../../common/errors/application.error";
 import { PrismaService } from "../../../../database/prisma.service";

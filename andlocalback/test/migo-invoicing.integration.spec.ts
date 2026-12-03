@@ -1,4 +1,4 @@
-import { Prisma, PrismaClient } from "@prisma/client";
+import { Prisma, PrismaClient } from "../src/database/prisma-client";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { PrismaService } from "../src/database/prisma.service";
 import { AuthorizeInvoice } from "../src/modules/recharges/application/use-cases/authorize-invoice";
@@ -13,6 +13,7 @@ import { MigoApiClient } from "../src/modules/recharges/infrastructure/services/
 import { MigoInvoiceIssuer, MigoIssuerSettings } from "../src/modules/recharges/infrastructure/services/migo/migo-invoice-issuer";
 import { FAKE_MIGO_EMISSION_POINT_ID, FAKE_MIGO_PAYMENT_METHODS, FAKE_MIGO_PRODUCTS, FAKE_MIGO_VAT_TAX_ID, FakeMigo, startFakeMigo } from "./support/fake-migo-server";
 import { createTestDatabase } from "./support/postgres-test-database";
+import { testPrismaClient } from "./support/prisma-client";
 
 /*
  * Flujo completo de facturación con Migo: base PostgreSQL con las
@@ -42,7 +43,7 @@ describe("integración: facturación electrónica con Migo", () => {
 
   beforeAll(async () => {
     testDatabase = await createTestDatabase("migo_invoicing");
-    prisma = new PrismaClient({ datasourceUrl: testDatabase.url });
+    prisma = testPrismaClient(testDatabase.url);
     migo = await startFakeMigo();
     const repository = new PrismaInvoiceAuthorizationRepository(prisma as PrismaService);
     const issuer = new MigoInvoiceIssuer(new MigoApiClient({ baseUrl: migo.url, ...migo.credentials, timeoutMs: 5000 }), settings, () => now);

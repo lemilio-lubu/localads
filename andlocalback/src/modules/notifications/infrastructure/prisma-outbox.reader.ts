@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../../../database/prisma-client";
 import { BusinessEvent } from "../../../common/events/business-events";
 import { PrismaService } from "../../../database/prisma.service";
 import { ClaimedOutboxEvent, OutboxReaderPort } from "../application/ports/notification.ports";

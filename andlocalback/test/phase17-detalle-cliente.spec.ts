@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient } from "../src/database/prisma-client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PrismaService } from "../src/database/prisma.service";
 import { PrismaClientAdminRepository } from "../src/modules/clients/infrastructure/prisma-client-admin.repository";
 import { AccountType, AdvertisingPlatform } from "../src/modules/recharges/domain/recharge.types";
 import { validRuc } from "./ruc-fixture";
 import { createTestDatabase } from "./support/postgres-test-database";
+import { testPrismaClient } from "./support/prisma-client";
 
 /* La ficha del cliente reparte por plataforma en dinero solicitado. Antes la
    pantalla contaba en cuántas recargas aparecía cada plataforma y enseñaba
@@ -17,7 +18,7 @@ describe("Fase 17 - reparto por plataforma del detalle de cliente", () => {
 
   beforeAll(async () => {
     testDatabase = await createTestDatabase("phase17_detalle_cliente");
-    prisma = new PrismaClient({ datasourceUrl: testDatabase.url });
+    prisma = testPrismaClient(testDatabase.url);
     clients = new PrismaClientAdminRepository(prisma as PrismaService);
   });
 
