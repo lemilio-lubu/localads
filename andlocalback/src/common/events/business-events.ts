@@ -37,6 +37,7 @@ export type BusinessEvent =
   /* Seguridad de la cuenta: se avisa a su dueño, también si fue él (si no lo
      fue, es como se entera). No se pueden apagar. */
   | Readonly<{ type: "security.password_changed"; userId: string }>
+  | Readonly<{ type: "security.login_email_changed"; userId: string }>
   | Readonly<{ type: "security.mfa_enabled"; userId: string }>
   | Readonly<{ type: "security.mfa_disabled"; userId: string }>
   /* Se reutilizó un refresh ya renovado: se cerraron todas sus sesiones. */

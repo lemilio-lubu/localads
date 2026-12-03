@@ -110,7 +110,7 @@ describe("catálogo de avisos por rol", () => {
 
   it("los avisos de seguridad van al dueño de la cuenta, aunque lo haya hecho él", () => {
     const nobody: RecipientContext = { clientName: "", clientUsers: [], managerId: null, adminIds: [] };
-    for (const type of ["security.password_changed", "security.mfa_enabled", "security.mfa_disabled", "security.sessions_revoked"] as const) {
+    for (const type of ["security.password_changed", "security.login_email_changed", "security.mfa_enabled", "security.mfa_disabled", "security.sessions_revoked"] as const) {
       const planned = planNotifications({ type, userId: "user-gestor" }, nobody);
       expect(planned).toEqual([expect.objectContaining({ recipientUserId: "user-gestor", linkPath: "/cambiar-contrasena", entityType: "user" })]);
     }
