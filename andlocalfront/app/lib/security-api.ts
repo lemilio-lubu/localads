@@ -69,6 +69,8 @@ export function describeEvent(event: SecurityEvent, people: Record<string, strin
     case "REFRESH_TOKEN_REUSED": return say(`Posible robo de la sesión de ${owner}`, "Alguien usó una sesión que ya no era válida. Por seguridad se cerraron todas sus sesiones.");
     case "PASSWORD_CHANGED": return say(`${owner} cambió su contraseña`, detail.wasTemporary === true ? "Reemplazó la contraseña temporal que se le entregó." : null);
     case "PASSWORD_CHANGE_FAILED": return say(`${owner} no pudo cambiar su contraseña`, "La contraseña actual era incorrecta.");
+    case "LOGIN_EMAIL_CHANGED": return say(`${owner} cambió su correo de acceso`);
+    case "LOGIN_EMAIL_CHANGE_FAILED": return say(`${owner} no pudo cambiar su correo de acceso`, "La contraseña era incorrecta.");
     case "MFA_ENABLED": return say(`${owner} activó el doble factor`);
     case "MFA_DISABLED": return say(`${owner} quitó el doble factor`);
     case "MFA_DISABLE_FAILED": return say(`${owner} no pudo quitar el doble factor`, detail.reason === "BAD_CODE" ? "El código era incorrecto." : "La contraseña era incorrecta.");

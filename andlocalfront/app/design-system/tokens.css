@@ -89,6 +89,17 @@
   --color-brand-surface-soft: #fbfffb;
   /* Marco del mazo de tarjetas de activos. */
   --color-deck-border: #c0b7b7;
+  /* Iniciales del avatar: fondo claro y texto oscuro del mismo tono (AA). */
+  --color-avatar-green: #cfe6bd;
+  --color-avatar-green-text: #173404;
+  --color-avatar-teal: #b5e5d6;
+  --color-avatar-teal-text: #04342c;
+  --color-avatar-violet: #d9d6f8;
+  --color-avatar-violet-text: #26215c;
+  --color-avatar-coral: #f7d3c6;
+  --color-avatar-coral-text: #4a1b0c;
+  --color-avatar-pink: #f6d2df;
+  --color-avatar-pink-text: #4b1528;
 
   /* 8-point spacing scale */
   --space-1: 8px;

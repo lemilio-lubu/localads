@@ -178,7 +178,7 @@ export default function NotificationBell() {
             {nextCursor && !error && (
               <button type="button" className={styles.more} onClick={() => void loadMore()} disabled={loading}>{loading ? "cargando…" : "ver anteriores"}</button>
             )}
-            <Link href="/avisos" className={styles.settings} onClick={() => setOpen(false)}>ajustes de avisos</Link>
+            <Link href="/cuenta/avisos" className={styles.settings} onClick={() => setOpen(false)}>ajustes de avisos</Link>
           </motion.div>
         )}
       </AnimatePresence>

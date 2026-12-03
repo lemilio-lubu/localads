@@ -13,9 +13,6 @@
 .compact .identity small { font-size: var(--font-size-micro); }
 .trigger:focus-visible { outline: 3px solid rgb(11 89 1 / 16%); outline-offset: 4px; }
 .trigger:active { color: var(--color-brand); }
-.avatar { position: relative; display: grid; width: 72px; height: 72px; place-items: center; }
-.avatar > img:first-child { width: 72px; height: 72px; }
-.person { position: absolute; width: 39px; height: 39px; }
 .menu { position: absolute; z-index: 20; top: calc(100% + var(--space-1)); right: 0; width: max-content; min-width: 168px; padding: var(--space-1); border: 1px solid var(--color-border); border-radius: var(--radius-menu); background: rgb(255 255 255 / 96%); box-shadow: var(--shadow-popover); transform-origin: top right; backdrop-filter: blur(12px); }
 .menu button { width: 100%; border: 0; border-radius: var(--space-1); background: transparent; padding: var(--space-1) 12px; color: var(--color-text-muted); text-align: left; cursor: pointer; transition: background-color var(--duration-fast) ease, color var(--duration-fast) ease; }
 /* Las entradas con enlace (p. ej. «cómo pagar») se ven igual que «cerrar sesión». */
@@ -35,8 +32,6 @@
 
 @media (max-width: 880px) {
   .identity { display: none; }
-  .avatar, .avatar > img:first-child { width: 56px; height: 56px; }
-  .person { width: 30px; height: 30px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

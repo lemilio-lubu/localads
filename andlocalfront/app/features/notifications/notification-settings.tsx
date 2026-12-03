@@ -1,19 +1,13 @@
 "use client";
 
 import { BellOff, BellRing } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import BrandLogo from "../../components/atoms/brand-logo";
 import Button from "../../components/atoms/button";
-import TextButton from "../../components/atoms/text-button";
 import Checkbox from "../../components/molecules/checkbox";
 import InlineNotice from "../../components/molecules/inline-notice";
-import { enterTransition } from "../../design-system/motion";
-import { getCurrentUser, refreshSession, type AuthUser } from "../../lib/auth-api";
 import { getNotificationPreferences, setNotificationPreference, type NotificationChannel, type NotificationPreferences } from "../../lib/push-api";
 import { currentPushState, disablePush, enablePush, isIosWithoutInstall, type PushDeviceState } from "../../lib/push-device";
-import { landingFor } from "../../lib/recharges-api";
+import section from "../account/section.module.css";
 import styles from "./notification-settings.module.css";
 
 const deviceText: Record<PushDeviceState, string> = {
@@ -23,13 +17,10 @@ const deviceText: Record<PushDeviceState, string> = {
   unsupported: "Este navegador no permite avisos fuera de la app.",
 };
 
-/** Pantalla «Avisos» de los tres roles: activar el push en este dispositivo
+/** Sección «avisos» de los tres roles: activar el push en este dispositivo
  *  y elegir qué tipos llegan por push y, lo crítico del cliente, por correo.
  *  La campana recibe todo siempre. */
 export default function NotificationSettings() {
-  const router = useRouter();
-  const reduceMotion = useReducedMotion();
-  const [user, setUser] = useState<AuthUser | null>(null);
   const [preferences, setPreferences] = useState<NotificationPreferences | null>(null);
   const [device, setDevice] = useState<PushDeviceState | null>(null);
   const [loadError, setLoadError] = useState("");
@@ -49,20 +40,11 @@ export default function NotificationSettings() {
     }
   }, []);
 
-  /* Como «cambiar contraseña»: sin sesión, al login. */
   useEffect(() => {
     let active = true;
-    const known = getCurrentUser();
-    void (known ? Promise.resolve(known) : refreshSession()).then((current) => {
-      if (!active) return;
-      if (!current) { router.replace("/"); return; }
-      /* Con la clave temporal el backend no deja hacer nada más. */
-      if (current.mustChangePassword) { router.replace("/cambiar-contrasena"); return; }
-      setUser(current);
-      void load();
-    });
+    void Promise.resolve().then(() => { if (active) void load(); });
     return () => { active = false; };
-  }, [router, load]);
+  }, [load]);
 
   async function toggleDevice() {
     if (!preferences?.publicKey || !device) return;
@@ -94,24 +76,15 @@ export default function NotificationSettings() {
   const hasEmail = preferences?.groups.some((group) => group.email !== null) === true;
   const canToggle = pushReady && (device === "on" || device === "off");
 
-  return <main className={styles.page}>
-    <motion.section className={styles.card} aria-labelledby="notifications-title"
-      initial={reduceMotion ? false : { opacity: 0, transform: "translateY(8px)" }}
-      animate={{ opacity: 1, transform: "translateY(0px)" }}
-      transition={reduceMotion ? { duration: 0 } : enterTransition}>
-      <div className={styles.logo}><BrandLogo /></div>
-      <div className={styles.heading}>
-        <p>tu cuenta</p>
-        <h1 id="notifications-title">avisos</h1>
-        <span>La campana recibe todos tus avisos. Aquí eliges cuáles te llegan también fuera de la app.</span>
-      </div>
+  return <section aria-labelledby="section-title">
+      <header className={section.heading}><h2 id="section-title">Avisos</h2><p>La campana recibe todos tus avisos. Aquí eliges cuáles te llegan también fuera de la app.</p></header>
 
       {loadError && <div className={styles.block}><InlineNotice onRetry={() => void load()}>{loadError}</InlineNotice></div>}
       {!loadError && !preferences && <p className={styles.loading} aria-busy="true">Cargando tus avisos…</p>}
 
       {preferences && device && <>
         <section className={styles.block} aria-labelledby="device-title">
-          <h2 id="device-title">Este dispositivo</h2>
+          <h3 id="device-title">Este dispositivo</h3>
           <p className={styles.status} role="status">{pushReady ? deviceText[device] : "Los avisos en el dispositivo todavía no están disponibles."}</p>
           {iosHint && <p className={styles.hint}>En iPhone y iPad, primero instala la app con el botón Instalar de arriba y ábrela desde la pantalla de inicio.</p>}
           {canToggle && <Button variant={device === "on" ? "secondary" : "elevated"} onClick={() => void toggleDevice()} disabled={deviceBusy}>
@@ -122,7 +95,7 @@ export default function NotificationSettings() {
         </section>
 
         <section className={styles.block} aria-labelledby="types-title">
-          <h2 id="types-title">Qué te avisamos</h2>
+          <h3 id="types-title">Qué te avisamos</h3>
           <p className={styles.hint}>
             {hasEmail ? "Lo que marques en la columna dispositivo te llega como notificación al celular o la computadora donde activaste los avisos. Por correo solo va lo importante, al correo de tu empresa." : "Lo marcado te llega como notificación al celular o la computadora donde activaste los avisos."}
             {hasEmail && !preferences.emailAvailable && " Los correos todavía no están activos: tu elección se guarda para cuando lo estén."}
@@ -144,8 +117,5 @@ export default function NotificationSettings() {
           {saveError && <p className={styles.error} role="alert">{saveError}</p>}
         </section>
       </>}
-
-      {user && <p className={styles.back}><TextButton size="body-sm" underline="hover" onClick={async () => router.push(await landingFor(user))}>volver</TextButton></p>}
-    </motion.section>
-  </main>;
+  </section>;
 }

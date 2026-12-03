@@ -13,7 +13,7 @@ import styles from "./mfa-settings.module.css";
 
 type Status = { enabled: boolean; recoveryCodesLeft: number };
 
-/* Bloque «Doble factor» de la pantalla de la cuenta. Es opcional: aquí se
+/* Bloque «Doble factor» de «mi cuenta». Es opcional: aquí se
    activa (QR, código y códigos de recuperación) o se quita (con la clave y un
    código, para que una sesión desatendida no baste). */
 export default function MfaSettings() {
@@ -29,8 +29,8 @@ export default function MfaSettings() {
     return () => { active = false; };
   }, []);
 
-  if (loadError) return <section className={styles.section} aria-labelledby="mfa-title"><h2 id="mfa-title">Doble factor</h2><FormError message={loadError} /></section>;
-  if (!status) return <section className={styles.section} aria-busy="true" aria-labelledby="mfa-title"><h2 id="mfa-title">Doble factor</h2></section>;
+  if (loadError) return <section className={styles.section} aria-labelledby="mfa-title"><h3 id="mfa-title">Doble factor</h3><FormError message={loadError} /></section>;
+  if (!status) return <section className={styles.section} aria-busy="true" aria-labelledby="mfa-title"><h3 id="mfa-title">Doble factor</h3></section>;
 
   if (mode === "enroll") return <section className={styles.section}>
     <MfaEnrollment headingClassName={styles.heading} titleAs="h2" intro="Escanea el código con Google Authenticator, Microsoft Authenticator o 1Password. Desde entonces, al entrar te pediremos un código además de la contraseña." skipLabel="Cancelar" onSkip={() => setMode("idle")} onFinished={() => { setStatus({ enabled: true, recoveryCodesLeft: 10 }); setMode("idle"); setNotice("Doble factor activado."); }} />
@@ -38,7 +38,7 @@ export default function MfaSettings() {
 
   return <section className={styles.section} aria-labelledby="mfa-title">
     <header className={styles.heading}>
-      <h2 id="mfa-title">Doble factor</h2>
+      <h3 id="mfa-title">Doble factor</h3>
       <p>{status.enabled
         ? `Activo. Al entrar te pedimos un código de tu app. Te ${status.recoveryCodesLeft === 1 ? "queda 1 código" : `quedan ${status.recoveryCodesLeft} códigos`} de recuperación.`
         : "Opcional. Con él, tu contraseña sola no basta para entrar en tu cuenta."}</p>

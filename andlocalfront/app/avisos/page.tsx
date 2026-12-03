@@ -1,8 +1,6 @@
-import type { Metadata } from "next";
-import NotificationSettings from "../features/notifications/notification-settings";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Avisos | AND Local Ads" };
-
+/* Los enlaces anteriores a «mi cuenta» siguen llevando a su sección. */
 export default function NotificationSettingsPage() {
-  return <NotificationSettings />;
+  redirect("/cuenta/avisos");
 }

@@ -8,7 +8,7 @@ export type AuthUser = { userId: string; username: string; displayName: string; 
 type AuthResponse = { accessToken: string; expiresIn: number; user: AuthUser };
 /* Con el doble factor activo, el login no abre sesión: devuelve un reto de 5
    minutos para el paso del código. Sin él entra; activarlo es opcional y se
-   hace desde «Cambiar contraseña». */
+   hace desde «Mi cuenta». */
 export type MfaStep = { kind: "mfa"; challengeToken: string };
 export type LoginResult = { kind: "session"; user: AuthUser } | MfaStep;
 type LoginResponse = AuthResponse | { mfaRequired: true; challengeToken: string };

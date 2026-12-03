@@ -15,7 +15,7 @@ import { confirmMfaEnrollment, startMfaEnrollment, verifyMfa, type MfaResult, ty
 import styles from "./mfa-panel.module.css";
 
 /* Las clases del encabezado y del botón las pone quien lo usa: en el login,
-   las del panel de cristal; en «Cambiar contraseña», las de su tarjeta. */
+   las del panel de cristal; en «Mi cuenta», las de su tarjeta. */
 type Look = { headingClassName: string; submitClassName?: string; titleAs?: "h1" | "h2" };
 
 function Heading({ headingClassName, titleAs = "h1", title, children }: Look & { title: string; children: string }) {

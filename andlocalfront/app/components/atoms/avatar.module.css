@@ -1,0 +1,11 @@
+.avatar { display: inline-grid; width: var(--avatar-size); height: var(--avatar-size); flex: none; overflow: hidden; place-items: center; border-radius: 50%; font-weight: var(--font-weight-bold); line-height: 1; user-select: none; }
+.avatar[data-size="regular"] { --avatar-size: var(--space-6); font-size: var(--font-size-body); }
+.avatar[data-size="large"] { --avatar-size: var(--space-12); font-size: var(--font-size-headline); }
+.avatar[data-tone="1"] { background: var(--color-avatar-green); color: var(--color-avatar-green-text); }
+.avatar[data-tone="2"] { background: var(--color-avatar-teal); color: var(--color-avatar-teal-text); }
+.avatar[data-tone="3"] { background: var(--color-avatar-violet); color: var(--color-avatar-violet-text); }
+.avatar[data-tone="4"] { background: var(--color-avatar-coral); color: var(--color-avatar-coral-text); }
+.avatar[data-tone="5"] { background: var(--color-avatar-pink); color: var(--color-avatar-pink-text); }
+/* Un logo con fondo transparente se ve sobre blanco, con un filo que cierra el círculo. */
+.avatar[data-image] { background: var(--color-surface-raised); box-shadow: 0 0 0 1px var(--color-border-strong); }
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
