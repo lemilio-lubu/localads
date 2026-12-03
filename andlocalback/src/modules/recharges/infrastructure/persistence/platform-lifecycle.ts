@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../../../../database/prisma-client";
 import { randomUUID } from "node:crypto";
 import { ApplicationError } from "../../../../common/errors/application.error";
 

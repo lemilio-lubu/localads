@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { PrismaClient } from "@prisma/client";
+import { testPrismaClient } from "./prisma-client";
 
 /* Base PostgreSQL temporal para los tests de persistencia. Cada archivo de
    test crea la suya con las migraciones reales y el seed, y la borra al
@@ -34,7 +34,7 @@ export async function createEmptyTestDatabase(prefix: string) {
   const name = `andlocal_test_${prefix}_${process.pid}_${Date.now()}`.toLowerCase().replace(/[^a-z0-9_]/g, "_");
   /* Las órdenes CREATE/DROP DATABASE se lanzan desde la base de
      mantenimiento: no se puede borrar la base a la que uno está conectado. */
-  const admin = new PrismaClient({ datasourceUrl: withDatabase(base, "postgres") });
+  const admin = testPrismaClient(withDatabase(base, "postgres"));
   await admin.$executeRawUnsafe(`CREATE DATABASE "${name}"`);
   return {
     url: withDatabase(base, name),
@@ -47,7 +47,7 @@ export async function createEmptyTestDatabase(prefix: string) {
 
 /* Ejecuta un archivo SQL entero (varias sentencias) contra la base indicada. */
 export function executeSqlFile(url: string, file: string) {
-  execFileSync("npx", ["prisma", "db", "execute", "--file", file, "--url", url], { cwd: backendRoot, stdio: "pipe" });
+  execFileSync("npx", ["prisma", "db", "execute", "--file", file], { cwd: backendRoot, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
 }
 
 export async function createTestDatabase(prefix: string) {

@@ -1,7 +1,10 @@
-const { PrismaClient } = require("@prisma/client");
+const { existsSync } = require("node:fs");
+const { postgresAdapter } = require("../src/database/postgres-adapter");
+const { PrismaClient } = require("../src/database/prisma-client");
 const { scryptSync } = require("node:crypto");
 
-const database = new PrismaClient();
+if (existsSync(".env")) process.loadEnvFile(".env");
+const database = new PrismaClient({ adapter: postgresAdapter(process.env.DATABASE_URL) });
 const accounts = [
   { id: "account-prepaid-001", clientId: "client-001", type: "PREPAGO", name: "Migo Prepago", email: "prepago@andlocal.test", ruc: "1712345675001", creditDays: 0, creditLimit: 0 },
   { id: "account-postpaid-001", clientId: "client-002", type: "POSTPAGO", name: "Migo Pospago", email: "pospago@andlocal.test", ruc: "0912345675001", creditDays: 5, creditLimit: 10000 },

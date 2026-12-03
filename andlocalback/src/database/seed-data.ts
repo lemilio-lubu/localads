@@ -1,4 +1,4 @@
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient } from "./prisma-client";
 import { scryptSync } from "node:crypto";
 
 const demoAccounts = [

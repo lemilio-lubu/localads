@@ -1,6 +1,6 @@
 import { recordingAudit } from "./support/security-audit";
 import { randomUUID } from "node:crypto";
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient } from "../src/database/prisma-client";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { PrismaService } from "../src/database/prisma.service";
 import { PrismaTeamRepository } from "../src/modules/team/infrastructure/prisma-team.repository";
@@ -11,6 +11,7 @@ import { normalizeUsername, validateTeamMember } from "../src/modules/team/domai
 import { AccountType, AdvertisingPlatform } from "../src/modules/recharges/domain/recharge.types";
 import { validRuc } from "./ruc-fixture";
 import { createTestDatabase } from "./support/postgres-test-database";
+import { testPrismaClient } from "./support/prisma-client";
 
 const member = { id: "t1", username: "gestor", name: "Gestor Uno", role: "GESTOR", status: "ACTIVE", mustChangePassword: true, mfaEnabled: false, createdAt: "2026-09-20T00:00:00.000Z", metrics: { clients: 0, sales: 0 } } as TeamMemberDetailView;
 const issuer = () => ({ issue: vi.fn().mockResolvedValue({ username: "gestor", temporaryPassword: "Abcd2345Wxyz", passwordHash: "scrypt$s$h" }) });
@@ -163,7 +164,7 @@ describe("Fase 14 - equipo contra la base", () => {
 
   beforeAll(async () => {
     testDatabase = await createTestDatabase("phase14_equipo");
-    prisma = new PrismaClient({ datasourceUrl: testDatabase.url });
+    prisma = testPrismaClient(testDatabase.url);
     team = new PrismaTeamRepository(prisma as PrismaService);
     clients = new PrismaClientAdminRepository(prisma as PrismaService);
 

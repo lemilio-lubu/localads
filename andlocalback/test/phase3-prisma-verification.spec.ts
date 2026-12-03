@@ -1,4 +1,4 @@
-import { Prisma, PrismaClient } from "@prisma/client";
+import { Prisma, PrismaClient } from "../src/database/prisma-client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ApplicationError } from "../src/common/errors/application.error";
 import { PrismaService } from "../src/database/prisma.service";
@@ -6,6 +6,7 @@ import { VerificationIssue, VerificationStatus } from "../src/modules/recharges/
 import { PrismaPhase7QueryRepository } from "../src/modules/recharges/infrastructure/persistence/prisma-phase7-query.repository";
 import { PrismaTransactionVerificationRepository } from "../src/modules/recharges/infrastructure/persistence/prisma-transaction-verification.repository";
 import { createTestDatabase } from "./support/postgres-test-database";
+import { testPrismaClient } from "./support/prisma-client";
 
 describe("PrismaTransactionVerificationRepository", () => {
   let testDatabase: Awaited<ReturnType<typeof createTestDatabase>>;
@@ -14,7 +15,7 @@ describe("PrismaTransactionVerificationRepository", () => {
 
   beforeAll(async () => {
     testDatabase = await createTestDatabase("phase3_prisma_verificati");
-    prisma = new PrismaClient({ datasourceUrl: testDatabase.url });
+    prisma = testPrismaClient(testDatabase.url);
     repository = new PrismaTransactionVerificationRepository(prisma as PrismaService);
     await prisma.client.create({ data: { id: "p3-client", name: "Phase 3", email: "phase3@example.test", status: "ACTIVE" } });
     await prisma.account.create({ data: { id: "p3-account", clientId: "p3-client", type: "PREPAGO", status: "ACTIVE" } });

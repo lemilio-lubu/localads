@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient } from "../src/database/prisma-client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PrismaService } from "../src/database/prisma.service";
 import { PrismaClientAdminRepository } from "../src/modules/clients/infrastructure/prisma-client-admin.repository";
@@ -13,6 +13,7 @@ import { RequestCampaignActivation } from "../src/modules/recharges/application/
 import { seedBackendData } from "../src/database/seed-data";
 import { validRuc } from "./ruc-fixture";
 import { createTestDatabase } from "./support/postgres-test-database";
+import { testPrismaClient } from "./support/prisma-client";
 
 describe("ciclo de plataformas y recargas en stop", () => {
   let testDatabase: Awaited<ReturnType<typeof createTestDatabase>>;
@@ -24,7 +25,7 @@ describe("ciclo de plataformas y recargas en stop", () => {
 
   beforeAll(async () => {
     testDatabase = await createTestDatabase("platform_lifecycle");
-    prisma = new PrismaClient({ datasourceUrl: testDatabase.url });
+    prisma = testPrismaClient(testDatabase.url);
     clients = new PrismaClientAdminRepository(prisma as PrismaService);
     activation = new PrismaCampaignActivationRepository(prisma as PrismaService);
     execution = new PrismaTransactionExecutionRepository(prisma as PrismaService);

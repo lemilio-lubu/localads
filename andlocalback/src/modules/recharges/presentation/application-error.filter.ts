@@ -1,5 +1,5 @@
 import { ArgumentsHost, Catch, ExceptionFilter } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../../../database/prisma-client";
 import { Response } from "express";
 import { MulterError } from "multer";
 import { ApplicationError } from "../../../common/errors/application.error";

@@ -1,7 +1,7 @@
 import { Controller, Get, INestApplication, NotFoundException } from "@nestjs/common";
 import { APP_FILTER } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../src/database/prisma-client";
 import { Writable } from "node:stream";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ApplicationError } from "../src/common/errors/application.error";
@@ -9,7 +9,7 @@ import { unexpectedErrorMessage, UnhandledErrorFilter } from "../src/common/erro
 import { createAppLogger, PinoNestLogger, serializeError } from "../src/common/observability/logger";
 import { RequestContext } from "../src/common/observability/request-context";
 import { requestLoggingMiddleware } from "../src/common/observability/request-logging.middleware";
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient } from "../src/database/prisma-client";
 import { vi } from "vitest";
 import { PrismaSecurityAuditLog } from "../src/common/audit/prisma-security-audit.log";
 import { PrismaService } from "../src/database/prisma.service";
@@ -31,6 +31,7 @@ import { actionsByCategory, SecurityEventsQuery } from "../src/modules/security-
 import { ListSecurityEvents } from "../src/modules/security-events/application/use-cases/list-security-events";
 import { PrismaSecurityEventsQuery } from "../src/modules/security-events/infrastructure/prisma-security-events.query";
 import { SecurityEventsController } from "../src/modules/security-events/presentation/security-events.controller";
+import { testPrismaClient } from "./support/prisma-client";
 
 /* Destino en memoria: cada linea de pino es un objeto JSON. */
 function memoryLog() {
@@ -367,7 +368,7 @@ describe("2.2 registro en PostgreSQL", () => {
 
   beforeAll(async () => {
     testDatabase = await createTestDatabase("hardening_fase_2");
-    prisma = new PrismaClient({ datasourceUrl: testDatabase.url });
+    prisma = testPrismaClient(testDatabase.url);
   }, 120_000);
   afterAll(async () => { await prisma?.$disconnect(); await testDatabase?.drop(); });
 

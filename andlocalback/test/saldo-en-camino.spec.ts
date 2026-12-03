@@ -1,10 +1,11 @@
-import { Prisma, PrismaClient } from "@prisma/client";
+import { Prisma, PrismaClient } from "../src/database/prisma-client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PrismaService } from "../src/database/prisma.service";
 import { TransactionDetailStatus, TransactionRechargeStatus } from "../src/modules/recharges/domain/model/domain-status";
 import { AccountType, AdvertisingPlatform } from "../src/modules/recharges/domain/recharge.types";
 import { PrismaPhase7QueryRepository } from "../src/modules/recharges/infrastructure/persistence/prisma-phase7-query.repository";
 import { createTestDatabase } from "./support/postgres-test-database";
+import { testPrismaClient } from "./support/prisma-client";
 
 /* «En camino» es lo aprobado que todavía no llegó a la plataforma: el cliente
    pospago lo ve aprobado y el saldo sigue en cero hasta que el equipo lo
@@ -17,7 +18,7 @@ describe("saldo en camino por pauta", () => {
 
   beforeAll(async () => {
     testDatabase = await createTestDatabase("saldo_en_camino");
-    prisma = new PrismaClient({ datasourceUrl: testDatabase.url });
+    prisma = testPrismaClient(testDatabase.url);
     repository = new PrismaPhase7QueryRepository(prisma as PrismaService);
 
     await prisma.client.create({ data: { id: clientId, name: "Cliente Camino", email: "camino@example.test", status: "ACTIVE" } });

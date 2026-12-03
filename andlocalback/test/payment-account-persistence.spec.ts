@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient } from "../src/database/prisma-client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PrismaService } from "../src/database/prisma.service";
 import { PrismaClientAdminRepository } from "../src/modules/clients/infrastructure/prisma-client-admin.repository";
@@ -8,6 +8,7 @@ import { normalizePaymentAccount } from "../src/modules/payment-account/domain/p
 import { AccountType, AdvertisingPlatform } from "../src/modules/recharges/domain/recharge.types";
 import { validRuc } from "./ruc-fixture";
 import { createTestDatabase } from "./support/postgres-test-database";
+import { testPrismaClient } from "./support/prisma-client";
 
 const account = normalizePaymentAccount({
   bankName: "Produbanco", accountType: "Cuenta Pro Pyme", accountNumber: "27059085407",
@@ -21,7 +22,7 @@ describe("cuenta de cobro contra la base", () => {
 
   beforeAll(async () => {
     testDatabase = await createTestDatabase("payment_account");
-    prisma = new PrismaClient({ datasourceUrl: testDatabase.url });
+    prisma = testPrismaClient(testDatabase.url);
     accounts = new PrismaPaymentAccountRepository(prisma as PrismaService);
     await prisma.authUser.createMany({ data: [
       { id: "admin-1", username: "cobros-admin", passwordHash: "x", role: "ADMIN" },

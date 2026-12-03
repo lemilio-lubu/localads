@@ -1,6 +1,6 @@
 import { recordingAudit } from "./support/security-audit";
 import { randomUUID } from "node:crypto";
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient } from "../src/database/prisma-client";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { PrismaService } from "../src/database/prisma.service";
 import { PrismaClientAdminRepository } from "../src/modules/clients/infrastructure/prisma-client-admin.repository";
@@ -13,6 +13,7 @@ import { AdminClientView, ClientAdminRepository } from "../src/modules/clients/a
 import { AccountType, AdvertisingPlatform } from "../src/modules/recharges/domain/recharge.types";
 import { validRuc } from "./ruc-fixture";
 import { createTestDatabase } from "./support/postgres-test-database";
+import { testPrismaClient } from "./support/prisma-client";
 
 const profile = (email: string) => ({ name: "Cliente", email, ruc: validRuc(), accountType: AccountType.PREPAID, platforms: [AdvertisingPlatform.META], creditDays: 0 });
 const issuer = () => ({ prepare: vi.fn().mockResolvedValue({ username: `u-${randomUUID()}`, temporaryPassword: "Abcd2345Wxyz", passwordHash: "scrypt$s$h" }), issue: vi.fn() });
@@ -89,7 +90,7 @@ describe("Fase 13 - alcance del gestor contra la base", () => {
 
   beforeAll(async () => {
     testDatabase = await createTestDatabase("phase13_alcance_gestor");
-    prisma = new PrismaClient({ datasourceUrl: testDatabase.url });
+    prisma = testPrismaClient(testDatabase.url);
     clients = new PrismaClientAdminRepository(prisma as PrismaService);
     queries = new PrismaPhase7QueryRepository(prisma as PrismaService);
     activations = new PrismaCampaignActivationRepository(prisma as PrismaService);

@@ -8,16 +8,19 @@
     "build": "prisma generate && nest build",
     "start": "node dist/main.js",
     "start:prod": "node dist/main.js",
+    "prestart:dev": "prisma generate",
     "start:dev": "nest start --watch",
+    "pretest": "prisma generate",
     "test": "vitest run",
     "test:watch": "vitest",
+    "pretypecheck": "prisma generate",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",
     "db:migrate": "prisma migrate deploy",
     "prisma:seed": "prisma db seed",
-    "bootstrap:admin": "node prisma/bootstrap-admin.cjs"
+    "bootstrap:admin": "tsx prisma/bootstrap-admin.cjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1147.0",
@@ -27,7 +30,8 @@
     "@nestjs/platform-socket.io": "^12.0.1",
     "@nestjs/throttler": "6.7.1",
     "@nestjs/websockets": "^12.0.1",
-    "@prisma/client": "^6.16.3",
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.2",
     "express": "^5.1.0",
@@ -42,9 +46,6 @@
     "tesseract.js": "^7.0.0",
     "web-push": "3.6.7"
   },
-  "prisma": {
-    "seed": "node prisma/seed.cjs"
-  },
   "devDependencies": {
     "@nestjs/cli": "^12.0.0",
     "@nestjs/testing": "^12.0.1",
@@ -52,8 +53,12 @@
     "@types/multer": "^2.0.0",
     "@types/node": "^24.3.0",
     "@types/web-push": "3.6.4",
-    "prisma": "^6.16.3",
+    "prisma": "^7.10.1",
+    "tsx": "^4.23.15",
     "typescript": "^5.9.2",
     "vitest": "^4.0.0"
+  },
+  "overrides": {
+    "effect": "^3.22.1"
   }
 }
