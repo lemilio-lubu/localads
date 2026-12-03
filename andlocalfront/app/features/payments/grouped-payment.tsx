@@ -49,7 +49,7 @@ export default function GroupedPayment({ refresh, onPaid }: { refresh: number; o
         <p id="pay-together-title" className={styles.debt}>Tienes {payments.length} recargas por pagar · <strong>{formatAmount(totalOf(payments))}</strong></p>
         <p className={styles.hint}>Puedes pagarlas juntas con una sola transferencia.</p>
       </div>
-      <Button size="compact" onClick={() => openWith(payments.map((payment) => payment.paymentId))}>pagar juntas</Button>
+      <Button size="compact" className={styles.pay} onClick={() => openWith(payments.map((payment) => payment.paymentId))}>pagar juntas</Button>
     </section>
     <GroupedPaymentModal
       key={opening}
