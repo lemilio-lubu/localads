@@ -3,6 +3,7 @@ import { EmailAlert, emailAlertsDue, nextEmailRetryAt } from "../../domain/email
 import { sendsEmail } from "../../domain/notification-preferences";
 import { EmailAlertEvent, EmailCandidate, EmailDeliveryStorePort, EmailRecipientDirectoryPort, EmailSenderPort, EmailUsagePort } from "../ports/email.ports";
 import { ChannelResult, CreatedNotification, NotificationChannel, NotificationPreferenceStorePort } from "../ports/push.ports";
+import { titleWithBranch } from "../../domain/notification-catalog";
 import { renderNotificationEmail } from "../services/notification-email.template";
 
 const RETRY_BATCH = 50;
@@ -89,7 +90,7 @@ export class DeliverEmailNotifications implements NotificationChannel {
       const { notification, email, name, ids } = message;
       const url = this.config.appUrl && notification.linkPath ? new URL(notification.linkPath, this.config.appUrl).toString() : null;
       try {
-        await this.sender.send({ to: { email, name }, ...renderNotificationEmail({ title: notification.title, body: notification.body, url }) });
+        await this.sender.send({ to: { email, name }, ...renderNotificationEmail({ title: titleWithBranch(notification), body: notification.body, url }) });
         sentIds.push(...ids);
       } catch {
         failures.push(message);

@@ -168,7 +168,8 @@ export default function NotificationBell() {
                       <span className={styles.text}>
                         <strong>{item.title}</strong>
                         <span>{item.body}</span>
-                        <small>{formatAgo(item.createdAt)}{item.readAt ? "" : " · sin leer"}</small>
+                        {/* Quien entra a varias sucursales ve de cuál es; con una sola no viene. */}
+                        <small>{item.branchName && `${item.branchName} · `}{formatAgo(item.createdAt)}{item.readAt ? "" : " · sin leer"}</small>
                       </span>
                     </button>
                   </li>

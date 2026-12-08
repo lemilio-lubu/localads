@@ -86,12 +86,12 @@ describe("outbox y bandeja de avisos", () => {
 
     // Un segundo proceso que retomara el mismo hecho no duplica el aviso.
     const event = await prisma.outboxEvent.findFirstOrThrow();
-    expect(await store.insert("activation.requested", `outbox:${event.id}`, [{ recipientUserId: "auth-gestor", title: "x", body: "y", linkPath: null, entityType: "activation", entityId: "req-1" }])).toEqual([]);
+    expect(await store.insert("activation.requested", `outbox:${event.id}`, [{ recipientUserId: "auth-gestor", title: "x", body: "y", linkPath: null, entityType: "activation", entityId: "req-1", clientId: null, branchName: null }])).toEqual([]);
     expect(await prisma.notification.count()).toBe(1);
   });
 
   it("cada usuario ve y marca solo su bandeja", async () => {
-    const plan = (recipientUserId: string, entityId: string) => ({ recipientUserId, title: "Aviso", body: "Texto", linkPath: null, entityType: "transaction", entityId });
+    const plan = (recipientUserId: string, entityId: string) => ({ recipientUserId, title: "Aviso", body: "Texto", linkPath: null, entityType: "transaction", entityId, clientId: null, branchName: null });
     await store.insert("recharge.completed", "outbox:a", [plan("auth-prepago", "tx-a"), plan("auth-admin", "tx-a")]);
     await store.insert("recharge.completed", "outbox:b", [plan("auth-prepago", "tx-b")]);
 
@@ -137,7 +137,7 @@ describe("outbox y bandeja de avisos", () => {
   });
   it("un correo fallido se reserva para reintentar una sola vez, aunque haya dos procesos", async () => {
     const deliveries = new PrismaEmailDeliveryStore(prisma as PrismaService);
-    const created = await store.insert("payment.rejected", "outbox:correo", [{ recipientUserId: "auth-prepago", title: "Tu pago fue rechazado", body: "x", linkPath: null, entityType: "transaction", entityId: "tx-1" }]);
+    const created = await store.insert("payment.rejected", "outbox:correo", [{ recipientUserId: "auth-prepago", title: "Tu pago fue rechazado", body: "x", linkPath: null, entityType: "transaction", entityId: "tx-1", clientId: null, branchName: null }]);
     const ids = created.map((item) => item.id);
     const now = new Date();
     await deliveries.markFailed(ids, new Date(now.getTime() - 1_000));
@@ -167,7 +167,7 @@ describe("outbox y bandeja de avisos", () => {
   it("la alerta del correo llega a los admins y la de seguridad solo al dueño", async () => {
     const directory = new PrismaRecipientDirectory(prisma as PrismaService);
     expect((await directory.contextFor({ system: true }))?.adminIds).toContain("auth-admin");
-    expect(await directory.contextFor({ userId: "auth-gestor" })).toEqual({ clientName: "", clientUsers: [], managerId: null, adminIds: [] });
+    expect(await directory.contextFor({ userId: "auth-gestor" })).toEqual({ clientId: null, clientName: "", clientUsers: [], managerId: null, adminIds: [] });
     expect(await directory.contextFor({ userId: "no-existe" })).toBeNull();
   });
 

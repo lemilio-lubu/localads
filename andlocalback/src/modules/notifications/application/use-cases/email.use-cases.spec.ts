@@ -11,7 +11,7 @@ const now = new Date("2026-11-25T12:00:00.000Z");
 const appUrl = "https://app.andlocal.ec";
 
 const notification = (overrides: Partial<CreatedNotification> = {}): CreatedNotification => ({
-  id: "n-1", recipientUserId: "user-1", type: "payment.rejected", title: "Tu pago fue rechazado", body: "El comprobante no coincide.", linkPath: "/prepago/facturas", dedupeKey: "outbox:evt-1", ...overrides,
+  id: "n-1", recipientUserId: "user-1", type: "payment.rejected", title: "Tu pago fue rechazado", body: "El comprobante no coincide.", linkPath: "/prepago/facturas", branchName: null, dedupeKey: "outbox:evt-1", ...overrides,
 });
 const client = (overrides: Partial<EmailRecipient> = {}): EmailRecipient => ({ userId: "user-1", role: "CLIENT", email: "migo@empresa.ec", name: "Migo", ...overrides });
 
@@ -57,6 +57,14 @@ describe("canal de correo", () => {
     expect(mail.send.mock.calls[0]![0].text).toContain("https://app.andlocal.ec/prepago/facturas");
     expect(store.markSent).toHaveBeenCalledWith(["n-1"], now);
     expect(counter.record).toHaveBeenCalledWith("2026-11-25", 1, 0);
+  });
+
+  it("a quien entra a varias sucursales le dice de cuál es, en el asunto y en el título", async () => {
+    const mail = sender();
+    await channel(mail, [client({ email: "maria@grupomigo.ec", name: "Grupo Migo" })]).deliver([notification({ branchName: "Migo Sur", linkPath: "/flex/facturas?sucursal=sur" })]);
+    const sent = mail.send.mock.calls[0]![0];
+    expect(sent).toMatchObject({ to: { email: "maria@grupomigo.ec", name: "Grupo Migo" }, subject: "Migo Sur · Tu pago fue rechazado" });
+    expect(sent.text).toContain("https://app.andlocal.ec/flex/facturas?sucursal=sur");
   });
 
   it("no manda por correo lo que no es crítico ni lo del equipo", async () => {

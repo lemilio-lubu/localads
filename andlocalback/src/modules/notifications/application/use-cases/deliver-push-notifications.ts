@@ -7,6 +7,7 @@ import {
   PushSubscriptionStorePort,
   StoredPushSubscription,
 } from "../ports/push.ports";
+import { titleWithBranch } from "../../domain/notification-catalog";
 import { NotificationStorePort } from "../ports/notification.ports";
 
 /**
@@ -39,7 +40,7 @@ export class DeliverPushNotifications implements NotificationChannel {
     let failed = 0;
     await Promise.all(created.map(async (notification) => {
       if (disabled.get(notification.recipientUserId)?.push.has(notification.type)) return;
-      const payload = { title: notification.title, body: notification.body, url: notification.linkPath, tag: notification.id };
+      const payload = { title: titleWithBranch(notification), body: notification.body, url: notification.linkPath, tag: notification.id };
       await Promise.all((byUser.get(notification.recipientUserId) ?? []).map(async (subscription) => {
         try {
           if ((await this.sender.send(subscription, payload)) === "gone") {

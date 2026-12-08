@@ -597,6 +597,12 @@ model Notification {
   entityType      String?
   entityId        String?
   dedupeKey       String
+  // Multicuenta: de qué sucursal es el aviso de un cliente (null: del equipo
+  // o de la seguridad de la cuenta). Sin relación: es un dato del aviso.
+  clientId        String?
+  // El nombre de la sucursal tal como era al avisar, solo si quien lo recibe
+  // entra a más de una; si entra a una sola, no hace falta decirlo.
+  branchName      String?
   readAt          DateTime?
   createdAt       DateTime  @default(now())
   // Cuándo salió por push a algún dispositivo del usuario (null: no salió).

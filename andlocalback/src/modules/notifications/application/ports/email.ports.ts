@@ -1,7 +1,8 @@
 /* Correo de avisos. Como el push, es una copia de cortesía de la bandeja. */
 
-/* Adónde se manda el correo de un usuario: hoy, el correo de su empresa
-   cliente (el mismo con el que entra al portal). */
+/* Adónde se manda el correo de un usuario: el de su cliente si entra a uno
+   suelto; el suyo de acceso si entra a una empresa (el de cada sucursal es
+   solo para las facturas). */
 export type EmailRecipient = Readonly<{ userId: string; role: "CLIENT" | "GESTOR" | "ADMIN"; email: string; name: string }>;
 
 export interface EmailRecipientDirectoryPort {
@@ -20,7 +21,7 @@ export const EMAIL_SENDER = Symbol("EMAIL_SENDER");
 
 /* Un aviso por mandar por correo, nuevo (0 intentos) o en reintento. */
 export type EmailCandidate = Readonly<{
-  id: string; recipientUserId: string; type: string; title: string; body: string; linkPath: string | null; dedupeKey: string; emailAttempts: number;
+  id: string; recipientUserId: string; type: string; title: string; body: string; linkPath: string | null; branchName: string | null; dedupeKey: string; emailAttempts: number;
 }>;
 
 /* El estado del correo de cada aviso vive en su fila de la bandeja. */

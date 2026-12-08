@@ -4,7 +4,7 @@ import { NotificationPage, NotificationStorePort, NotificationView } from "../ap
 import { CreatedNotification } from "../application/ports/push.ports";
 import { PlannedNotification } from "../domain/notification-catalog";
 
-const viewSelect = { id: true, type: true, title: true, body: true, linkPath: true, entityType: true, entityId: true, readAt: true, createdAt: true } as const;
+const viewSelect = { id: true, type: true, title: true, body: true, linkPath: true, entityType: true, entityId: true, clientId: true, branchName: true, readAt: true, createdAt: true } as const;
 
 @Injectable()
 export class PrismaNotificationStore implements NotificationStorePort {
@@ -18,7 +18,7 @@ export class PrismaNotificationStore implements NotificationStorePort {
     return this.prisma.notification.createManyAndReturn({
       data: notifications.map((item) => ({ ...item, type, dedupeKey, createdAt })),
       skipDuplicates: true,
-      select: { id: true, recipientUserId: true, type: true, title: true, body: true, linkPath: true, dedupeKey: true },
+      select: { id: true, recipientUserId: true, type: true, title: true, body: true, linkPath: true, branchName: true, dedupeKey: true },
     });
   }
 
@@ -65,6 +65,6 @@ export class PrismaNotificationStore implements NotificationStorePort {
   }
 }
 
-function toView(row: { id: string; type: string; title: string; body: string; linkPath: string | null; entityType: string | null; entityId: string | null; readAt: Date | null; createdAt: Date }): NotificationView {
+function toView(row: { id: string; type: string; title: string; body: string; linkPath: string | null; entityType: string | null; entityId: string | null; clientId: string | null; branchName: string | null; readAt: Date | null; createdAt: Date }): NotificationView {
   return { ...row, readAt: row.readAt?.toISOString() ?? null, createdAt: row.createdAt.toISOString() };
 }
