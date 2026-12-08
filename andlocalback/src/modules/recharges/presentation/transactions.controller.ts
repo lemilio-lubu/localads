@@ -1,7 +1,6 @@
 import {
   Body,
   Controller,
-  ForbiddenException,
   Headers,
   Post,
   UploadedFile,
@@ -10,6 +9,7 @@ import {
 } from "@nestjs/common";
 import { CurrentUser, Roles } from "../../auth/auth.decorators";
 import { AuthPrincipal } from "../../auth/auth.types";
+import { requireOwnAccount } from "../../auth/own-account";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { receiptUploadOptions } from "./receipt-upload.options";
 import { ApplicationError } from "../../../common/errors/application.error";
@@ -113,8 +113,3 @@ export class TransactionsController {
   }
 }
 
-function requireOwnAccount(user: AuthPrincipal | undefined, requestedAccountId: string): string {
-  if (!user) return requestedAccountId; // Unit tests call controllers without the global guard.
-  if (!user.accountId) throw new ForbiddenException("El usuario no está vinculado a una cuenta");
-  return user.accountId;
-}
