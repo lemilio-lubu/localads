@@ -32,3 +32,9 @@
   .sheetTitle { display: block; margin: 0 var(--space-1) var(--space-1); color: var(--color-text-muted); font-size: var(--font-size-body-sm); }
 }
 .allIcon { display: grid; width: var(--space-6); height: var(--space-6); flex: none; place-items: center; border-radius: 50%; background: var(--color-dark); color: var(--color-text-on-fill); }
+
+/* En la cabecera mide lo mismo que la campana y «Instalar» (40): el avatar
+   baja a 32 y el texto cabe en dos líneas sin estirar el botón. */
+.trigger { height: var(--button-height); min-height: 0; padding-block: 0; }
+.trigger > span[data-size], .trigger > .allIcon { --avatar-size: var(--space-4); width: var(--space-4); height: var(--space-4); font-size: var(--font-size-micro); }
+.trigger .label { line-height: 1.15; }
