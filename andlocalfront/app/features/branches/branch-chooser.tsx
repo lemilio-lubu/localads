@@ -22,12 +22,3 @@ export default function BranchChooser({ title, question, branches, detail, onCho
     {children}
   </section>;
 }
-
-/* En el formulario de recarga, para quién es y cómo cambiarlo. */
-export function RechargeDestination({ branch, onChange }: { branch: Branch; onChange: () => void }) {
-  return <div className={styles.destination}>
-    <Avatar name={branch.name} />
-    <span className={styles.text}><small>recarga para</small><strong>{branch.name}</strong></span>
-    <button type="button" className={styles.change} onClick={onChange}>cambiar</button>
-  </div>;
-}

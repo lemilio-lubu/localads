@@ -19,7 +19,7 @@ import TextButton from "./components/atoms/text-button";
 import TextLink from "./components/atoms/text-link";
 import Checkbox from "./components/molecules/checkbox";
 import { useBranch, useBranchHref } from "./lib/branch-selection";
-import BranchChooser, { RechargeDestination } from "./features/branches/branch-chooser";
+import BranchChooser from "./features/branches/branch-chooser";
 import type { Branch } from "./lib/recharges-api";
 
 const platforms: Array<{ id: RechargePlatform; label: string; icon: string }> = [
@@ -39,10 +39,12 @@ export default function RechargeDashboard({ accountType }: { accountType: Accoun
 function RechargeContent({ accountType }: { accountType: AccountType }) {
   const { branch, branches, select } = useBranch();
   if (!branch) return <BranchChooser title="recargar" question="¿Para qué sucursal?" branches={branches} onChoose={select} detail={(item) => item.accountType === "POSTPAGO" ? "pospago · recargas ahora, pagas a crédito" : "prepago · pagas antes de recargar"} />;
-  return <RechargeForm accountType={accountType} branch={branch} canChange={branches.length > 1} onChange={() => select(null)} />;
+  return <RechargeForm accountType={accountType} branch={branch} canChange={branches.length > 1} />;
 }
 
-function RechargeForm({ accountType, branch, canChange, onChange }: { accountType: AccountType; branch: Branch; canChange: boolean; onChange: () => void }) {
+/* La sucursal ya la dice el filtro de la cabecera (y desde ahí se cambia);
+   la confirmación la repite en grande. */
+function RechargeForm({ accountType, branch, canChange }: { accountType: AccountType; branch: Branch; canChange: boolean }) {
   const revision = usePlatformUpdates();
   const href = useBranchHref();
   const { clientId, accountId } = branch;
@@ -177,7 +179,6 @@ function RechargeForm({ accountType, branch, canChange, onChange }: { accountTyp
       <section className={`${styles.rechargePanel} ${isPrepaid ? styles.prepaidPanel : ""}`} aria-labelledby="recharge-title">
         <header className={styles.heading}>
           <h1 id="recharge-title">sistema de recargas</h1>
-          {canChange && <RechargeDestination branch={branch} onChange={onChange} />}
           {exceedsCredit && creditAvailable !== null && context && <p className={`${styles.creditInfo} ${styles.creditExceeded}`} role="alert">
             El total supera tu crédito disponible de {formatAmount(creditAvailable)}. Reduce los montos para continuar.
           </p>}
