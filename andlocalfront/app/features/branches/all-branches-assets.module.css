@@ -1,0 +1,39 @@
+/* «Tus activos» con todas las sucursales: el total con el tono oscuro del
+   mazo y, debajo, las sucursales como tarjetas que se eligen. */
+.page { display: grid; width: min(100%, 720px); gap: var(--space-2); }
+.total { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label action" "amount action" "pending pending" "note note"; gap: var(--space-half) var(--space-3); border-radius: var(--radius-card); background: var(--color-dark); padding: var(--space-4) var(--space-5); color: var(--color-text-on-fill); box-shadow: var(--shadow-deck-total); }
+.totalLabel { grid-area: label; font-size: var(--font-size-subhead); }
+.totalAmount { grid-area: amount; font-size: var(--font-size-display); line-height: 1.1; letter-spacing: -1px; overflow-wrap: anywhere; }
+.pending { grid-area: pending; color: rgb(255 255 255 / 82%); font-size: var(--font-size-caption); }
+.note { grid-area: note; margin-top: var(--space-1); color: rgb(255 255 255 / 72%); font-size: var(--font-size-caption); }
+.recharge { grid-area: action; align-self: center; display: grid; min-width: 168px; height: var(--button-height); place-items: center; border-radius: var(--radius-pill); background: var(--color-surface-raised); padding-inline: var(--space-2); color: var(--color-dark); font-size: var(--font-size-caption); font-weight: var(--font-weight-bold); text-decoration: none; }
+.recharge:focus-visible { outline: 3px solid rgb(255 255 255 / 55%); outline-offset: 4px; }
+
+.list { display: grid; gap: var(--space-1); }
+.branch { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; grid-template-areas: "who balance go" "platforms platforms platforms" "credit credit credit"; align-items: center; gap: var(--space-1) var(--space-3); width: 100%; border: 0; border-radius: var(--radius-card); background: var(--color-surface-raised); padding: var(--space-3); color: var(--color-text); font: inherit; text-align: left; cursor: pointer; box-shadow: var(--shadow-card); transition: transform var(--duration-fast) var(--ease-out), box-shadow var(--duration-ui) var(--ease-out); }
+.branch:active { transform: scale(.99); }
+.branch:focus-visible { outline: 3px solid rgb(11 89 1 / 16%); outline-offset: 2px; }
+.who { grid-area: who; display: flex; min-width: 0; align-items: center; gap: var(--space-2); }
+.who > span:last-child { display: grid; min-width: 0; }
+.who strong { overflow: hidden; font-size: var(--font-size-card-title); font-weight: var(--font-weight-regular); text-overflow: ellipsis; white-space: nowrap; }
+.who small { color: var(--color-text-muted); font-size: var(--font-size-caption); }
+.balance { grid-area: balance; display: grid; }
+.balance small { color: var(--color-text-muted); font-size: var(--font-size-micro); }
+.balance strong { color: var(--color-brand); font-size: var(--font-size-card-title); }
+.balance .branchPending { color: var(--color-text-muted); font-size: var(--font-size-caption); }
+.platforms { grid-area: platforms; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); font-size: var(--font-size-body-sm); }
+.platforms > span { display: inline-flex; align-items: center; gap: var(--space-half); }
+.platforms small { color: var(--color-text-muted); font-size: var(--font-size-caption); }
+.credit { grid-area: credit; color: var(--color-text-muted); font-size: var(--font-size-caption); }
+.credit b { color: var(--color-text); }
+.go { grid-area: go; display: inline-flex; align-items: center; gap: var(--space-half); color: var(--color-text-muted); font-size: var(--font-size-caption); white-space: nowrap; }
+@media (hover: hover) and (pointer: fine) { .branch:hover { box-shadow: var(--shadow-popover); } .branch:hover .go { color: var(--color-text); } }
+
+@media (max-width: 650px) {
+  .total { grid-template-areas: "label label" "amount amount" "pending pending" "action action" "note note"; padding: var(--space-3); }
+  .recharge { margin-top: var(--space-1); }
+  .branch { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "who go" "balance balance" "platforms platforms" "credit credit"; padding: var(--space-2); }
+  .go { font-size: 0; }
+  .go svg { width: 20px; height: 20px; }
+}
+@media (prefers-reduced-motion: reduce) { .branch { transition-duration: 0ms; } .branch:active { transform: none; } }

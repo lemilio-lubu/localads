@@ -1,0 +1,34 @@
+/* Filtro de sucursal (multicuenta): botón en píldora en la cabecera, como en
+   la maqueta aprobada. */
+.area { position: relative; }
+.trigger { display: inline-flex; min-height: var(--hit-target); align-items: center; gap: var(--space-1); border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-surface-raised); padding: var(--space-half) var(--space-2) var(--space-half) var(--space-half); color: var(--color-text); font: inherit; cursor: pointer; transition: border-color var(--duration-ui) var(--ease-out); }
+.trigger:focus-visible { outline: 3px solid rgb(11 89 1 / 16%); outline-offset: 2px; }
+.label { display: grid; min-width: 0; text-align: left; line-height: 1.2; }
+.label small { color: var(--color-text-muted); font-size: var(--font-size-micro); }
+.label strong { max-width: 22ch; overflow: hidden; font-size: var(--font-size-body-sm); text-overflow: ellipsis; white-space: nowrap; }
+
+.menu { position: absolute; z-index: 30; top: calc(100% + var(--space-1)); right: 0; display: grid; width: min(330px, calc(100vw - var(--space-4))); gap: 2px; border: 1px solid var(--color-border); border-radius: var(--radius-menu); background: var(--color-surface-raised); padding: var(--space-1); box-shadow: var(--shadow-popover); }
+.dim, .grab, .sheetTitle { display: none; }
+.divider { width: calc(100% - var(--space-1)); height: 1px; margin: var(--space-half) auto; border: 0; background: var(--color-border); }
+.option { display: flex; width: 100%; min-height: var(--hit-target); align-items: center; gap: 12px; border: 0; border-radius: var(--space-1); background: transparent; padding: var(--space-1) 12px; color: var(--color-text); font: inherit; text-align: left; cursor: pointer; }
+.option:focus-visible { outline: 2px solid rgb(11 89 1 / 20%); }
+.option:active { background: var(--color-brand-surface); }
+.optionText { display: grid; flex: 1; min-width: 0; line-height: 1.3; }
+.optionText strong { overflow: hidden; font-size: var(--font-size-body-sm); text-overflow: ellipsis; white-space: nowrap; }
+.optionText small { color: var(--color-text-muted); font-size: var(--font-size-caption); }
+.check { flex: none; color: var(--color-brand); }
+@media (hover: hover) and (pointer: fine) {
+  .trigger:hover { border-color: var(--color-text-muted); }
+  .option:hover { background: var(--color-surface); }
+}
+
+/* En el móvil la lista sube desde abajo, a todo el ancho, con «Todas»
+   primero. El fondo oscurecido cierra al tocarlo. */
+@media (max-width: 650px) {
+  .label strong { max-width: 16ch; }
+  .dim { position: fixed; z-index: 29; inset: 0; display: block; background: rgb(0 0 0 / 30%); }
+  .menu { position: fixed; top: auto; right: 0; bottom: 0; left: 0; width: auto; max-height: 80dvh; overflow-y: auto; border: 0; border-radius: 28px 28px 0 0; padding: 10px var(--space-2) calc(var(--space-3) + env(safe-area-inset-bottom)); box-shadow: 0 -12px 40px rgb(0 0 0 / 18%); }
+  .grab { display: block; width: 40px; height: 5px; margin: 0 auto var(--space-1); border-radius: var(--radius-pill); background: var(--color-border); }
+  .sheetTitle { display: block; margin: 0 var(--space-1) var(--space-1); color: var(--color-text-muted); font-size: var(--font-size-body-sm); }
+}
+.allIcon { display: grid; width: var(--space-6); height: var(--space-6); flex: none; place-items: center; border-radius: 50%; background: var(--color-dark); color: var(--color-text-on-fill); }

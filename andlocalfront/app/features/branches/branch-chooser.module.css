@@ -1,0 +1,21 @@
+.panel { display: grid; width: min(100%, 640px); gap: var(--space-2); }
+.title { margin: 0; color: var(--color-text); font-size: var(--font-size-card-title); font-weight: var(--font-weight-regular); }
+.question { margin: 0; color: var(--color-text); font-size: var(--font-size-subhead); }
+.list { display: grid; gap: var(--space-1); }
+.option { display: flex; width: 100%; min-height: 72px; align-items: center; gap: var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface-raised); padding: var(--space-2); color: var(--color-text); font: inherit; text-align: left; cursor: pointer; transition: border-color var(--duration-ui) var(--ease-out), transform var(--duration-fast) var(--ease-out); }
+.option:active { transform: scale(.99); }
+.option:focus-visible { outline: 3px solid rgb(11 89 1 / 16%); outline-offset: 2px; }
+.text { display: grid; flex: 1; min-width: 0; line-height: 1.3; }
+.text strong { overflow: hidden; font-size: var(--font-size-body); text-overflow: ellipsis; white-space: nowrap; }
+.text small { color: var(--color-text-muted); font-size: var(--font-size-caption); }
+.type { flex: none; border-radius: var(--radius-pill); background: var(--color-surface-muted); padding: 2px var(--space-1); color: var(--color-text); font-size: var(--font-size-micro); }
+.type[data-type="POSTPAGO"] { background: var(--color-brand-surface); }
+.arrow { flex: none; color: var(--color-text-muted); }
+@media (hover: hover) and (pointer: fine) { .option:hover { border-color: var(--color-text-muted); } }
+@media (max-width: 480px) { .type { display: none; } }
+
+.destination { display: flex; align-items: center; gap: var(--space-1); border-radius: var(--radius-pill); background: var(--color-surface-muted); padding: var(--space-half) var(--space-half) var(--space-half) var(--space-half); margin-top: var(--space-2); }
+.destination .text small { font-size: var(--font-size-micro); letter-spacing: .3px; text-transform: uppercase; }
+.change { flex: none; min-height: 32px; border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-surface-raised); padding-inline: var(--space-2); color: var(--color-text); font: inherit; font-size: var(--font-size-caption); cursor: pointer; }
+.change:focus-visible { outline: 3px solid rgb(11 89 1 / 16%); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .option { transition-duration: 0ms; } .option:active { transform: none; } }

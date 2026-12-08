@@ -1,5 +1,5 @@
 import { apiErrorMessage } from "./api-error";
-import { authenticatedFetch, getCurrentUser, homeFor, type AuthUser } from "./auth-api";
+import { authenticatedFetch, homeFor, type AuthUser } from "./auth-api";
 
 export type RechargePlatform = "META" | "GOOGLE" | "TIKTOK";
 export type AccountMode = "prepago" | "flex";
@@ -23,12 +23,12 @@ const apiUrl = "/api/v1";
 const apiOrigin = new URL(process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001/api/v1").origin;
 export const transactionsRealtimeUrl = process.env.NEXT_PUBLIC_WS_URL ?? `${apiOrigin}/transactions`;
 
-export function accountContext(mode: AccountMode) {
-  const authenticated = getCurrentUser();
-  return mode === "prepago"
-    ? { clientId: authenticated?.clientId ?? "", accountId: authenticated?.accountId ?? process.env.NEXT_PUBLIC_PREPAID_ACCOUNT_ID ?? "account-prepaid-001" }
-    : { clientId: authenticated?.clientId ?? "", accountId: authenticated?.accountId ?? process.env.NEXT_PUBLIC_POSTPAID_ACCOUNT_ID ?? "account-postpaid-001" };
-}
+/* Una sucursal del cliente (multicuenta). El filtro del portal elige una o
+   ninguna («Todas las sucursales»); el servidor limita igualmente a las suyas. */
+export type Branch = { clientId: string; accountId: string; accountType: "PREPAGO" | "POSTPAGO"; name: string; company: string | null };
+/* `?clientId=` en las consultas /me: sin él, el servidor responde con todas
+   las sucursales (listas) o con la de siempre (lo que es de una sola). */
+const forBranch = (clientId?: string, joiner = "?") => clientId ? `${joiner}clientId=${encodeURIComponent(clientId)}` : "";
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await authenticatedFetch(`${apiUrl}${path}`, { cache: "no-store", ...init });
@@ -39,7 +39,8 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return payload as T;
 }
 
-export const getMyPautas = (clientId?: string) => { void clientId; return api<PautaResponse[]>("/me/pautas"); };
+export const getMyBranches = () => api<Branch[]>("/me/branches");
+export const getMyPautas = (clientId?: string) => api<PautaResponse[]>(`/me/pautas${forBranch(clientId)}`);
 
 /* Dónde entra un cliente al iniciar sesión. Quien ya ha recargado alguna vez
    vuelve sobre todo a mirar su saldo: entra a «tus activos». Quien nunca lo
@@ -55,7 +56,7 @@ export async function landingFor(user: AuthUser) {
     return home;
   }
 }
-export const getRechargeContext = () => api<RechargeContext>("/me/recharge-context");
+export const getRechargeContext = (clientId?: string) => api<RechargeContext>(`/me/recharge-context${forBranch(clientId)}`);
 export function uploadPaymentReceipt(paymentId: string, receipt: File) {
   const body = new FormData();
   body.append("receipt", receipt);
@@ -72,17 +73,18 @@ export function uploadGroupedPaymentReceipt(paymentIds: readonly string[], recei
 /* Lo que el cliente pospago debe y puede pagar ahora: en crédito o vencido,
    sin comprobante en revisión. Vienen primero los vencidos. */
 export type PayablePayment = { paymentId: string; transactionId: string; transactionCode: string; status: "IN_CREDIT" | "OVERDUE"; expectedAmount: number; dueDate: string | null; createdAt: string };
-export const getMyPayablePayments = () => api<PayablePayment[]>("/me/payable-payments");
-export const getMyWallet = (clientId?: string) => { void clientId; return api<WalletResponse>("/me/wallet"); };
-export type MyTransactionFilters = { page?: number; limit?: number; search?: string; from?: string; to?: string };
+export const getMyPayablePayments = (clientId?: string) => api<PayablePayment[]>(`/me/payable-payments${forBranch(clientId)}`);
+export const getMyWallet = (clientId?: string) => api<WalletResponse>(`/me/wallet${forBranch(clientId)}`);
+export type MyTransactionFilters = { page?: number; limit?: number; search?: string; from?: string; to?: string; clientId?: string };
 export const getMyTransactions = (filters: MyTransactionFilters = {}) => {
   const query = new URLSearchParams({ page: String(filters.page ?? 1), limit: String(filters.limit ?? 20) });
   if (filters.search) query.set("search", filters.search);
   if (filters.from) query.set("from", `${filters.from}T00:00:00.000Z`);
   if (filters.to) query.set("to", `${filters.to}T23:59:59.999Z`);
+  if (filters.clientId) query.set("clientId", filters.clientId);
   return api<PageResponse<TransactionListItem>>(`/me/transactions?${query.toString()}`);
 };
-export const getMyTransactionDetail = (_clientId: string | undefined, transactionId: string) => api<ClientTransactionDetail>(`/me/transactions/${encodeURIComponent(transactionId)}`);
+export const getMyTransactionDetail = (transactionId: string) => api<ClientTransactionDetail>(`/me/transactions/${encodeURIComponent(transactionId)}`);
 
 /* `idempotencyKey` la pone quien llama, una por intento (ver lib/idempotency):
    así un reintento tras perder la respuesta no crea una segunda recarga. */

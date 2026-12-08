@@ -20,6 +20,8 @@ type Props = {
   destination?: string | null;
   /* Dónde están los datos para pagar; solo se ofrece al pospago, que paga después. */
   payHref?: string;
+  /* Con varias sucursales, para cuál es: la confirmación lo repite en grande. */
+  branchName?: string | null;
   error: string;
   onConfirm: () => void;
   onClose: () => void;
@@ -31,7 +33,7 @@ const logos: Record<RechargePlatform, { src: string; width: number; height: numb
   TIKTOK: { src: "/figma/tiktok-modal.svg", width: 22, height: 26 },
 };
 
-export default function RechargeConfirmModal({ step, lines, prepaid, destination, payHref, error, onConfirm, onClose }: Props) {
+export default function RechargeConfirmModal({ step, lines, prepaid, destination, payHref, branchName, error, onConfirm, onClose }: Props) {
   const sending = step === "sending";
   // Mientras la recarga viaja no se puede cerrar: quedaría sin saber si entró.
   const close = () => { if (!sending) onClose(); };
@@ -43,6 +45,7 @@ export default function RechargeConfirmModal({ step, lines, prepaid, destination
             <span className={`${styles.badge} ${styles.badgeDone}`} aria-hidden="true"><Check size={56} strokeWidth={3.5} /></span>
             <div className={styles.body}>
               <h2 id="recharge-confirm-title" className={styles.titleLarge}>Transacción recibida</h2>
+              {branchName && <p className={styles.branch}>Para <strong>{branchName}</strong>. La verás en «tus facturas».</p>}
               <ul className={styles.notes}>
                 <li><SquareExclamationPoint size={24} strokeWidth={1.75} aria-hidden="true" />Tu factura te llegará de manera automática al correo o la podrás encontrar en tus transacciones en máximo 3 horas.</li>
                 <li><SquareExclamationPoint size={24} strokeWidth={1.75} aria-hidden="true" />Tu dinero será agregado en máximo 5 horas.</li>
@@ -54,6 +57,7 @@ export default function RechargeConfirmModal({ step, lines, prepaid, destination
             <span className={`${styles.badge} ${styles.badgeAsk}`} aria-hidden="true">!</span>
             <div className={styles.body}>
               <h2 id="recharge-confirm-title">{prepaid ? "¿Estás seguro de tu transferencia?" : "¿Confirmas tu recarga?"}</h2>
+              {branchName && <p className={styles.branch}>para <strong>{branchName}</strong></p>}
               <ul className={styles.lines} aria-label="Montos por plataforma">
                 {lines.map(({ platform, amount }) => {
                   const logo = logos[platform];

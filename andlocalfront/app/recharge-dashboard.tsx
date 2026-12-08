@@ -10,7 +10,7 @@ import RechargeConfirmModal from "./recharge-confirm-modal";
 import { usePlatformUpdates } from "./lib/use-platform-updates";
 import { usePaymentAccount } from "./lib/use-payment-account";
 import type { AccountType } from "./design-system/types";
-import { accountContext, createActivationRequest, createPostpaidTransaction, createPrepaidTransaction, getActivationRequests, getRechargeContext, getMyPautas, type ActivationRequest, type PautaResponse, type RechargeContext, type RechargePlatform } from "./lib/recharges-api";
+import { createActivationRequest, createPostpaidTransaction, createPrepaidTransaction, getActivationRequests, getRechargeContext, getMyPautas, type ActivationRequest, type PautaResponse, type RechargeContext, type RechargePlatform } from "./lib/recharges-api";
 import { formatAmount, formatPercent } from "./lib/format";
 import { createAttemptKeys } from "./lib/idempotency";
 import styles from "./recharge-dashboard.module.css";
@@ -18,6 +18,9 @@ import { TextInput } from "./components/atoms/text-field";
 import TextButton from "./components/atoms/text-button";
 import TextLink from "./components/atoms/text-link";
 import Checkbox from "./components/molecules/checkbox";
+import { useBranch, useBranchHref } from "./lib/branch-selection";
+import BranchChooser, { RechargeDestination } from "./features/branches/branch-chooser";
+import type { Branch } from "./lib/recharges-api";
 
 const platforms: Array<{ id: RechargePlatform; label: string; icon: string }> = [
   { id: "META", label: "Meta", icon: "/figma/meta.svg" },
@@ -28,11 +31,23 @@ const platforms: Array<{ id: RechargePlatform; label: string; icon: string }> = 
 
 
 export default function RechargeDashboard({ accountType }: { accountType: AccountType }) {
+  return <AccountShell accountType={accountType} activePage="recharge"><RechargeContent accountType={accountType} /></AccountShell>;
+}
+
+/* Recargar es de una sucursal: con «Todas» empieza por «¿Para qué sucursal?»
+   y, al elegirla, el filtro pasa a ella. */
+function RechargeContent({ accountType }: { accountType: AccountType }) {
+  const { branch, branches, select } = useBranch();
+  if (!branch) return <BranchChooser title="recargar" question="¿Para qué sucursal?" branches={branches} onChoose={select} detail={(item) => item.accountType === "POSTPAGO" ? "pospago · recargas ahora, pagas a crédito" : "prepago · pagas antes de recargar"} />;
+  return <RechargeForm accountType={accountType} branch={branch} canChange={branches.length > 1} onChange={() => select(null)} />;
+}
+
+function RechargeForm({ accountType, branch, canChange, onChange }: { accountType: AccountType; branch: Branch; canChange: boolean; onChange: () => void }) {
   const revision = usePlatformUpdates();
-  const mode = accountType === "prepago" ? "prepago" : "flex";
-  const { clientId, accountId } = accountContext(mode);
-  const isPrepaid = mode === "prepago";
-  const [paymentAccount, retryPaymentAccount] = usePaymentAccount(isPrepaid);
+  const href = useBranchHref();
+  const { clientId, accountId } = branch;
+  const isPrepaid = accountType === "prepago";
+  const [paymentAccount, retryPaymentAccount] = usePaymentAccount(isPrepaid, clientId);
   const [pautas, setPautas] = useState<PautaResponse[]>([]);
   const [requests, setRequests] = useState<ActivationRequest[]>([]);
   const [context, setContext] = useState<RechargeContext | null>(null);
@@ -64,7 +79,7 @@ export default function RechargeDashboard({ accountType }: { accountType: Accoun
 
   useEffect(() => {
     let active = true;
-    Promise.all([getMyPautas(clientId), getActivationRequests(accountId), getRechargeContext().catch(() => { if (active) setRatesFailed(true); return null; })])
+    Promise.all([getMyPautas(clientId), getActivationRequests(accountId), getRechargeContext(clientId).catch(() => { if (active) setRatesFailed(true); return null; })])
       .then(([nextPautas, nextRequests, nextContext]) => { if (active) {
         setError("");
         setContext(nextContext);
@@ -159,10 +174,10 @@ export default function RechargeDashboard({ accountType }: { accountType: Accoun
   function openRequest(platform: RechargePlatform) { return requests.find((request) => request.platform === platform && ["PENDING", "IN_REVIEW"].includes(request.status)); }
 
   return (
-    <AccountShell accountType={accountType} activePage="recharge">
       <section className={`${styles.rechargePanel} ${isPrepaid ? styles.prepaidPanel : ""}`} aria-labelledby="recharge-title">
         <header className={styles.heading}>
           <h1 id="recharge-title">sistema de recargas</h1>
+          {canChange && <RechargeDestination branch={branch} onChange={onChange} />}
           {exceedsCredit && creditAvailable !== null && context && <p className={`${styles.creditInfo} ${styles.creditExceeded}`} role="alert">
             El total supera tu crédito disponible de {formatAmount(creditAvailable)}. Reduce los montos para continuar.
           </p>}
@@ -214,12 +229,12 @@ export default function RechargeDashboard({ accountType }: { accountType: Accoun
             : !acceptedTerms ? "Acepta los términos y condiciones para continuar."
             : ""
           }</p>}
-          {!(isPrepaid && breakdown) && <TextLink className={styles.payLink} tone="muted" weight="regular" href={`/${accountType}/pagar`}>ver datos de pago</TextLink>}
+          {!(isPrepaid && breakdown) && <TextLink className={styles.payLink} tone="muted" weight="regular" href={href(`/${accountType}/pagar`)}>ver datos de pago</TextLink>}
           <p className={styles.formStatus} role="status" aria-live="polite">{loading ? "Cargando pautas…" : message}</p>
           {error && <p className={`${styles.formStatus} ${styles.error}`} role="alert">{error} <TextButton size="inherit" tone="inherit" onClick={retry}>reintentar</TextButton></p>}
         </form>
 
-        <RechargeConfirmModal step={confirmStep} lines={lines} prepaid={isPrepaid} destination={paymentAccount.status === "ready" ? paymentDestinationLabel(paymentAccount.data.account) : null} payHref={`/${accountType}/pagar`} error={confirmError} onConfirm={() => void confirmRecharge()} onClose={() => { setConfirmStep(null); setConfirmError(""); }} />
+        <RechargeConfirmModal step={confirmStep} lines={lines} prepaid={isPrepaid} destination={paymentAccount.status === "ready" ? paymentDestinationLabel(paymentAccount.data.account) : null} payHref={href(`/${accountType}/pagar`)} branchName={canChange ? branch.name : null} error={confirmError} onConfirm={() => void confirmRecharge()} onClose={() => { setConfirmStep(null); setConfirmError(""); }} />
         <ModalShell open={Boolean(activationPlatform)} labelledBy="activation-title" className={`${styles.activationModal} ${activationPlatform ? styles[activationPlatform.toLowerCase()] : ""}`} onClose={closeActivation}>
           {selectedPlatform && <form className={styles.activationPanel} onSubmit={submitActivation} aria-busy={submitting}>
             <header className={styles.activationHeading}>
@@ -236,6 +251,5 @@ export default function RechargeDashboard({ accountType }: { accountType: Accoun
           </form>}
         </ModalShell>
       </section>
-    </AccountShell>
   );
 }

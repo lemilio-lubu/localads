@@ -46,3 +46,7 @@
 
 .destination { margin: 0; color: var(--color-text-muted); font-size: var(--font-size-body-sm); line-height: 1.4; }
 .destination strong { color: var(--color-text); }
+
+/* Multicuenta: para qué sucursal es la recarga, en grande y antes de los montos. */
+.branch { margin: 0 0 var(--space-2); color: var(--color-text-muted); font-size: var(--font-size-subhead); }
+.branch strong { color: var(--color-text); font-weight: var(--font-weight-bold); }

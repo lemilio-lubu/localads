@@ -144,7 +144,7 @@ export default function InvoiceDetailModal({ accountType, transaction, onClose, 
         </div>}
       </div>
       {showPaymentData && payment && <Disclosure defaultOpen className={styles.payDetails} summaryClassName={styles.paySummary} summary="datos para pagar">
-        <PaymentAccountPanel amount={payment.expectedAmount} />
+        <PaymentAccountPanel amount={payment.expectedAmount} clientId={transaction?.clientId} />
       </Disclosure>}
       <div className={styles.platformGrid}>{transaction.details.map((detail) => <DetailCard key={detail.id} detail={detail} actions={detailActions?.(detail)} />)}</div>
       {footer && <div className={styles.footer}>{footer}</div>}

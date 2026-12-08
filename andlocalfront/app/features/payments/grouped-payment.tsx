@@ -23,7 +23,8 @@ function totalOf(payments: readonly PayablePayment[]) {
  * recargas que debe, y la ventana para hacerlo con una sola transferencia.
  * Solo aparece con dos o más por pagar. `refresh` cambia cuando la pantalla vuelve a pedir sus datos.
  */
-export default function GroupedPayment({ refresh, onPaid }: { refresh: number; onPaid: () => void }) {
+/* `clientId`: la sucursal elegida. Pagar varias sucursales juntas llega más adelante. */
+export default function GroupedPayment({ clientId, refresh, onPaid }: { clientId: string; refresh: number; onPaid: () => void }) {
   const [payments, setPayments] = useState<PayablePayment[]>([]);
   const [reloads, setReloads] = useState(0);
   const [preselected, setPreselected] = useState<string[] | null>(null);
@@ -33,9 +34,9 @@ export default function GroupedPayment({ refresh, onPaid }: { refresh: number; o
 
   useEffect(() => {
     let active = true;
-    getMyPayablePayments().then((next) => { if (active) setPayments(next); }).catch(() => undefined);
+    getMyPayablePayments(clientId).then((next) => { if (active) setPayments(next); }).catch(() => undefined);
     return () => { active = false; };
-  }, [refresh, reloads]);
+  }, [clientId, refresh, reloads]);
   /* Un pago aprobado o rechazado cambia lo que se debe. */
   useEffect(() => subscribeRealtime<VerificationRealtimeEvent>("verification:changed", () => setReloads((value) => value + 1)), []);
 
@@ -53,6 +54,7 @@ export default function GroupedPayment({ refresh, onPaid }: { refresh: number; o
     </section>
     <GroupedPaymentModal
       key={opening}
+      clientId={clientId}
       payments={payments}
       preselected={preselected}
       onClose={() => setPreselected(null)}
@@ -61,7 +63,7 @@ export default function GroupedPayment({ refresh, onPaid }: { refresh: number; o
   </>;
 }
 
-function GroupedPaymentModal({ payments, preselected, onClose, onPaid }: { payments: PayablePayment[]; preselected: string[] | null; onClose: () => void; onPaid: () => void }) {
+function GroupedPaymentModal({ clientId, payments, preselected, onClose, onPaid }: { clientId: string; payments: PayablePayment[]; preselected: string[] | null; onClose: () => void; onPaid: () => void }) {
   const open = preselected !== null;
   const [selected, setSelected] = useState<Set<string>>(() => new Set(preselected ?? []));
   const [uploading, setUploading] = useState(false);
@@ -107,7 +109,7 @@ function GroupedPaymentModal({ payments, preselected, onClose, onPaid }: { payme
       </li>)}
     </ul>
     <p className={styles.total}><span>Total a transferir</span><strong>{formatAmount(total)}</strong></p>
-    {chosen.length > 0 && <PaymentAccountPanel compact amount={total} />}
+    {chosen.length > 0 && <PaymentAccountPanel compact amount={total} clientId={clientId} />}
     <div className={styles.upload}>
       <input ref={input} type="file" accept="image/png,image/jpeg,application/pdf" hidden onChange={(event) => void send(event.target.files?.[0])} />
       <Button size="block" variant="elevated" disabled={uploading || chosen.length === 0} onClick={() => input.current?.click()}>

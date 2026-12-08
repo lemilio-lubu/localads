@@ -10,7 +10,7 @@ import GroupedPayment from "./features/payments/grouped-payment";
 import PlatformPill from "./components/atoms/platform-pill";
 import StatusPill from "./components/atoms/status-pill";
 import type { AccountType, AdvertisingPlatform } from "./design-system/types";
-import { accountContext, getMyTransactionDetail, getMyTransactions, type ClientTransactionDetail, type TransactionListItem } from "./lib/recharges-api";
+import { getMyTransactionDetail, getMyTransactions, type ClientTransactionDetail, type TransactionListItem } from "./lib/recharges-api";
 import { dueLabel, formatAmount, formatClock, formatDateTime } from "./lib/format";
 import { paymentStatusLabel, rechargeStatusLabel } from "./lib/status-labels";
 import type { VerificationRealtimeEvent } from "./lib/transaction-realtime";
@@ -28,6 +28,7 @@ import RowDetailLink from "./components/atoms/row-detail-link";
 import { TextInput } from "./components/atoms/text-field";
 import ToggleChip from "./components/atoms/toggle-chip";
 import ListCell from "./components/atoms/list-cell";
+import { useBranch, useBranchHref } from "./lib/branch-selection";
 
 const formatDate = formatDateTime;
 /** Traduce el fallo a algo accionable: el texto crudo del navegador no ayuda. */
@@ -41,8 +42,17 @@ function describeError(reason: unknown) {
 const PAGE_SIZE = 20;
 
 export default function InvoicesDashboard({ accountType }: { accountType: AccountType }) {
+  return <AccountShell accountType={accountType} activePage="invoices" contentSize="wide"><InvoicesContent accountType={accountType} /></AccountShell>;
+}
+
+/* Con «Todas las sucursales» la lista las junta y cada fila dice de cuál es;
+   con una, se ve como siempre. */
+function InvoicesContent({ accountType }: { accountType: AccountType }) {
   const revision = usePlatformUpdates();
-  const { clientId } = accountContext(accountType === "prepago" ? "prepago" : "flex");
+  const { branch, branches, select } = useBranch();
+  const href = useBranchHref();
+  const clientId = branch?.clientId;
+  const showBranch = branches.length > 1 && !branch;
   const [fromDate, setFromDate] = useState(""); const [toDate, setToDate] = useState("");
   const [query, setQuery] = useState(""); const [search, setSearch] = useState("");
   const [pageNumber, setPageNumber] = useState(1);
@@ -60,13 +70,13 @@ export default function InvoicesDashboard({ accountType }: { accountType: Accoun
 
   useEffect(() => { detailRef.current = detail; }, [detail]);
 
-  const filters = useMemo(() => ({ page: pageNumber, limit: PAGE_SIZE, search: search || undefined, from: fromDate || undefined, to: toDate || undefined }), [pageNumber, search, fromDate, toDate]);
+  const filters = useMemo(() => ({ page: pageNumber, limit: PAGE_SIZE, search: search || undefined, from: fromDate || undefined, to: toDate || undefined, clientId }), [pageNumber, search, fromDate, toDate, clientId]);
   const filtersRef = useRef(filters);
   useEffect(() => { filtersRef.current = filters; }, [filters]);
 
   useEffect(() => { let active = true; getMyTransactions(filters).then((page) => { if (active) { setTransactions(page.items); setPageInfo({ totalItems: page.totalItems, totalPages: page.totalPages }); setUpdatedAt(new Date()); setError(""); } }).catch((reason: unknown) => { if (active) setError(describeError(reason)); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [clientId, revision, reloads, filters]);
   const detailId = detail?.id;
-  useEffect(() => { if (!detailId) return; let active = true; getMyTransactionDetail(clientId, detailId).then((next) => { if (active) setDetail(next); }).catch(() => undefined); return () => { active = false; }; }, [clientId, detailId, revision]);
+  useEffect(() => { if (!detailId) return; let active = true; getMyTransactionDetail(detailId).then((next) => { if (active) setDetail(next); }).catch(() => undefined); return () => { active = false; }; }, [clientId, detailId, revision]);
 
   /* La reconexión y el sondeo ya los cubre usePlatformUpdates; aquí solo se
      aplica el cambio de verificación al momento, sin esperar a la recarga. */
@@ -82,7 +92,7 @@ export default function InvoicesDashboard({ accountType }: { accountType: Accoun
       } : current);
       void getMyTransactions(filtersRef.current).then((page) => { if (active) { setTransactions(page.items); setPageInfo({ totalItems: page.totalItems, totalPages: page.totalPages }); } }).catch(() => undefined);
       if (detailRef.current?.id === event.transactionId) {
-        void getMyTransactionDetail(clientId, event.transactionId).then((transaction) => { if (active) setDetail((current) => current?.id === event.transactionId ? transaction : current); }).catch(() => undefined);
+        void getMyTransactionDetail(event.transactionId).then((transaction) => { if (active) setDetail((current) => current?.id === event.transactionId ? transaction : current); }).catch(() => undefined);
       }
     });
     return () => { active = false; stop(); };
@@ -106,13 +116,16 @@ export default function InvoicesDashboard({ accountType }: { accountType: Accoun
   function changeFrom(value: string) { setFromDate(value); setPageNumber(1); }
   function changeTo(value: string) { setToDate(value); setPageNumber(1); }
 
-  async function openDetail(id: string) { setDetailLoading(true); setError(""); try { setDetail(await getMyTransactionDetail(clientId, id)); } catch (reason) { setError(reason instanceof Error ? reason.message : "No fue posible cargar el detalle"); } finally { setDetailLoading(false); } }
+  async function openDetail(id: string) { setDetailLoading(true); setError(""); try { setDetail(await getMyTransactionDetail(id)); } catch (reason) { setError(reason instanceof Error ? reason.message : "No fue posible cargar el detalle"); } finally { setDetailLoading(false); } }
 
-  return <AccountShell accountType={accountType} activePage="invoices" contentSize="wide"><>
+  return <>
     <section className={styles.invoiceModule} aria-labelledby="transactions-heading">
       <h1 id="transactions-heading" className={styles.srOnly}>Mis transacciones</h1>
       {/* Solo pospago debe recargas ya hechas; en prepago cada recarga se paga al pedirla. */}
-      {accountType === "flex" && <GroupedPayment refresh={revision + reloads} onPaid={() => setReloads((value) => value + 1)} />}
+      {accountType === "flex" && branch && <GroupedPayment clientId={branch.clientId} refresh={revision + reloads} onPaid={() => setReloads((value) => value + 1)} />}
+      {/* Pagar varias sucursales con una transferencia llega más adelante:
+          por ahora se paga una sucursal cada vez. */}
+      {showBranch && branches.some((item) => item.accountType === "POSTPAGO") && <p className={styles.branchHint}>Para pagar varias recargas juntas, elige una sucursal arriba.</p>}
       <div className={styles.toolbar}>
         <SearchField value={query} onChange={changeQuery} placeholder="Buscar por código" placeholderTone="muted" />
         <div className={styles.filters}>
@@ -132,8 +145,9 @@ export default function InvoicesDashboard({ accountType }: { accountType: Accoun
         <span>{updatedAt ? `actualizado a las ${formatClock(updatedAt)}` : "consultando…"}</span>
       </div>
       <div className={styles.invoiceList} aria-live="polite" aria-busy={loading || detailLoading}>
-        {visible.map((item) => <article key={item.id} className={styles.invoiceRow}>
+        {visible.map((item) => <article key={item.id} className={`${styles.invoiceRow} ${showBranch ? styles.withBranch : ""}`}>
           <DateCell value={item.createdAt} />
+          {showBranch && <button type="button" className={`${styles.cell} ${styles.branchCell}`} onClick={() => select(item.clientId)} title={`Ver solo ${item.clientName}`}><strong>sucursal</strong><span>{item.clientName}</span></button>}
           <div className={`${styles.cell} ${styles.codeCell}`}><strong><Image src="/figma/money.svg" alt="" width={16} height={16} /> código</strong>
             <CopyCode code={item.code} tone="muted" size="body" />
           </div>
@@ -152,7 +166,7 @@ export default function InvoicesDashboard({ accountType }: { accountType: Accoun
             ? <div className={styles.emptyState}>
                 <p><strong>Aún no tienes recargas</strong></p>
                 <p>Cuando hagas tu primera recarga aparecerá aquí, con su factura y su estado de pago.</p>
-                <EmptyAction href={`/${accountType}`}>hacer una recarga</EmptyAction>
+                <EmptyAction href={href(`/${accountType}`)}>hacer una recarga</EmptyAction>
               </div>
             : <div className={styles.emptyState}>
                 <p><strong>Ninguna recarga coincide con estos filtros</strong></p>
@@ -165,5 +179,5 @@ export default function InvoicesDashboard({ accountType }: { accountType: Accoun
       <Pagination page={pageNumber} totalPages={pageInfo.totalPages} disabled={loading} label="Paginación de recargas" onChange={setPageNumber} />
     </section>
     <InvoiceDetailModal accountType={accountType} transaction={detail} onClose={() => setDetail(null)} onReceiptUploaded={() => { setDetail(null); setReloads((value) => value + 1); }} />
-  </></AccountShell>;
+  </>;
 }
