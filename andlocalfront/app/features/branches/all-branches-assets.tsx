@@ -109,7 +109,7 @@ export default function AllBranchesAssets() {
                 : <span>sin pautas activas</span>}
             </span>
             <p className={styles.credit}>{credit ? <>crédito disponible <b>{formatAmount(credit.creditAvailable)}</b> de {formatAmount(credit.creditLimit)} · {credit.creditDays} días</> : "prepago · pagas antes de cada recarga"}</p>
-            <button type="button" className={styles.go} onClick={() => select(branch.clientId)}>ver sus tarjetas →</button>
+            <button type="button" className={styles.go} onClick={() => select(branch.clientId)}>ver sus tarjetas</button>
           </span>}
         </motion.div>;
       })}
