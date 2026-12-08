@@ -6,10 +6,16 @@ export type VerificationStatus = "EN_REVISION" | "VERIFICADA_AUTOMATICAMENTE" | 
 export type VerificationScope = "ALL" | "REVIEW" | "APPROVED" | "REJECTED";
 /* Un pago que cubre la transferencia. Una recarga es un solo pago; el pago
    agrupado (pospago) trae varios, en el orden que eligió el cliente. */
-export type VerificationPayment = { paymentId: string; transactionId: string; transactionCode: string; expectedAmount: number; pautaAmount: number; dueDate: string | null };
+export type VerificationPayment = { paymentId: string; transactionId: string; transactionCode: string; clientId: string; clientName: string; expectedAmount: number; pautaAmount: number; dueDate: string | null };
+/* De cuántas sucursales son los pagos que cubre una transferencia. */
+export const coveredBranches = (payments: readonly VerificationPayment[]) => new Set(payments.map((payment) => payment.clientId)).size;
 /* Cómo se nombra la transferencia en listas y cabeceras: el código si paga una
-   recarga, cuántas si paga varias. */
-export const coveredLabel = (payments: readonly VerificationPayment[]) => payments.length === 1 ? payments[0].transactionCode : `${payments.length} recargas`;
+   recarga, cuántas si paga varias y, si son de varias sucursales, de cuántas. */
+export const coveredLabel = (payments: readonly VerificationPayment[]) => {
+  if (payments.length === 1) return payments[0].transactionCode;
+  const branches = coveredBranches(payments);
+  return branches > 1 ? `${payments.length} recargas de ${branches} sucursales` : `${payments.length} recargas`;
+};
 export type PendingVerification = { id: string; payments: VerificationPayment[]; clientId: string; clientName: string; status: VerificationStatus; reviewReason: string | null; requestedPautaAmount: number; expectedTransferAmount: number; detectedTransferAmount: number | null; amountDifference: number | null; amountMatches: boolean | null; bank: string | null; bankReference: string | null; confidence: number | null; issues: string[]; receiptId: string; receiptContentUrl: string; receiptMimeType: string; decidedAt: string | null; decidedBy: string | null; decidedByName: string | null; createdAt: string };
 export type AdminVerification = { id: string; status: VerificationStatus; reviewReason: string | null; updatedAt?: string; expectedAmount: number; detectedAmount: number | null; amountMatches: boolean | null; issues: string[]; requiresManualReview: boolean; decidedBy: string | null; decidedAt: string | null; decisionNotes: string | null; rejectionReason: string | null; decisionAudit: null | { previousStatus: string; resultingStatus: string; decision: "APPROVE" | "REJECT" | "REVIEW"; administratorUserId: string; notes: string | null; reviewReason: string | null; rejectionReason: string | null; createdAt: string }; receipt: { id: string; originalName: string; mimeType: string; size: number; url: string; status: string; checksum: string; createdAt: string }; ocr: null | { id: string; bank: string | null; detectedAmount: number | null; detectedDate: string | null; transactionCode: string | null; originator: string | null; confidence: number | null; rawText: string | null; failureReason: string | null; createdAt: string }; createdAt: string };
 export type AdminTransactionDetail = ClientTransactionDetail & { clientName: string; verifications: AdminVerification[] };

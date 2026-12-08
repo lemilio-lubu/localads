@@ -92,4 +92,3 @@
 .branchTag { position: relative; z-index: 1; grid-column: 1 / -1; justify-self: start; max-width: 100%; overflow: hidden; border: 0; background: transparent; padding: 0; color: var(--color-text); font: inherit; font-size: var(--font-size-body-sm); font-weight: var(--font-weight-bold); text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .branchTag:focus-visible { outline: 2px solid rgb(11 89 1 / 20%); border-radius: var(--space-half); }
 @media (hover: hover) and (pointer: fine) { .branchTag:hover { text-decoration: underline; } }
-.branchHint { margin: 0; color: var(--color-text-muted); font-size: var(--font-size-caption); }

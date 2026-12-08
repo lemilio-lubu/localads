@@ -18,13 +18,18 @@ function totalOf(payments: readonly PayablePayment[]) {
   return payments.reduce((cents, payment) => cents + Math.round(payment.expectedAmount * 100), 0) / 100;
 }
 
+/* Cuántas sucursales distintas hay entre estos pagos. */
+const branchCount = (payments: readonly PayablePayment[]) => new Set(payments.map((payment) => payment.clientId)).size;
+
 /**
  * Encima de la lista de un cliente pospago, la invitación a pagar juntas las
  * recargas que debe, y la ventana para hacerlo con una sola transferencia.
  * Solo aparece con dos o más por pagar. `refresh` cambia cuando la pantalla vuelve a pedir sus datos.
+ *
+ * `clientId`: la sucursal elegida, o null con «Todas»: entonces junta lo que
+ * deben todas, y una transferencia puede cubrir varias sucursales.
  */
-/* `clientId`: la sucursal elegida. Pagar varias sucursales juntas llega más adelante. */
-export default function GroupedPayment({ clientId, refresh, onPaid }: { clientId: string; refresh: number; onPaid: () => void }) {
+export default function GroupedPayment({ clientId, refresh, onPaid }: { clientId: string | null; refresh: number; onPaid: () => void }) {
   const [payments, setPayments] = useState<PayablePayment[]>([]);
   const [reloads, setReloads] = useState(0);
   const [preselected, setPreselected] = useState<string[] | null>(null);
@@ -34,7 +39,7 @@ export default function GroupedPayment({ clientId, refresh, onPaid }: { clientId
 
   useEffect(() => {
     let active = true;
-    getMyPayablePayments(clientId).then((next) => { if (active) setPayments(next); }).catch(() => undefined);
+    getMyPayablePayments(clientId ?? undefined).then((next) => { if (active) setPayments(next); }).catch(() => undefined);
     return () => { active = false; };
   }, [clientId, refresh, reloads]);
   /* Un pago aprobado o rechazado cambia lo que se debe. */
@@ -47,14 +52,13 @@ export default function GroupedPayment({ clientId, refresh, onPaid }: { clientId
   return <>
     <section className={styles.summary} aria-labelledby="pay-together-title">
       <div className={styles.copy}>
-        <p id="pay-together-title" className={styles.debt}>Tienes {payments.length} recargas por pagar · <strong>{formatAmount(totalOf(payments))}</strong></p>
+        <p id="pay-together-title" className={styles.debt}>Tienes {payments.length} recargas por pagar{branchCount(payments) > 1 ? ` en ${branchCount(payments)} sucursales` : ""} · <strong>{formatAmount(totalOf(payments))}</strong></p>
         <p className={styles.hint}>Puedes pagarlas juntas con una sola transferencia.</p>
       </div>
       <Button size="compact" className={styles.pay} onClick={() => openWith(payments.map((payment) => payment.paymentId))}>pagar juntas</Button>
     </section>
     <GroupedPaymentModal
       key={opening}
-      clientId={clientId}
       payments={payments}
       preselected={preselected}
       onClose={() => setPreselected(null)}
@@ -63,7 +67,7 @@ export default function GroupedPayment({ clientId, refresh, onPaid }: { clientId
   </>;
 }
 
-function GroupedPaymentModal({ clientId, payments, preselected, onClose, onPaid }: { clientId: string; payments: PayablePayment[]; preselected: string[] | null; onClose: () => void; onPaid: () => void }) {
+function GroupedPaymentModal({ payments, preselected, onClose, onPaid }: { payments: PayablePayment[]; preselected: string[] | null; onClose: () => void; onPaid: () => void }) {
   const open = preselected !== null;
   const [selected, setSelected] = useState<Set<string>>(() => new Set(preselected ?? []));
   const [uploading, setUploading] = useState(false);
@@ -73,6 +77,11 @@ function GroupedPaymentModal({ clientId, payments, preselected, onClose, onPaid 
   const chosen = useMemo(() => payments.filter((payment) => selected.has(payment.paymentId)), [payments, selected]);
   const total = totalOf(chosen);
   const allChosen = chosen.length === payments.length;
+  /* Con varias sucursales, cada fila dice de cuál es. */
+  const manyBranches = branchCount(payments) > 1;
+  /* La referencia de pago es de una sucursal: la de la primera recarga
+     elegida, que es también la dueña del comprobante en el servidor. */
+  const payer = chosen[0]?.clientId;
 
   function toggle(id: string, checked: boolean) {
     setSelected((current) => { const next = new Set(current); if (checked) next.add(id); else next.delete(id); return next; });
@@ -101,7 +110,8 @@ function GroupedPaymentModal({ clientId, payments, preselected, onClose, onPaid 
     </div>
     <ul className={styles.list}>
       {payments.map((payment) => <li key={payment.paymentId}>
-        <Checkbox className={styles.row} checked={selected.has(payment.paymentId)} onChange={(checked) => toggle(payment.paymentId, checked)}>
+        <Checkbox className={`${styles.row} ${manyBranches ? styles.withBranch : ""}`} checked={selected.has(payment.paymentId)} onChange={(checked) => toggle(payment.paymentId, checked)}>
+          {manyBranches && <span className={styles.branch}>{payment.clientName}</span>}
           <span className={styles.code}>{payment.transactionCode}</span>
           {payment.dueDate && <span className={`${styles.due} ${payment.status === "OVERDUE" ? styles.overdue : ""}`}>{dueLabel(payment.dueDate)}</span>}
           <strong className={styles.amount}>{formatAmount(payment.expectedAmount)}</strong>
@@ -109,7 +119,7 @@ function GroupedPaymentModal({ clientId, payments, preselected, onClose, onPaid 
       </li>)}
     </ul>
     <p className={styles.total}><span>Total a transferir</span><strong>{formatAmount(total)}</strong></p>
-    {chosen.length > 0 && <PaymentAccountPanel compact amount={total} clientId={clientId} />}
+    {chosen.length > 0 && <PaymentAccountPanel compact amount={total} clientId={payer} />}
     <div className={styles.upload}>
       <input ref={input} type="file" accept="image/png,image/jpeg,application/pdf" hidden onChange={(event) => void send(event.target.files?.[0])} />
       <Button size="block" variant="elevated" disabled={uploading || chosen.length === 0} onClick={() => input.current?.click()}>

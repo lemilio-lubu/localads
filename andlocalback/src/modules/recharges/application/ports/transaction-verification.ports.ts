@@ -55,6 +55,8 @@ export type CoveredPayment = Readonly<{
   transaction: Readonly<{
     id: string;
     code: string;
+    /* La sucursal de la recarga. */
+    clientId: string;
     accountId: string;
     accountTypeSnapshot: AccountType;
     status: TransactionRechargeStatus;
@@ -171,6 +173,7 @@ export interface TransactionVerificationPersistencePort {
 export type PaymentForReceipt = Readonly<{
   id: string;
   clientId: string;
+  groupId: string | null;
   accountType: AccountType;
   status: string;
   version: number;
@@ -186,6 +189,9 @@ export interface PaymentReceiptPersistencePort {
    */
   saveUploadedReceipt(input: Readonly<{
     clientId: string;
+    /* Las sucursales de los pagos (incluye clientId) y, si son varias, su empresa. */
+    clientIds: readonly string[];
+    groupId: string | null;
     payments: readonly Readonly<{ id: string; expectedVersion: number }>[];
     receipt: Readonly<{
       id: string;

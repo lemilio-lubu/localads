@@ -1,5 +1,5 @@
 import { resolveInternalNames } from "./internal-user-names";
-import { clientOwnershipWhere } from "../../../../common/access/manager-scope";
+import { clientOwnershipWhere, receiptOwnershipWhere } from "../../../../common/access/manager-scope";
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "../../../../database/prisma-client";
 import { PrismaService } from "../../../../database/prisma.service";
@@ -92,7 +92,7 @@ const adminDetailSelect = {
 /* Los pagos de una transferencia, en el orden que eligió el cliente. */
 const coveredPaymentsInclude = {
   allocations: {
-    select: { payment: { select: { id: true, expectedAmount: true, dueDate: true, transaction: { select: { id: true, code: true, pautaAmount: true } } } } },
+    select: { payment: { select: { id: true, expectedAmount: true, dueDate: true, transaction: { select: { id: true, code: true, pautaAmount: true, clientId: true, client: { select: { name: true } } } } } } },
     orderBy: [{ createdAt: "asc" as const }, { id: "asc" as const }],
   },
 } satisfies Prisma.PaymentReceiptSelect;
@@ -144,10 +144,10 @@ export class PrismaPhase7QueryRepository implements Phase7QueryPort {
     };
   }
 
-  async listPayablePaymentsByClient(clientId: string): Promise<readonly PayablePaymentView[]> {
+  async listPayablePaymentsByClients(clientIds: readonly string[]): Promise<readonly PayablePaymentView[]> {
     const payments = await this.prisma.payment.findMany({
-      where: { status: { in: ["IN_CREDIT", "OVERDUE"] }, transaction: { clientId, accountTypeSnapshot: AccountType.POSTPAID } },
-      select: { id: true, status: true, expectedAmount: true, dueDate: true, createdAt: true, transaction: { select: { id: true, code: true } } },
+      where: { status: { in: ["IN_CREDIT", "OVERDUE"] }, transaction: { clientId: { in: [...clientIds] }, accountTypeSnapshot: AccountType.POSTPAID } },
+      select: { id: true, status: true, expectedAmount: true, dueDate: true, createdAt: true, transaction: { select: { id: true, code: true, clientId: true, client: { select: { name: true } } } } },
       orderBy: [{ dueDate: "asc" }, { createdAt: "asc" }],
     });
     /* Las vencidas primero: es lo que bloquea pedir más recargas. */
@@ -156,6 +156,8 @@ export class PrismaPhase7QueryRepository implements Phase7QueryPort {
       paymentId: payment.id,
       transactionId: payment.transaction.id,
       transactionCode: payment.transaction.code,
+      clientId: payment.transaction.clientId,
+      clientName: payment.transaction.client.name,
       status: payment.status as TransactionPaymentStatus,
       expectedAmount: money(payment.expectedAmount),
       dueDate: iso(payment.dueDate),
@@ -307,13 +309,14 @@ export class PrismaPhase7QueryRepository implements Phase7QueryPort {
       };
     }
     /* Cliente y gestor se combinan dentro del mismo filtro de relacion: dos
-       claves `receipt` separadas se pisarian y el recorte desapareceria. La
-       transferencia es de un solo cliente: se filtra por el suyo. */
-    const ownership = clientOwnershipWhere(input);
-    const receiptFilter: Prisma.PaymentReceiptWhereInput = {
-      ...(input.clientId ? { clientId: input.clientId } : {}),
-      ...(Object.keys(ownership).length ? { client: { is: ownership as Prisma.ClientWhereInput } } : {}),
-    };
+       claves `receipt` separadas se pisarian y el recorte desapareceria. Una
+       transferencia puede pagar varias sucursales de una empresa: el filtro de
+       cliente la encuentra por cualquiera de ellas, y el gestor solo la ve si
+       todas son de su cartera. */
+    const receiptFilter = {
+      ...(input.clientId ? { OR: [{ clientId: input.clientId }, { allocations: { some: { payment: { is: { transaction: { is: { clientId: input.clientId } } } } } } }] } : {}),
+      ...receiptOwnershipWhere(input),
+    } as Prisma.PaymentReceiptWhereInput;
     const where: Prisma.TransactionVerificationWhereInput = {
       ...search,
       status: input.status ?? verificationStatusFilter(input.scope),
@@ -336,7 +339,7 @@ export class PrismaPhase7QueryRepository implements Phase7QueryPort {
           decidedAt: true,
           decidedBy: true,
           reviewReason: true,
-          receipt: { select: { mimeType: true, clientId: true, client: { select: { name: true } }, ...coveredPaymentsInclude } },
+          receipt: { select: { mimeType: true, clientId: true, client: { select: { name: true } }, group: { select: { name: true } }, ...coveredPaymentsInclude } },
           ocrResult: { select: { bank: true, confidence: true, detectedTransactionCode: true } },
         },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -351,7 +354,9 @@ export class PrismaPhase7QueryRepository implements Phase7QueryPort {
       id: record.id,
       payments: toVerificationPayments(record.receipt.allocations),
       clientId: record.receipt.clientId,
-      clientName: record.receipt.client.name,
+      /* Si paga varias sucursales, la fila es de la empresa; cada pago dice
+         de qué sucursal es. */
+      clientName: record.receipt.group?.name ?? record.receipt.client.name,
       status: record.status as VerificationStatus,
       requestedPautaAmount: pautaTotal(record.receipt.allocations),
       expectedTransferAmount: money(record.expectedAmount),
@@ -456,13 +461,15 @@ function latestVerification(payment: ClientDetailRecord["payment"]): ClientTrans
   return latest ? { status: latest.status as VerificationStatus, reviewReason: latest.reviewReason, updatedAt: latest.updatedAt.toISOString() } : null;
 }
 
-type CoveredAllocation = Readonly<{ payment: Readonly<{ id: string; expectedAmount: Prisma.Decimal; dueDate: Date | null; transaction: Readonly<{ id: string; code: string; pautaAmount: Prisma.Decimal }> }> }>;
+type CoveredAllocation = Readonly<{ payment: Readonly<{ id: string; expectedAmount: Prisma.Decimal; dueDate: Date | null; transaction: Readonly<{ id: string; code: string; pautaAmount: Prisma.Decimal; clientId: string; client: Readonly<{ name: string }> }> }> }>;
 
 function toVerificationPayments(allocations: readonly CoveredAllocation[]): VerificationPaymentView[] {
   return allocations.map(({ payment }) => ({
     paymentId: payment.id,
     transactionId: payment.transaction.id,
     transactionCode: payment.transaction.code,
+    clientId: payment.transaction.clientId,
+    clientName: payment.transaction.client.name,
     expectedAmount: money(payment.expectedAmount),
     pautaAmount: money(payment.transaction.pautaAmount),
     dueDate: iso(payment.dueDate),

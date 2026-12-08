@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import StatusPill from "../../components/atoms/status-pill";
 import ModalShell from "../../components/organisms/modal-shell";
 import { authenticatedFetch, openAuthenticatedFile } from "../../lib/auth-api";
-import { coveredLabel, type AdminVerification, type PendingVerification, type VerificationStatus } from "../../lib/admin-recharges-api";
+import { coveredBranches, coveredLabel, type AdminVerification, type PendingVerification, type VerificationStatus } from "../../lib/admin-recharges-api";
 import { formatAmount, formatDateTime, formatDay } from "../../lib/format";
 import { paymentDestinationLabel } from "../payments/payment-account-panel";
 import { usePaymentAccount } from "../../lib/use-payment-account";
@@ -112,7 +112,7 @@ function ReviewContent({ selected, destination, busy, error, onApprove, onReject
             sola recarga se queda como siempre, con sus dos filas. */}
         {payments.length > 1 && <div className={styles.reconciliation} aria-label="Conciliación de la transferencia">
           <ul>{payments.map((payment) => <li key={payment.paymentId}>
-            <span><span className={styles.paymentCode}>{payment.transactionCode}</span>{payment.dueDate && <small>vence {formatDay(payment.dueDate)}</small>}</span>
+            <span>{coveredBranches(payments) > 1 && <strong className={styles.paymentCode}>{payment.clientName}</strong>}<span className={styles.paymentCode}>{payment.transactionCode}</span>{payment.dueDate && <small>vence {formatDay(payment.dueDate)}</small>}</span>
             <span>{formatAmount(payment.expectedAmount)}</span>
           </li>)}</ul>
           <dl>

@@ -180,6 +180,10 @@ export type VerificationPaymentView = Readonly<{
   paymentId: string;
   transactionId: string;
   transactionCode: string;
+  /* La sucursal de la recarga: una transferencia puede pagar varias de una
+     misma empresa. */
+  clientId: string;
+  clientName: string;
   expectedAmount: number;
   pautaAmount: number;
   dueDate: string | null;
@@ -262,6 +266,9 @@ export type PayablePaymentView = Readonly<{
   paymentId: string;
   transactionId: string;
   transactionCode: string;
+  /* La sucursal de la recarga: con varias, la lista las mezcla. */
+  clientId: string;
+  clientName: string;
   status: TransactionPaymentStatus;
   expectedAmount: number;
   dueDate: string | null;
@@ -316,7 +323,7 @@ export interface Phase7QueryPort {
   listPautasByClient(clientId: string): Promise<readonly PautaQueryView[]>;
   /* Las deudas pospago del cliente que se pueden pagar ahora (en crédito o
      vencidas), las vencidas primero y luego por fecha límite. */
-  listPayablePaymentsByClient(clientId: string): Promise<readonly PayablePaymentView[]>;
+  listPayablePaymentsByClients(clientIds: readonly string[]): Promise<readonly PayablePaymentView[]>;
   listTransactionsByClient(input: ClientTransactionFilters): Promise<PageResult<TransactionListItemView>>;
   findTransactionDetailByClient(input: Readonly<{ transactionId: string; clientIds: readonly string[] }>): Promise<ClientTransactionDetailView | null>;
   listTransactions(input: AdminTransactionFilters): Promise<AdminTransactionPage>;

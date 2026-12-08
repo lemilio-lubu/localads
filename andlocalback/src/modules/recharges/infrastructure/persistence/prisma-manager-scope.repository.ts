@@ -1,11 +1,14 @@
 import { Injectable } from "@nestjs/common";
+import { Prisma } from "../../../../database/prisma-client";
+import { receiptOwnershipWhere } from "../../../../common/access/manager-scope";
 import { PrismaService } from "../../../../database/prisma.service";
 import { ManagerScopeQueryPort } from "../../application/ports/manager-scope.ports";
 import { RealtimeClientLookupPort } from "../../application/ports/platform-realtime.ports";
 
 /* Cuatro consultas de existencia, todas recortadas por la misma relacion:
    el registro cuelga de un cliente, y el cliente tiene un gestor. Se pide
-   solo el id porque la respuesta es un si o un no. */
+   solo el id porque la respuesta es un si o un no. Una transferencia de
+   varias sucursales es del gestor solo si todas son de su cartera. */
 @Injectable()
 export class PrismaManagerScopeRepository implements ManagerScopeQueryPort, RealtimeClientLookupPort {
   constructor(private readonly prisma: PrismaService) {}
@@ -15,7 +18,7 @@ export class PrismaManagerScopeRepository implements ManagerScopeQueryPort, Real
   }
 
   async ownsVerification(verificationId: string, managerId: string) {
-    return Boolean(await this.prisma.transactionVerification.findFirst({ where: { id: verificationId, receipt: { is: { client: { is: { managerId } } } } }, select: { id: true } }));
+    return Boolean(await this.prisma.transactionVerification.findFirst({ where: { id: verificationId, receipt: { is: receiptOwnershipWhere({ managerId }) as Prisma.PaymentReceiptWhereInput } }, select: { id: true } }));
   }
 
   async ownsActivationRequest(requestId: string, managerId: string) {
@@ -23,7 +26,7 @@ export class PrismaManagerScopeRepository implements ManagerScopeQueryPort, Real
   }
 
   async ownsReceipt(receiptId: string, managerId: string) {
-    return Boolean(await this.prisma.paymentReceipt.findFirst({ where: { id: receiptId, client: { is: { managerId } } }, select: { id: true } }));
+    return Boolean(await this.prisma.paymentReceipt.findFirst({ where: { id: receiptId, ...(receiptOwnershipWhere({ managerId }) as Prisma.PaymentReceiptWhereInput) }, select: { id: true } }));
   }
 
   async managerOfClient(clientId: string) {

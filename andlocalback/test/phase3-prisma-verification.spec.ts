@@ -93,6 +93,8 @@ describe("PrismaTransactionVerificationRepository", () => {
     const [payment] = await repository.loadPaymentsForReceipt(["payment-upload"]);
     const receipt = await repository.saveUploadedReceipt({
       clientId: payment!.clientId,
+      clientIds: [payment!.clientId],
+      groupId: null,
       payments: [{ id: payment!.id, expectedVersion: payment!.version }],
       receipt: { id: "receipt-upload-2", originalName: "nuevo.pdf", mimeType: "application/pdf", size: 42, url: "/nuevo.pdf", checksum: "hash-nuevo" },
     });
@@ -104,6 +106,8 @@ describe("PrismaTransactionVerificationRepository", () => {
       .toEqual([{ paymentId: "payment-upload", amount: new Prisma.Decimal("132.25") }]);
     await expect(repository.saveUploadedReceipt({
       clientId: payment!.clientId,
+      clientIds: [payment!.clientId],
+      groupId: null,
       payments: [{ id: payment!.id, expectedVersion: payment!.version }],
       receipt: { id: "receipt-upload-3", originalName: "otro.pdf", mimeType: "application/pdf", size: 42, url: "/otro.pdf", checksum: "hash-otro" },
     })).rejects.toMatchObject({ code: "PAYMENT_DOES_NOT_ACCEPT_RECEIPT" });
@@ -259,6 +263,8 @@ describe("PrismaTransactionVerificationRepository", () => {
       const version = (id: string) => payments.find((payment) => payment.id === id)!.version;
       await repository.saveUploadedReceipt({
         clientId: "p3-client",
+        clientIds: ["p3-client"],
+        groupId: null,
         payments: [{ id: "payment-g-up-b", expectedVersion: version("payment-g-up-b") }, { id: "payment-g-up-a", expectedVersion: version("payment-g-up-a") }],
         receipt: receiptData("receipt-g-up", "hash-g-up"),
       });
@@ -275,8 +281,8 @@ describe("PrismaTransactionVerificationRepository", () => {
       const loaded = await repository.loadPaymentsForReceipt(["payment-g-race-a", "payment-g-race-b", "payment-g-race-c"]);
       const claim = (ids: string[]) => ids.map((id) => ({ id, expectedVersion: loaded.find((payment) => payment.id === id)!.version }));
       const results = await Promise.allSettled([
-        repository.saveUploadedReceipt({ clientId: "p3-client", payments: claim(["payment-g-race-a", "payment-g-race-b"]), receipt: receiptData("receipt-g-race-1", "hash-g-race-1") }),
-        repository.saveUploadedReceipt({ clientId: "p3-client", payments: claim(["payment-g-race-b", "payment-g-race-c"]), receipt: receiptData("receipt-g-race-2", "hash-g-race-2") }),
+        repository.saveUploadedReceipt({ clientId: "p3-client", clientIds: ["p3-client"], groupId: null, payments: claim(["payment-g-race-a", "payment-g-race-b"]), receipt: receiptData("receipt-g-race-1", "hash-g-race-1") }),
+        repository.saveUploadedReceipt({ clientId: "p3-client", clientIds: ["p3-client"], groupId: null, payments: claim(["payment-g-race-b", "payment-g-race-c"]), receipt: receiptData("receipt-g-race-2", "hash-g-race-2") }),
       ]);
 
       expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
@@ -344,12 +350,12 @@ describe("PrismaTransactionVerificationRepository", () => {
       await debt("pay-review", "UNDER_REVIEW", future);
       await debt("pay-paid", "PAID", pastDue);
 
-      const payable = await new PrismaPhase7QueryRepository(prisma as PrismaService).listPayablePaymentsByClient("p3-pay-client");
+      const payable = await new PrismaPhase7QueryRepository(prisma as PrismaService).listPayablePaymentsByClients(["p3-pay-client"]);
       expect(payable.map((payment) => [payment.paymentId, payment.status, payment.transactionCode])).toEqual([
         ["payment-pay-overdue", "OVERDUE", "TX-pay-overdue"],
         ["payment-pay-credit", "IN_CREDIT", "TX-pay-credit"],
       ]);
-      expect(await new PrismaPhase7QueryRepository(prisma as PrismaService).listPayablePaymentsByClient("p3-client")).not.toContainEqual(expect.objectContaining({ paymentId: "payment-pay-credit" }));
+      expect(await new PrismaPhase7QueryRepository(prisma as PrismaService).listPayablePaymentsByClients(["p3-client"])).not.toContainEqual(expect.objectContaining({ paymentId: "payment-pay-credit" }));
     });
 
     async function createPostpaid(suffix: string, amount: number, dueDate: Date, status = "IN_CREDIT") {

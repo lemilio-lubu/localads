@@ -34,7 +34,7 @@ function covered(overrides: Partial<Omit<CoveredPayment, "transaction">> & { tra
     id: "payment-1", status: TransactionPaymentStatus.UNDER_REVIEW, expectedAmount: 1058, dueDate: null, version: 3,
     ...payment,
     transaction: {
-      id: "transaction-1", code: "TX-a1b2c3d4-0000-4000-8000-000000000001", accountId: "account-1",
+      id: "transaction-1", code: "TX-a1b2c3d4-0000-4000-8000-000000000001", clientId: "client-1", accountId: "account-1",
       accountTypeSnapshot: AccountType.PREPAID, status: TransactionRechargeStatus.UNDER_REVIEW, version: 2,
       ...transaction,
     },
@@ -427,10 +427,10 @@ describe("UploadPaymentReceipt", () => {
     return { persistence, state };
   }
   const postpaid = (id: string, overrides: Partial<PaymentForReceipt> = {}): PaymentForReceipt =>
-    ({ id, clientId: "client-1", accountType: AccountType.POSTPAID, status: "IN_CREDIT", version: 1, ...overrides });
+    ({ id, clientId: "client-1", groupId: null, accountType: AccountType.POSTPAID, status: "IN_CREDIT", version: 1, ...overrides });
 
   it("permite regularizar un pago rechazado sin ejecutar OCR implicitamente", async () => {
-    const { persistence, state } = memoryReceipts([{ id: "payment-1", clientId: "client-1", accountType: AccountType.PREPAID, status: "REJECTED", version: 4 }]);
+    const { persistence, state } = memoryReceipts([{ id: "payment-1", clientId: "client-1", groupId: null, accountType: AccountType.PREPAID, status: "REJECTED", version: 4 }]);
     const process = vi.fn().mockResolvedValue(stored);
     const result = await new UploadPaymentReceipt(persistence, { process }).execute({ paymentIds: ["payment-1"], clientIds: ["client-1"], file });
 
@@ -454,9 +454,18 @@ describe("UploadPaymentReceipt", () => {
     expect(state.saved?.payments).toEqual([{ id: "payment-2", expectedVersion: 7 }, { id: "payment-1", expectedVersion: 1 }]);
   });
 
+  it("una transferencia paga varias sucursales de la misma empresa y la guarda como de la empresa", async () => {
+    const { persistence, state } = memoryReceipts([postpaid("payment-1", { groupId: "empresa-1" }), postpaid("payment-2", { clientId: "client-2", groupId: "empresa-1" })]);
+    await new UploadPaymentReceipt(persistence, { process: vi.fn().mockResolvedValue(stored) })
+      .execute({ paymentIds: ["payment-2", "payment-1"], clientIds: ["client-1", "client-2"], file });
+    expect(state.saved).toMatchObject({ clientId: "client-2", clientIds: ["client-2", "client-1"], groupId: "empresa-1" });
+  });
+
   it.each([
     ["un prepago en el grupo", [postpaid("payment-1"), postpaid("payment-2", { accountType: AccountType.PREPAID })], "GROUPED_PAYMENT_POSTPAID_ONLY"],
     ["pagos de dos clientes", [postpaid("payment-1"), postpaid("payment-2", { clientId: "client-2" })], "PAYMENTS_FROM_DIFFERENT_CLIENTS"],
+    ["sucursales de empresas distintas", [postpaid("payment-1", { groupId: "empresa-1" }), postpaid("payment-2", { clientId: "client-2", groupId: "empresa-2" })], "PAYMENTS_FROM_DIFFERENT_CLIENTS"],
+    ["una sucursal con un cliente suelto", [postpaid("payment-1", { groupId: "empresa-1" }), postpaid("payment-2", { clientId: "client-2" })], "PAYMENTS_FROM_DIFFERENT_CLIENTS"],
     ["un pago ya en otra transferencia abierta", [postpaid("payment-1"), postpaid("payment-2", { status: "UNDER_REVIEW" })], "PAYMENT_DOES_NOT_ACCEPT_RECEIPT"],
   ])("rechaza %s sin guardar el archivo", async (_case, payments, code) => {
     const { persistence, state } = memoryReceipts(payments);

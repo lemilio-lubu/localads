@@ -50,7 +50,11 @@ export class UploadPaymentReceipt {
 
     const stored = await this.receiptProcessor.process(command.file);
     return this.persistence.saveUploadedReceipt({
+      /* Dueña: la sucursal de la primera recarga, la de la referencia de pago
+         que el cliente vio al pagar. */
       clientId: ordered[0]!.clientId,
+      clientIds: [...new Set(ordered.map((payment) => payment.clientId))],
+      groupId: this.policy.payingGroup(ordered),
       payments: ordered.map((payment) => ({ id: payment.id, expectedVersion: payment.version })),
       receipt: {
         id: stored.id,

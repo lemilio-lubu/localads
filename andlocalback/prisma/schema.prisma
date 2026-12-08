@@ -161,6 +161,7 @@ model ClientGroup {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   clients   Client[]
+  receipts  PaymentReceipt[]
 }
 
 model Account {
@@ -324,8 +325,12 @@ model Payment {
 /// la verificación. Cubre uno o varios pagos a través de sus asignaciones.
 model PaymentReceipt {
   id                String                     @id @default(cuid())
-  // Dueño de la transferencia: todos los pagos que cubre son suyos.
+  // Dueño de la transferencia: la sucursal de la primera recarga que cubre,
+  // y la de su referencia de pago.
   clientId          String
+  // Multicuenta: la empresa, si la transferencia cubre pagos de varias de sus
+  // sucursales (null: todos los pagos son de clientId).
+  groupId           String?
   originalName      String
   mimeType          String
   size              Int
@@ -336,12 +341,14 @@ model PaymentReceipt {
   createdAt         DateTime                   @default(now())
   updatedAt         DateTime                   @updatedAt
   client            Client                     @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  group             ClientGroup?               @relation(fields: [groupId], references: [id], onDelete: Restrict)
   allocations       PaymentReceiptAllocation[]
   ocrResult         OcrResult?
   verification      TransactionVerification?
   confirmedEvidence ConfirmedPaymentEvidence?
 
   @@index([clientId, createdAt])
+  @@index([groupId])
   @@index([checksum])
 }
 

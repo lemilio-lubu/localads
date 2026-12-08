@@ -20,9 +20,13 @@ export type ClientUser = Readonly<{ userId: string; accountType: string | null; 
 
 /* Lo que el despachador resuelve antes de llamar al catálogo. */
 export type RecipientContext = Readonly<{
-  /* La sucursal del hecho; null si no es de un cliente. */
+  /* La sucursal del hecho; null si no es de un cliente o si es una
+     transferencia de varias sucursales. */
   clientId: string | null;
+  /* El cliente o, en una transferencia de varias sucursales, la empresa. */
   clientName: string;
+  /* Las sucursales que cubre una transferencia de varias; vacío si no. */
+  branchNames?: readonly string[];
   clientUsers: readonly ClientUser[];
   managerId: string | null;
   adminIds: readonly string[];
@@ -59,6 +63,9 @@ function dueSoonMessage(daysLeft: number): Message {
   return { title: daysLeft === 1 ? "Tu pago vence mañana" : `Tu pago vence en ${daysLeft} días`, body: "Págalo a tiempo para seguir recargando sin interrupciones." };
 }
 
+/* «Norte», «Norte y Sur», «Norte, Sur y Centro». */
+const joinNames = (names: readonly string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} y ${names[names.length - 1]}`);
+
 type PaymentEvent = Extract<BusinessEvent, { type: "payment.review_required" | "payment.approved" | "payment.rejected" }>;
 
 /* Cuántas recargas cubre la transferencia; los hechos anteriores al pago
@@ -85,7 +92,9 @@ export function planNotifications(event: BusinessEvent, context: RecipientContex
   const toClient = (message: Message, path: string, entityType: string, entityId: string) =>
     context.clientUsers.map((user) => ({
       recipientUserId: user.userId, ...message, linkPath: clientLink(user, path, context.clientId), entityType, entityId,
-      clientId: context.clientId, branchName: user.branches > 1 ? context.clientName : null,
+      /* Con varias sucursales, el aviso dice de cuál es; si es de varias a la vez
+         (una transferencia de la empresa), ya las nombra el texto. */
+      clientId: context.clientId, branchName: user.branches > 1 && context.clientId !== null ? context.clientName : null,
     }));
   /* El responsable del cliente: su gestor o, si no tiene, los admins. */
   const toStaff = (message: Message, linkPath: string, entityType: string, entityId: string) =>
@@ -120,7 +129,7 @@ export function planNotifications(event: BusinessEvent, context: RecipientContex
            deuda y no queda nada por ejecutar. En prepago, aprobar libera la recarga. */
         if ("accountType" in event && event.accountType === "POSTPAGO") {
           return [
-            ...toClient({ title: paymentTitle(event, "aprobado"), body: event.paymentCount > 1 ? "Esas recargas quedaron pagadas." : "Tu recarga quedó pagada." }, "/facturas", entityType, entityId),
+            ...toClient({ title: paymentTitle(event, "aprobado"), body: (context.branchNames?.length ?? 0) > 1 ? `Quedaron pagadas las recargas de ${joinNames(context.branchNames!)}.` : event.paymentCount > 1 ? "Esas recargas quedaron pagadas." : "Tu recarga quedó pagada." }, "/facturas", entityType, entityId),
             ...toStaff({ title: "Pago recibido", body: paymentCount(event) > 1 ? `${context.clientName} pagó ${paymentCount(event)} recargas.` : `${context.clientName} pagó una recarga.` }, "/admin/transacciones", entityType, entityId),
           ];
         }
@@ -181,9 +190,11 @@ export function planNotifications(event: BusinessEvent, context: RecipientContex
 /* De quién es el hecho, o cómo encontrarlo: un cliente (directo o por su
    transacción), un usuario (seguridad de su cuenta) o el sistema (solo
    admins). */
-export type EventSubject = Readonly<{ clientId: string } | { transactionId: string } | { userId: string } | { system: true }>;
+export type EventSubject = Readonly<{ clientId: string; clientIds?: readonly string[] } | { transactionId: string } | { userId: string } | { system: true }>;
 
 export function subjectOf(event: BusinessEvent): EventSubject {
+  /* Una transferencia de varias sucursales es de todas ellas. */
+  if ("clientIds" in event && event.clientIds && event.clientIds.length > 1) return { clientId: event.clientId, clientIds: event.clientIds };
   if ("clientId" in event) return { clientId: event.clientId };
   if ("transactionId" in event) return { transactionId: event.transactionId };
   if ("userId" in event) return { userId: event.userId };

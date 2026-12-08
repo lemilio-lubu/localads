@@ -45,9 +45,10 @@ export class MyRechargeQueriesController {
     return accesses.map(({ clientId, accountId, accountType, name, company }) => ({ clientId, accountId, accountType, name, company }));
   }
 
+  /* Sin ?clientId=, lo que debe en todas sus sucursales. */
   @Get("payable-payments")
   async payablePayments(@CurrentUser() user: AuthPrincipal | string | undefined, @Query("clientId") clientId?: string) {
-    return this.getPayablePayments.execute({ clientId: await this.branchOf(user, clientId) });
+    return this.getPayablePayments.execute({ clientIds: await this.scopeOf(user, clientId) });
   }
 
   @Get("recharge-context")

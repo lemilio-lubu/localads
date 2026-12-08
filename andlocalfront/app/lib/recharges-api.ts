@@ -72,7 +72,7 @@ export function uploadGroupedPaymentReceipt(paymentIds: readonly string[], recei
 }
 /* Lo que el cliente pospago debe y puede pagar ahora: en crédito o vencido,
    sin comprobante en revisión. Vienen primero los vencidos. */
-export type PayablePayment = { paymentId: string; transactionId: string; transactionCode: string; status: "IN_CREDIT" | "OVERDUE"; expectedAmount: number; dueDate: string | null; createdAt: string };
+export type PayablePayment = { paymentId: string; transactionId: string; transactionCode: string; clientId: string; clientName: string; status: "IN_CREDIT" | "OVERDUE"; expectedAmount: number; dueDate: string | null; createdAt: string };
 export const getMyPayablePayments = (clientId?: string) => api<PayablePayment[]>(`/me/payable-payments${forBranch(clientId)}`);
 export const getMyWallet = (clientId?: string) => api<WalletResponse>(`/me/wallet${forBranch(clientId)}`);
 export type MyTransactionFilters = { page?: number; limit?: number; search?: string; from?: string; to?: string; clientId?: string };

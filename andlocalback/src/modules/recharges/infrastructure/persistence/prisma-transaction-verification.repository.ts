@@ -139,7 +139,7 @@ implements TransactionVerificationPersistencePort, PaymentReceiptPersistencePort
             requiresManualReview: input.evaluation.requiresManualReview,
           },
         });
-        await appendBusinessEvents(database, { type: "payment.review_required", clientId: input.context.receipt.clientId, verificationId: verification.id, paymentCount: input.context.payments.length, ocrFailed: false });
+        await appendBusinessEvents(database, { type: "payment.review_required", ...coveredClients(input.context), verificationId: verification.id, paymentCount: input.context.payments.length, ocrFailed: false });
         return toVerificationView(verification);
       });
     } catch (error) {
@@ -172,7 +172,7 @@ implements TransactionVerificationPersistencePort, PaymentReceiptPersistencePort
             requiresManualReview: true,
           },
         });
-        await appendBusinessEvents(database, { type: "payment.review_required", clientId: input.context.receipt.clientId, verificationId: verification.id, paymentCount: input.context.payments.length, ocrFailed: true });
+        await appendBusinessEvents(database, { type: "payment.review_required", ...coveredClients(input.context), verificationId: verification.id, paymentCount: input.context.payments.length, ocrFailed: true });
         return toVerificationView(verification);
       });
     } catch (error) {
@@ -294,7 +294,7 @@ implements TransactionVerificationPersistencePort, PaymentReceiptPersistencePort
         `;
       }
       await appendBusinessEvents(database, {
-        type: "payment.approved", clientId: input.context.receipt.clientId, verificationId: verification.id,
+        type: "payment.approved", ...coveredClients(input.context), verificationId: verification.id,
         paymentCount: input.context.payments.length, accountType: input.context.payments[0]!.transaction.accountTypeSnapshot,
         actorUserId: input.administratorId,
       });
@@ -341,7 +341,7 @@ implements TransactionVerificationPersistencePort, PaymentReceiptPersistencePort
       // The recharge is deliberately not authorized. It remains auditable and
       // can continue only through the receipt-regularization flow.
       await appendBusinessEvents(database, {
-        type: "payment.rejected", clientId: input.context.receipt.clientId, verificationId: verification.id,
+        type: "payment.rejected", ...coveredClients(input.context), verificationId: verification.id,
         paymentCount: input.context.payments.length, reason: input.reason, actorUserId: input.administratorId,
       });
       return toVerificationView(verification);
@@ -351,11 +351,12 @@ implements TransactionVerificationPersistencePort, PaymentReceiptPersistencePort
   async loadPaymentsForReceipt(paymentIds: readonly string[]) {
     const payments = await this.prisma.payment.findMany({
       where: { id: { in: [...paymentIds] } },
-      select: { id: true, status: true, version: true, transaction: { select: { clientId: true, accountTypeSnapshot: true } } },
+      select: { id: true, status: true, version: true, transaction: { select: { clientId: true, accountTypeSnapshot: true, client: { select: { groupId: true } } } } },
     });
     return payments.map((payment) => ({
       id: payment.id,
       clientId: payment.transaction.clientId,
+      groupId: payment.transaction.client.groupId,
       accountType: payment.transaction.accountTypeSnapshot as AccountType,
       status: payment.status,
       version: payment.version,
@@ -370,7 +371,7 @@ implements TransactionVerificationPersistencePort, PaymentReceiptPersistencePort
         where: {
           OR: input.payments.map((payment) => ({ id: payment.id, version: payment.expectedVersion })),
           status: { notIn: ["PAID", "UNDER_REVIEW"] },
-          transaction: { clientId: input.clientId },
+          transaction: { clientId: { in: [...input.clientIds] } },
         },
         data: { status: "UNDER_REVIEW", version: { increment: 1 } },
       });
@@ -384,6 +385,7 @@ implements TransactionVerificationPersistencePort, PaymentReceiptPersistencePort
       const receipt = await database.paymentReceipt.create({ data: {
         ...input.receipt,
         clientId: input.clientId,
+        groupId: input.groupId,
         status: "LOADED",
       } });
       const createdAt = new Date();
@@ -507,7 +509,7 @@ function toReceiptSnapshot(record: {
 
 function toCoveredPayment(payment: {
   id: string; status: string; expectedAmount: Prisma.Decimal; dueDate: Date | null; version: number;
-  transaction: { id: string; code: string; accountId: string; accountTypeSnapshot: string; rechargeStatus: string; version: number };
+  transaction: { id: string; code: string; clientId: string; accountId: string; accountTypeSnapshot: string; rechargeStatus: string; version: number };
 }): CoveredPayment {
   return {
     id: payment.id,
@@ -518,12 +520,20 @@ function toCoveredPayment(payment: {
     transaction: {
       id: payment.transaction.id,
       code: payment.transaction.code,
+      clientId: payment.transaction.clientId,
       accountId: payment.transaction.accountId,
       accountTypeSnapshot: payment.transaction.accountTypeSnapshot as AccountType,
       status: payment.transaction.rechargeStatus as TransactionRechargeStatus,
       version: payment.transaction.version,
     },
   };
+}
+
+/* De quién es el hecho de una transferencia: su dueña y, si cubre varias
+   sucursales de una empresa, todas ellas. */
+function coveredClients(context: Readonly<{ receipt: Readonly<{ clientId: string }>; payments: readonly CoveredPayment[] }>) {
+  const clientIds = [...new Set(context.payments.map((payment) => payment.transaction.clientId))];
+  return clientIds.length > 1 ? { clientId: context.receipt.clientId, clientIds } : { clientId: context.receipt.clientId };
 }
 
 /* Lo que suman los pagos de la transferencia, sumado en centavos. */

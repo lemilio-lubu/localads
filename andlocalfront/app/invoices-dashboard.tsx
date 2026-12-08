@@ -121,11 +121,9 @@ function InvoicesContent({ accountType }: { accountType: AccountType }) {
   return <>
     <section className={styles.invoiceModule} aria-labelledby="transactions-heading">
       <h1 id="transactions-heading" className={styles.srOnly}>Mis transacciones</h1>
-      {/* Solo pospago debe recargas ya hechas; en prepago cada recarga se paga al pedirla. */}
-      {accountType === "flex" && branch && <GroupedPayment clientId={branch.clientId} refresh={revision + reloads} onPaid={() => setReloads((value) => value + 1)} />}
-      {/* Pagar varias sucursales con una transferencia llega más adelante:
-          por ahora se paga una sucursal cada vez. */}
-      {showBranch && branches.some((item) => item.accountType === "POSTPAGO") && <p className={styles.branchHint}>Para pagar varias recargas juntas, elige una sucursal arriba.</p>}
+      {/* Solo pospago debe recargas ya hechas; en prepago cada recarga se paga
+          al pedirla. Con «Todas», una transferencia puede cubrir varias sucursales. */}
+      {(branch ? accountType === "flex" : branches.some((item) => item.accountType === "POSTPAGO")) && <GroupedPayment clientId={branch?.clientId ?? null} refresh={revision + reloads} onPaid={() => setReloads((value) => value + 1)} />}
       <div className={styles.toolbar}>
         <SearchField value={query} onChange={changeQuery} placeholder="Buscar por código" placeholderTone="muted" />
         <div className={styles.filters}>
