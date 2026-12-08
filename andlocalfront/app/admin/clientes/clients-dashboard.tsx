@@ -167,7 +167,6 @@ export default function ClientsDashboard() {
             <MetricCard label="gestor" valueSize="small" truncate>{client.manager?.username ?? "sin asignar"}</MetricCard>
             <RowActions className={styles.rowActions}>
               <RowActionButton disabled={busyClientId === client.id} onClick={() => { setEditing(client); setBranchTarget(null); setFormOpen(true); }}><Pencil size={16} aria-hidden="true" />editar</RowActionButton>
-              {!inCompany && <RowActionButton disabled={busyClientId === client.id} onClick={() => setConverting(client)}><Building2 size={16} aria-hidden="true" />convertir en empresa</RowActionButton>}
               <RowActionButton disabled={busyClientId === client.id} onClick={() => toggleClient(client)}><Power size={16} aria-hidden="true" />{busyClientId === client.id ? "guardando…" : client.status === "ACTIVE" ? "desactivar" : "activar"}</RowActionButton>
             </RowActions>
             {actionError?.id === client.id && <p className={styles.rowNotice} role="alert">{actionError.message}</p>}
@@ -237,7 +236,7 @@ export default function ClientsDashboard() {
         )}
       </div>
 
-      {formOpen && <ClientFormModal client={editing} company={branchTarget} onEditCompany={(companyId) => { setFormOpen(false); setCompanyForm(companyId); }} open isAdmin={isAdmin} onClose={() => setFormOpen(false)} onSaved={saveClient} onCreated={(client) => setIssued({ credentials: client.credentials, title: `acceso de ${client.name}` })} onPasswordReset={(client) => { setFormOpen(false); setIssued({ credentials: client.credentials, title: `nueva contraseña de ${client.name}` }); }} />}
+      {formOpen && <ClientFormModal client={editing} company={branchTarget} onEditCompany={(companyId) => { setFormOpen(false); setCompanyForm(companyId); }} onConvert={(client) => { setFormOpen(false); setConverting(client); }} open isAdmin={isAdmin} onClose={() => setFormOpen(false)} onSaved={saveClient} onCreated={(client) => setIssued({ credentials: client.credentials, title: `acceso de ${client.name}` })} onPasswordReset={(client) => { setFormOpen(false); setIssued({ credentials: client.credentials, title: `nueva contraseña de ${client.name}` }); }} />}
       {companyForm !== null && <CompanyFormModal companyId={companyForm === "new" ? null : companyForm} isAdmin={isAdmin} onClose={() => setCompanyForm(null)}
         onCreated={(company) => { reload(); setIssued({ credentials: company.credentials, title: `acceso de ${company.name}` }); }}
         onSaved={reload}

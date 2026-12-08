@@ -30,6 +30,8 @@ type Props = {
   company?: BranchTarget | null;
   /* Una sucursal no tiene acceso propio: su clave se cambia en la empresa. */
   onEditCompany?: (companyId: string) => void;
+  /* Cliente suelto: pasarlo a empresa con sucursales. */
+  onConvert?: (client: AdminClient) => void;
   open: boolean;
   /* Solo el admin elige gestor. Un gestor se asigna a sí mismo y el backend lo
      toma del token, así que el selector le sobra y se le oculta. */
@@ -55,7 +57,7 @@ const accountOptions: { value: SaveAdminClient["accountType"]; label: string; de
 
 const creditPresets = [15, 30, 45, 60];
 
-export default function ClientFormModal({ client, company = null, onEditCompany, open, isAdmin = false, onClose, onSaved, onCreated, onPasswordReset }: Props) {
+export default function ClientFormModal({ client, company = null, onEditCompany, onConvert, open, isAdmin = false, onClose, onSaved, onCreated, onPasswordReset }: Props) {
   const reduceMotion = useReducedMotion();
   /* Sucursal nueva: parte de la última de la empresa. El nombre no, que es lo
      que la distingue. */
@@ -280,6 +282,12 @@ export default function ClientFormModal({ client, company = null, onEditCompany,
         {client?.company && (
           <Section title="Acceso al portal" className={styles.wide}>
             <div className={styles.accessRow}><p><KeyRound size={16} strokeWidth={1.75} aria-hidden="true" />Esta sucursal usa el acceso de la empresa {client.company.name}.</p>{onEditCompany && <Button variant="secondary" onClick={() => onEditCompany(client.company!.id)}>Ir a editar empresa</Button>}</div>
+          </Section>
+        )}
+
+        {client && !client.company && onConvert && (
+          <Section title="Empresa" className={styles.wide}>
+            <div className={styles.accessRow}><p><Building2 size={16} strokeWidth={1.75} aria-hidden="true" />Si tiene varias sucursales, conviértelo en empresa: entrará a todas con este mismo acceso.</p><Button variant="secondary" onClick={() => onConvert(client)}>Convertir en empresa</Button></div>
           </Section>
         )}
 

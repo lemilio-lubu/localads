@@ -98,19 +98,17 @@
   .clientIdentity + * { grid-column: 1 / -1; }
 }
 
-/* Multicuenta: una empresa enmarca sus sucursales. El marco verde claro la
-   distingue de un cliente suelto sin repetir los datos de cada sucursal. */
-.company { display: grid; gap: var(--space-2); border: 2px solid var(--color-brand-surface); border-radius: var(--radius-card); padding: var(--space-2); }
-.companyHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-1) var(--space-1) 0; }
-.companyHead small { color: var(--color-text); font-size: var(--font-size-micro); }
+/* Multicuenta: la empresa no se enmarca, para que la lista siga plana como
+   la de clientes sueltos. La agrupan su cabecera y un hueco menor entre sus
+   sucursales (8 en vez de 32): se leen juntas y separadas del siguiente. */
+.company { display: grid; gap: var(--space-1); }
+.companyHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); padding: 0 var(--space-2); }
+.companyHead small { color: var(--color-text-muted); font-size: var(--font-size-micro); }
 .companyHead h3 { margin: var(--space-half) 0 0; color: var(--color-text); font-size: var(--font-size-card-title); font-weight: var(--font-weight-regular); }
 .companyActions { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 .companyActions > button { min-height: var(--hit-target); padding-inline: var(--space-2); }
-@media (hover: hover) and (pointer: fine) { .company .clientRow:hover { box-shadow: var(--shadow-card); } }
-/* En el móvil el marco cede margen a las sucursales y sus dos botones van
-   a todo el ancho: en media columna su texto se partía en dos líneas. */
+/* En el móvil sus dos botones van a todo el ancho: en media columna su
+   texto se partía en dos líneas. */
 @media (max-width: 650px) {
-  .company { padding: var(--space-1); }
-  .companyHead { padding: var(--space-1) var(--space-1) 0; }
   .companyActions { display: grid; width: 100%; grid-template-columns: 1fr; }
 }
