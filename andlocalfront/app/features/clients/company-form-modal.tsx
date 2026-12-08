@@ -201,7 +201,7 @@ export default function CompanyFormModal({ companyId, isAdmin = false, onClose, 
             {!editing && <p><KeyRound size={16} strokeWidth={1.75} aria-hidden="true" />Se generará una contraseña temporal para el correo de acceso. La verás una sola vez.</p>}
             <div>
               <Button variant="ghost" onClick={onClose}>Cancelar</Button>
-              <Button variant="elevated" size="cta" type="submit" disabled={pending || (editing && !company)}>{pending ? "Guardando…" : editing ? "Guardar cambios" : `Crear empresa con ${branches.length} ${branches.length === 1 ? "sucursal" : "sucursales"}`}</Button>
+              <Button variant="elevated" size="cta" type="submit" disabled={pending || (editing && !company)}>{pending ? "Guardando…" : editing ? "Guardar cambios" : "Crear empresa"}</Button>
             </div>
           </footer>
         </form>
