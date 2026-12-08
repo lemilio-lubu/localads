@@ -15,7 +15,6 @@ export default function BranchChooser({ title, question, branches, detail, onCho
       {branches.map((branch) => <button key={branch.clientId} type="button" className={styles.option} onClick={() => onChoose(branch.clientId)}>
         <Avatar name={branch.name} />
         <span className={styles.text}><strong>{branch.name}</strong><small>{detail(branch)}</small></span>
-        <span className={styles.type} data-type={branch.accountType}>{branch.accountType === "POSTPAGO" ? "pospago" : "prepago"}</span>
         <ChevronRight size={20} aria-hidden="true" className={styles.arrow} />
       </button>)}
     </div>

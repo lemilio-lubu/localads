@@ -8,10 +8,7 @@
 .text { display: grid; flex: 1; min-width: 0; line-height: 1.3; }
 .text strong { overflow: hidden; font-size: var(--font-size-body); text-overflow: ellipsis; white-space: nowrap; }
 .text small { color: var(--color-text-muted); font-size: var(--font-size-caption); }
-.type { flex: none; border-radius: var(--radius-pill); background: var(--color-surface-muted); padding: 2px var(--space-1); color: var(--color-text); font-size: var(--font-size-micro); }
-.type[data-type="POSTPAGO"] { background: var(--color-brand-surface); }
 .arrow { flex: none; color: var(--color-text-muted); }
 @media (hover: hover) and (pointer: fine) { .option:hover { border-color: var(--color-text-muted); } }
-@media (max-width: 480px) { .type { display: none; } }
 
 @media (prefers-reduced-motion: reduce) { .option { transition-duration: 0ms; } .option:active { transform: none; } }

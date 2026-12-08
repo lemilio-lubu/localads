@@ -108,7 +108,7 @@ export default function AllBranchesAssets() {
                 ? active.map((pauta) => <span key={pauta.id}><i><Image src={platformIcon[pauta.platform].src} alt="" width={14} height={14} /></i>{platformIcon[pauta.platform].label} {formatAmount(pauta.currentBalance)}</span>)
                 : <span>sin pautas activas</span>}
             </span>
-            <p className={styles.credit}>{credit ? <>crédito disponible <b>{formatAmount(credit.creditAvailable)}</b> de {formatAmount(credit.creditLimit)} · {credit.creditDays} días</> : "prepago · pagas antes de cada recarga"}</p>
+            <p className={styles.credit}>{credit ? <>crédito disponible <b>{formatAmount(credit.creditAvailable)}</b> de {formatAmount(credit.creditLimit)} · {credit.creditDays} días</> : "pagas antes de cada recarga"}</p>
             <button type="button" className={styles.go} onClick={() => select(branch.clientId)}>ver sus tarjetas</button>
           </span>}
         </motion.div>;

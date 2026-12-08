@@ -90,6 +90,15 @@
   /* Marco del mazo de tarjetas de activos. */
   --color-deck-border: #c0b7b7;
   /* Iniciales del avatar: fondo claro y texto oscuro del mismo tono (AA). */
+  /* Tarjeta de una sucursal en el mazo de «Todas»: el tono de su avatar,
+     oscuro y apagado, para leer texto blanco encima. */
+  --color-branch-green: #34482b;
+  --color-branch-teal: #24504a;
+  --color-branch-violet: #3d3a6b;
+  --color-branch-coral: #6b4236;
+  --color-branch-pink: #66384a;
+  /* Aviso de pago vencido sobre una tarjeta oscura. */
+  --color-danger-on-fill: #ffb4b4;
   --color-avatar-green: #cfe6bd;
   --color-avatar-green-text: #173404;
   --color-avatar-teal: #b5e5d6;

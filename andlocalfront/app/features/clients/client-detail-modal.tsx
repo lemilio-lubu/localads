@@ -1,6 +1,7 @@
 "use client";
 
 import { Building2 } from "lucide-react";
+import SegmentedFilter from "../../components/molecules/segmented-filter";
 import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 import MetricCard from "../../components/molecules/metric-card";
@@ -42,7 +43,7 @@ function cycleStep(item?: TransactionListItem) { if (!item) return 0; if (item.r
 export default function ClientDetailModal({ client, branches = [], onSelect, onClose }: Props) {
   if (!client) return null;
   return <ModalShell open labelledBy="client-detail-title" className={styles.modal} onClose={onClose}>
-    {client.company && branches.length > 1 && onSelect && <nav className={styles.branches} aria-label={`Sucursales de ${client.company.name}`}><span><Building2 size={15} aria-hidden="true" />{client.company.name}</span>{branches.map((branch) => <button key={branch.id} type="button" aria-current={branch.id === client.id ? "page" : undefined} onClick={() => branch.id !== client.id && onSelect(branch)}>{branch.name}</button>)}</nav>}
+    {client.company && branches.length > 1 && onSelect && <nav className={styles.branches} aria-label={`Sucursales de ${client.company.name}`}><span><Building2 size={15} aria-hidden="true" />{client.company.name}</span><SegmentedFilter label={`Sucursales de ${client.company.name}`} options={branches.map((branch) => ({ value: branch.id, label: branch.name, tone: "brand" }))} value={client.id} onChange={(id) => { const next = branches.find((branch) => branch.id === id); if (next && next.id !== client.id) onSelect(next); }} /></nav>}
     <ClientDetail key={client.id} client={client} />
   </ModalShell>;
 }
