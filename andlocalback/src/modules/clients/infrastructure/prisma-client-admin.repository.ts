@@ -88,7 +88,7 @@ export class PrismaClientAdminRepository implements ClientAdminRepository {
           },
           include: clientInclude,
         });
-        await database.authUser.create({
+        const user = await database.authUser.create({
           data: {
             username: credentials.username,
             passwordHash: credentials.passwordHash,
@@ -100,6 +100,8 @@ export class PrismaClientAdminRepository implements ClientAdminRepository {
             mustChangePassword: true,
           },
         });
+        /* Sin membresía el usuario no entra (client-access): se crea con él. */
+        await database.clientMembership.create({ data: { userId: user.id, clientId } });
         return created;
       });
       return this.toView(record);

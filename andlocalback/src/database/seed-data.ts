@@ -36,6 +36,12 @@ export async function seedBackendData(database: PrismaClient) {
     const salt = Buffer.from(user.salt); const passwordHash = `scrypt$${salt.toString("base64url")}$${scryptSync("1234", salt, 64).toString("base64url")}`;
     await database.authUser.upsert({ where: { username: user.username }, update: { name: user.name, role: user.role, clientId: user.clientId, accountId: user.accountId, accountType: user.accountType, status: "ACTIVE" }, create: { id: user.id, username: user.username, name: user.name, passwordHash, role: user.role, clientId: user.clientId, accountId: user.accountId, accountType: user.accountType, status: "ACTIVE" } });
   }
+  for (const user of demoUsers) {
+    if (!user.clientId) continue;
+    /* Por el correo: una base anterior puede tener el usuario con otro id. */
+    const { id: userId } = await database.authUser.findUniqueOrThrow({ where: { username: user.username }, select: { id: true } });
+    await database.clientMembership.upsert({ where: { userId_clientId: { userId, clientId: user.clientId } }, update: { status: "ACTIVE", revokedAt: null }, create: { userId, clientId: user.clientId } });
+  }
   /* Un cliente con gestor y otro sin el: asi la demo muestra a la vez lo que
      ve un gestor y la bandeja de clientes sin asignar del admin. El FK exige
      que el usuario gestor ya exista, por eso va despues del bucle. */

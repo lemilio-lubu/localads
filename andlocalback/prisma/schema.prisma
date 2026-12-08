@@ -49,9 +49,33 @@ model AuthUser {
   pushSubscriptions       PushSubscription[]
   notificationPreferences NotificationPreference[]
   avatar                  UserAvatar?
+  memberships             ClientMembership[]
 
   @@index([clientId])
   @@index([role, status])
+}
+
+/// A qué clientes (sucursales) entra una persona. Sin fila activa no entra:
+/// es la única fuente de ese acceso. Hoy cada usuario cliente tiene una; una
+/// persona de una empresa con varias sucursales tendrá una por sucursal.
+/// clientId, accountId y accountType de AuthUser quedan como copia antigua
+/// hasta que se borren (fase de contraer).
+model ClientMembership {
+  id          String    @id @default(cuid())
+  userId      String
+  clientId    String
+  // ACTIVE | REVOKED. Retirar el acceso no borra la fila: queda el rastro.
+  status      String    @default("ACTIVE")
+  // Quién concedió el acceso. Sin relación a propósito: es un dato de
+  // auditoría y no debe impedir dar de baja a esa persona del equipo.
+  grantedById String?
+  createdAt   DateTime  @default(now())
+  revokedAt   DateTime?
+  user        AuthUser  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  client      Client    @relation(fields: [clientId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, clientId])
+  @@index([clientId, status])
 }
 
 /// Foto o logo del usuario, ya recortada y reducida (unos 10 KB). Va aparte
@@ -112,6 +136,7 @@ model Client {
   activationRequests   CampaignActivationRequest[]
   rechargeTransactions RechargeTransaction[]
   paymentReceipts      PaymentReceipt[]
+  memberships          ClientMembership[]
 
   @@index([managerId, status])
 }

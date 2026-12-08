@@ -13,6 +13,7 @@ function service(clientRecord: { id: string; name: string; status: string } | nu
     authUser: { findUnique: vi.fn().mockResolvedValue({ id: "u1", username: client.username, passwordHash: "hash", role: "CLIENT", status: "ACTIVE", clientId: "client-1", accountId: "account-1", accountType: "PREPAGO", mustChangePassword: false, tokenVersion: 0, failedLoginCount: 0, lockedUntil: null, mfaSecret: null, mfaEnabledAt: null, mfaLastStep: null, mfaRecoveryCodes: [] }), update: vi.fn().mockResolvedValue({}) },
     client: { findUnique: vi.fn().mockResolvedValue(clientRecord) },
     account: { findUnique: vi.fn().mockResolvedValue({ id: "account-1", clientId: "client-1", status: "ACTIVE" }) },
+    clientMembership: { findMany: vi.fn().mockResolvedValue(clientRecord?.status === "ACTIVE" ? [{ clientId: "client-1", client: { accounts: [{ id: "account-1", type: "PREPAGO" }] } }] : []) },
     refreshSession: { create: vi.fn().mockResolvedValue({}) },
   };
   const passwords = { verify: vi.fn().mockResolvedValue(true), hash: vi.fn().mockResolvedValue("dummy") };
