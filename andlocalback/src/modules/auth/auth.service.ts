@@ -232,8 +232,10 @@ export class AuthService {
       const user = await this.database.authUser.findUnique({ where: { id: principal.userId }, select: { name: true } });
       return user?.name?.trim() || principal.username;
     }
-    const client = await this.database.client.findUnique({ where: { id: principal.clientId }, select: { name: true } });
-    return client?.name.trim() || principal.username;
+    /* Quien entra a una empresa entra a todas sus sucursales: se le muestra
+       la empresa, no la primera sucursal (que se confundía con la elegida). */
+    const client = await this.database.client.findUnique({ where: { id: principal.clientId }, select: { name: true, group: { select: { name: true } } } });
+    return client?.group?.name.trim() || client?.name.trim() || principal.username;
   }
 
   /* Cambiar la contrasena revoca todas las sesiones abiertas y sube la version

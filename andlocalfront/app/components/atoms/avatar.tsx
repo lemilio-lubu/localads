@@ -3,9 +3,15 @@ import styles from "./avatar.module.css";
 
 const tones = 5;
 
+/* Las formas societarias no cuentan: «Bogati S.A.» daba «BS», igual que
+   su sucursal «Bogati Sur». */
+const legalForms = new Set(["S", "A", "C", "SA", "SAS", "CIA", "CÍA", "LTDA", "EP"]);
+
 /* «Comercial Andina» → CA; una sola palabra, sus dos primeras letras. */
 function initialsOf(name: string) {
-  const words = name.match(/[\p{L}\p{N}]+/gu) ?? [];
+  const all = name.match(/[\p{L}\p{N}]+/gu) ?? [];
+  const meaningful = all.filter((word) => !legalForms.has(word.toUpperCase()));
+  const words = meaningful.length ? meaningful : all;
   const letters = words.length > 1 ? words[0]![0]! + words[1]![0]! : (words[0] ?? "?").slice(0, 2);
   return letters.toUpperCase();
 }

@@ -41,6 +41,12 @@ describe("nombre que se muestra al entrar", () => {
     expect(await auth.displayName(staff)).toBe("gestor");
   });
 
+  /* Multicuenta: la persona de una empresa entra a todas sus sucursales; al
+     pie no puede salir la primera, que se leía como la elegida. */
+  it("en una empresa se muestra la empresa, no la sucursal del token", async () => {
+    expect(await service({ id: "client-1", name: "Bogati Norte", status: "ACTIVE", group: { name: "Bogati S.A." } } as never).auth.displayName(client)).toBe("Bogati S.A.");
+  });
+
   it("si el cliente ya no existe o su nombre está vacío, cae al usuario en lugar de mostrar nada", async () => {
     expect(await service(null).auth.displayName(client)).toBe(client.username);
     expect(await service({ id: "client-1", name: "   ", status: "ACTIVE" }).auth.displayName(client)).toBe(client.username);
@@ -49,7 +55,7 @@ describe("nombre que se muestra al entrar", () => {
   it("el nombre se consulta por el cliente del token, nunca por un dato que mande el navegador", async () => {
     const { auth, database } = service();
     await auth.displayName(client);
-    expect(database.client.findUnique).toHaveBeenCalledWith({ where: { id: "client-1" }, select: { name: true } });
+    expect(database.client.findUnique).toHaveBeenCalledWith({ where: { id: "client-1" }, select: { name: true, group: { select: { name: true } } } });
   });
 
   it("al abrir sesión, la respuesta lleva el nombre aparte del principal firmado", async () => {
