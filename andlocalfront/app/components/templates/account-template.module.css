@@ -33,6 +33,9 @@
   /* La cabecera deja libre a la derecha el sitio del avatar (48 + 16 de
      aire): sin ese hueco, el botón de instalar la app quedaba debajo. */
   .header { padding-right: calc(var(--space-6) + var(--space-2)); }
+  /* Si las acciones (sucursal, avisos, instalar) no caben junto al logo,
+     bajan a su propia fila en vez de quedar bajo el avatar. */
+  .header { height: auto; min-height: var(--layout-header-height); flex-wrap: wrap; }
   .navFooter { position: absolute; top: var(--space-4); right: var(--space-3); display: flex; height: var(--layout-header-height); align-items: center; margin-top: 0; border-top: 0; padding-top: 0; }
   /* Arriba de la página el menú no puede subir: abre hacia abajo. */
   .pageShell .navFooter [role="menu"] { top: calc(100% + var(--space-1)); right: 0; bottom: auto; left: auto; transform-origin: top right; }
@@ -48,6 +51,5 @@
 @media (max-width: 480px) {
   .pageShell { padding-inline: var(--space-2); }
   .navFooter { right: var(--space-2); }
-  .header { height: auto; min-height: var(--layout-header-height); flex-wrap: wrap; }
 }
 .headerActions { display: flex; flex: none; align-items: center; gap: var(--space-1); }
