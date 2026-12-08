@@ -11,7 +11,7 @@ export type SecurityEvent = {
   action: string;
   outcome: SecurityOutcome;
   actor: { id: string; label: string } | null;
-  target: { type: "USER" | "CLIENT" | "RECEIPT" | string; id: string; label: string } | null;
+  target: { type: "USER" | "CLIENT" | "COMPANY" | "RECEIPT" | string; id: string; label: string } | null;
   ip: string | null;
   userAgent: string | null;
   requestId: string | null;
@@ -99,6 +99,17 @@ export function describeEvent(event: SecurityEvent, people: Record<string, strin
     }
     case "CLIENT_MANAGER_ASSIGNED": return say(`${actor} cambió el gestor de ${target}`, `De ${person(detail.from) ?? "ninguno"} a ${person(detail.to) ?? "ninguno"}.`);
     case "CLIENT_DEACTIVATED": return say(`${actor} dio de baja al cliente ${target}`);
+    case "COMPANY_CREATED": {
+      const branches = typeof detail.branches === "number" ? detail.branches : 0;
+      const line = detail.fromClientId ? "A partir de un cliente que ya existía." : `${branches} ${branches === 1 ? "sucursal" : "sucursales"} con un mismo acceso.`;
+      return say(`${actor} creó la empresa ${target}`, line);
+    }
+    case "COMPANY_UPDATED": {
+      const changed = Array.isArray(detail.fields) ? detail.fields.map((field) => (field === "accessEmail" ? "correo de acceso" : field === "name" ? "nombre" : String(field))) : [];
+      return say(`${actor} editó la empresa ${target}`, changed.length ? `Cambió: ${list(changed)}.` : null);
+    }
+    case "COMPANY_BRANCH_ADDED": return say(`${actor} añadió una sucursal a la empresa ${target}`);
+    case "COMPANY_PASSWORD_RESET": return say(`${actor} restableció la contraseña de la empresa ${target}`, "Se generó una contraseña temporal.");
     case "RECEIPT_VIEWED": return say(`${actor} abrió el comprobante ${target}`);
     case "RECEIPT_ACCESS_DENIED": return say(`${actor} intentó abrir el comprobante ${target}`, "No tenía permiso, así que no se le mostró.");
     default: return say(`${owner}: ${event.action.toLowerCase().replaceAll("_", " ")}`);

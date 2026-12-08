@@ -13,7 +13,7 @@ import { AccountType, AdvertisingPlatform } from "../src/modules/recharges/domai
  * que ninguna factura se quede pendiente por eso.
  */
 const postpaid: AdminClientView = {
-  id: "c1", name: "Cliente", email: "cliente@example.test", ruc: "1712345675001", address: null, phone: null, manager: null, status: "ACTIVE", createdAt: "2026-09-20T00:00:00.000Z",
+  id: "c1", name: "Cliente", email: "cliente@example.test", ruc: "1712345675001", address: null, phone: null, manager: null, company: null, status: "ACTIVE", createdAt: "2026-09-20T00:00:00.000Z",
   account: { id: "a1", type: AccountType.POSTPAID, status: "ACTIVE", creditDays: 45, creditLimit: 1000, platforms: [AdvertisingPlatform.META] },
   nextDueDate: null, totalRecharged: 0,
 };
@@ -22,7 +22,7 @@ const prepaid: AdminClientView = { ...postpaid, account: { ...postpaid.account, 
 function repository(current: AdminClientView): ClientAdminRepository {
   return {
     create: vi.fn().mockResolvedValue(current), list: vi.fn(), findById: vi.fn().mockResolvedValue(current), findDetail: vi.fn(),
-    update: vi.fn().mockResolvedValue(current), deactivate: vi.fn(), assignManager: vi.fn(), findLoginUsername: vi.fn(), resetPassword: vi.fn(),
+    update: vi.fn().mockResolvedValue(current), deactivate: vi.fn(), assignManager: vi.fn(), findLoginUsername: vi.fn(), resetPassword: vi.fn(), companyOf: vi.fn().mockResolvedValue(null),
   };
 }
 const credentials = { prepare: vi.fn().mockResolvedValue({ username: "cliente", temporaryPassword: "Abcd2345Wxyz", passwordHash: "h" }), issue: vi.fn() };

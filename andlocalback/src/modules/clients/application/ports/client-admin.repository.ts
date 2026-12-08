@@ -11,6 +11,8 @@ export type AdminClientView = {
   address: string | null;
   phone: string | null;
   manager: { id: string; username: string } | null;
+  /* La empresa de la que es sucursal; null en un cliente suelto. */
+  company: { id: string; name: string } | null;
   status: "ACTIVE" | "INACTIVE";
   createdAt: string;
   platformsVersion?: number;
@@ -52,6 +54,9 @@ export interface ClientAdminRepository {
   assignManager(id: string, managerId: string | null): Promise<AdminClientView | null | undefined>;
   /* El usuario con el que el cliente entra al portal; null si no tiene. */
   findLoginUsername(id: string): Promise<string | null>;
+  /* La empresa de la que es sucursal, o null. Una sucursal entra con el
+     acceso de la empresa: su clave se restablece desde ahí. */
+  companyOf(id: string): Promise<{ id: string; name: string } | null>;
   /* Cambia el hash, vuelve a exigir el cambio de clave y revoca las sesiones
      abiertas, todo junto. false si el usuario ya no existe. */
   resetPassword(id: string, username: string, passwordHash: string): Promise<boolean>;

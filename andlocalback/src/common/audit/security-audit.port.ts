@@ -14,10 +14,11 @@ export type SecurityAuditAction =
   | "TEAM_MEMBER_CREATED" | "TEAM_MEMBER_UPDATED" | "TEAM_ROLE_CHANGED" | "TEAM_MEMBER_DEACTIVATED" | "TEAM_MEMBER_REACTIVATED"
   | "TEAM_PASSWORD_RESET" | "TEAM_MFA_RESET"
   | "CLIENT_CREATED" | "CLIENT_UPDATED" | "CLIENT_MANAGER_ASSIGNED" | "CLIENT_PASSWORD_RESET" | "CLIENT_DEACTIVATED"
+  | "COMPANY_CREATED" | "COMPANY_UPDATED" | "COMPANY_BRANCH_ADDED" | "COMPANY_PASSWORD_RESET"
   | "RECEIPT_VIEWED" | "RECEIPT_ACCESS_DENIED";
 
 export type SecurityAuditOutcome = "SUCCESS" | "FAILURE" | "DENIED";
-export type SecurityAuditTarget = Readonly<{ type: "USER" | "CLIENT" | "RECEIPT"; id: string }>;
+export type SecurityAuditTarget = Readonly<{ type: "USER" | "CLIENT" | "COMPANY" | "RECEIPT"; id: string }>;
 export type SecurityAuditDetail = Readonly<Record<string, string | number | boolean | null | readonly string[]>>;
 
 export type SecurityAuditEntry = Readonly<{

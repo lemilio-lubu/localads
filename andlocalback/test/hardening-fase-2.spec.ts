@@ -333,7 +333,7 @@ describe("2.2 eventos de administracion", () => {
     const view = { id: "c1", name: "Cliente", email: "c@example.test", ruc: "1790012345001", manager: { id: "g1", username: "g1" }, status: "ACTIVE", account: { type: "PREPAGO", creditDays: 0, creditLimit: 0, platforms: ["META"] } } as unknown as AdminClientView;
     const repository = {
       findById: vi.fn().mockResolvedValue(view), update: vi.fn().mockResolvedValue(view), assignManager: vi.fn().mockResolvedValue(view),
-      deactivate: vi.fn().mockResolvedValue(view), findLoginUsername: vi.fn().mockResolvedValue("c@example.test"), resetPassword: vi.fn().mockResolvedValue(true),
+      deactivate: vi.fn().mockResolvedValue(view), findLoginUsername: vi.fn().mockResolvedValue("c@example.test"), resetPassword: vi.fn().mockResolvedValue(true), companyOf: vi.fn().mockResolvedValue(null),
     } as unknown as ClientAdminRepository;
     const clients = new ManageClients(repository, issuer, audit);
     await clients.update("c1", { ruc: "1790012345001", email: "nuevo@example.test", administratorId: "admin-1" }, {});
@@ -436,7 +436,7 @@ describe("2.2 consulta del registro", () => {
   it("cada accion del registro esta en un solo grupo", () => {
     const grouped = Object.values(actionsByCategory).flat();
     expect(new Set(grouped).size).toBe(grouped.length);
-    expect(grouped).toHaveLength(28);
+    expect(grouped).toHaveLength(32);
   });
 
   it("solo el admin la consulta", () => {

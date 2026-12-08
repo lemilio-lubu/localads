@@ -30,26 +30,29 @@ export class PrismaSecurityEventsQuery implements SecurityEventsQuery {
 
     const detailOf = (row: (typeof rows)[number]) => (row.detail && typeof row.detail === "object" && !Array.isArray(row.detail) ? row.detail as Record<string, unknown> : null);
     const userIds = new Set<string>();
-    const clientIds = new Set<string>(); const receiptIds = new Set<string>();
+    const clientIds = new Set<string>(); const companyIds = new Set<string>(); const receiptIds = new Set<string>();
     for (const row of rows) {
       if (row.actorUserId) userIds.add(row.actorUserId);
       if (row.targetType === "USER" && row.targetId) userIds.add(row.targetId);
       if (row.targetType === "CLIENT" && row.targetId) clientIds.add(row.targetId);
+      if (row.targetType === "COMPANY" && row.targetId) companyIds.add(row.targetId);
       if (row.targetType === "RECEIPT" && row.targetId) receiptIds.add(row.targetId);
       const detail = detailOf(row);
       for (const key of personDetailKeys) if (typeof detail?.[key] === "string") userIds.add(detail[key] as string);
     }
-    /* Tres consultas para toda la pagina, no una por fila. */
-    const [users, clients, receipts] = await Promise.all([
+    /* Una consulta por tipo para toda la pagina, no una por fila. */
+    const [users, clients, companies, receipts] = await Promise.all([
       userIds.size ? this.database.authUser.findMany({ where: { id: { in: [...userIds] } }, select: { id: true, username: true, name: true } }) : [],
       clientIds.size ? this.database.client.findMany({ where: { id: { in: [...clientIds] } }, select: { id: true, name: true } }) : [],
+      companyIds.size ? this.database.clientGroup.findMany({ where: { id: { in: [...companyIds] } }, select: { id: true, name: true } }) : [],
       receiptIds.size ? this.database.paymentReceipt.findMany({ where: { id: { in: [...receiptIds] } }, select: { id: true, client: { select: { name: true } }, allocations: { orderBy: { createdAt: "asc" }, select: { payment: { select: { transaction: { select: { code: true } } } } } } } }) : [],
     ]);
     const people = Object.fromEntries(users.map((user) => [user.id, user.name?.trim() || user.username]));
     const clientNames = new Map(clients.map((client) => [client.id, client.name]));
+    const companyNames = new Map(companies.map((company) => [company.id, company.name]));
     const receiptLabels = new Map(receipts.map((receipt) => [receipt.id, `${receipt.allocations.map((allocation) => allocation.payment.transaction.code).join(", ")} · ${receipt.client.name}`]));
     const targetLabel = (type: string, id: string) =>
-      (type === "USER" ? people[id] : type === "CLIENT" ? clientNames.get(id) : type === "RECEIPT" ? receiptLabels.get(id) : undefined) ?? "registro eliminado";
+      (type === "USER" ? people[id] : type === "CLIENT" ? clientNames.get(id) : type === "COMPANY" ? companyNames.get(id) : type === "RECEIPT" ? receiptLabels.get(id) : undefined) ?? "registro eliminado";
 
     return {
       items: rows.map((row) => ({

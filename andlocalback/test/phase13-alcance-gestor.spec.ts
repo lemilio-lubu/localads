@@ -29,6 +29,7 @@ describe("Fase 13 - alcance del gestor, en memoria", () => {
     assignManager: vi.fn().mockResolvedValue(view),
     findLoginUsername: vi.fn().mockResolvedValue("cliente"),
     resetPassword: vi.fn().mockResolvedValue(true),
+    companyOf: vi.fn().mockResolvedValue(null),
     ...overrides,
   });
 

@@ -29,6 +29,7 @@ describe("Fase 15 - restablecer la clave de un cliente, en memoria", () => {
     assignManager: vi.fn(),
     findLoginUsername: vi.fn().mockResolvedValue("cliente"),
     resetPassword: vi.fn().mockResolvedValue(true),
+    companyOf: vi.fn().mockResolvedValue(null),
     ...overrides,
   });
 
