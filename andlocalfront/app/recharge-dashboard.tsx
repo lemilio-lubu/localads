@@ -12,6 +12,7 @@ import { usePaymentAccount } from "./lib/use-payment-account";
 import type { AccountType } from "./design-system/types";
 import { createActivationRequest, createPostpaidTransaction, createPrepaidTransaction, getActivationRequests, getRechargeContext, getMyPautas, type ActivationRequest, type PautaResponse, type RechargeContext, type RechargePlatform } from "./lib/recharges-api";
 import { formatAmount, formatPercent } from "./lib/format";
+import { paymentStatusLabel } from "./lib/status-labels";
 import { createAttemptKeys } from "./lib/idempotency";
 import styles from "./recharge-dashboard.module.css";
 import { TextInput } from "./components/atoms/text-field";
@@ -146,7 +147,7 @@ function RechargeForm({ accountType, branch, canChange }: { accountType: Account
         ? await createPrepaidTransaction(accountId, lines, receipt, idempotencyKey)
         : await createPostpaidTransaction(accountId, lines, idempotencyKey);
       attemptKeys.settle();
-      setMessage(`Transacción ${transaction.code} creada con ${transaction.details.length} ${transaction.details.length === 1 ? "pauta" : "pautas"}. Pago ${transaction.payment.status.toLowerCase().replaceAll("_", " ")}.`);
+      setMessage(`Transacción ${transaction.code} creada con ${transaction.details.length} ${transaction.details.length === 1 ? "pauta" : "pautas"}. Estado del pago: ${paymentStatusLabel(transaction.payment.status).toLowerCase()}.`);
       setAmounts({ META: "", GOOGLE: "", TIKTOK: "" }); setAcceptedTerms(false); setReceipt(null);
       if (fileInput.current) fileInput.current.value = "";
       setConfirmStep("done");
