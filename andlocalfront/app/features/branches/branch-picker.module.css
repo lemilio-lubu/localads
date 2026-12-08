@@ -9,6 +9,9 @@
 
 .menu { position: absolute; z-index: 30; top: calc(100% + var(--space-1)); right: 0; display: grid; width: min(330px, calc(100vw - var(--space-4))); gap: 2px; border: 1px solid var(--color-border); border-radius: var(--radius-menu); background: var(--color-surface-raised); padding: var(--space-1); box-shadow: var(--shadow-popover); }
 .dim, .grab, .sheetTitle { display: none; }
+/* Hasta 880 la cabecera baja los botones a su propia fila y el filtro queda
+   a la izquierda: la lista se abre hacia la derecha para no salirse. */
+@media (max-width: 880px) { .menu { right: auto; left: 0; } }
 .divider { width: calc(100% - var(--space-1)); height: 1px; margin: var(--space-half) auto; border: 0; background: var(--color-border); }
 .option { display: flex; width: 100%; min-height: var(--hit-target); align-items: center; gap: 12px; border: 0; border-radius: var(--space-1); background: transparent; padding: var(--space-1) 12px; color: var(--color-text); font: inherit; text-align: left; cursor: pointer; }
 .option:focus-visible { outline: 2px solid rgb(11 89 1 / 20%); }
