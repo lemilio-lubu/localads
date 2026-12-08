@@ -1,4 +1,5 @@
 import { Controller, Get, INestApplication, NotFoundException } from "@nestjs/common";
+import { tokenClientAccess } from "./support/client-access";
 import { APP_FILTER } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 import { Prisma } from "../src/database/prisma-client";
@@ -348,10 +349,10 @@ describe("2.2 eventos de administracion", () => {
 
   it("comprobantes: quien lo abre y quien lo intenta sin permiso", async () => {
     const audit = recordingAudit();
-    const database = { paymentReceipt: { findUnique: vi.fn().mockResolvedValue({ originalName: "t.png", mimeType: "image/png", url: "r2://k", payment: { transaction: { clientId: "client-1", client: { managerId: "gestor-1" } } } }) } };
+    const database = { paymentReceipt: { findUnique: vi.fn().mockResolvedValue({ id: "rcp-1", originalName: "t.png", mimeType: "image/png", url: "r2://k", clientId: "client-1" }), findFirst: vi.fn().mockResolvedValue(null) } };
     const storage = { put: vi.fn(), get: vi.fn().mockResolvedValue(Buffer.from("x")) };
     const response = { type: vi.fn(), set: vi.fn(), send: vi.fn() };
-    const controller = new SecureFilesController(database as never, storage, audit);
+    const controller = new SecureFilesController(database as never, storage, audit, tokenClientAccess());
     const principal = (userId: string, role: "ADMIN" | "GESTOR") => ({ userId, username: userId, role, clientId: null, accountId: null, accountType: null });
     await controller.receiptContent("rcp-1", principal("admin-1", "ADMIN"), response as never);
     await controller.receiptContent("rcp-1", principal("gestor-2", "GESTOR"), response as never).catch(() => undefined);

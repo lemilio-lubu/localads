@@ -13,6 +13,9 @@ import { AccountType, AdvertisingPlatform, VerificationStatus } from "../src/mod
 import { PrismaManagerScopeRepository } from "../src/modules/recharges/infrastructure/persistence/prisma-manager-scope.repository";
 import { PrismaPhase7QueryRepository } from "../src/modules/recharges/infrastructure/persistence/prisma-phase7-query.repository";
 import { PrismaTransactionVerificationRepository } from "../src/modules/recharges/infrastructure/persistence/prisma-transaction-verification.repository";
+import { NotFoundException } from "@nestjs/common";
+import { ClientAccessPolicy } from "../src/modules/auth/client-access.policy";
+import { SecureFilesController } from "../src/modules/auth/secure-files.controller";
 import { validRuc } from "./ruc-fixture";
 import { createTestDatabase } from "./support/postgres-test-database";
 import { testPrismaClient } from "./support/prisma-client";
@@ -131,6 +134,26 @@ describe("Multicuenta fase 5 - una transferencia para varias sucursales", () => 
     expect(await scope.ownsVerification(verificationId, mine.id)).toBe(false);
     expect((await queries.listVerifications({ page: 1, pageSize: 50, scope: "ALL", managerId: mine.id })).items.map((item) => item.id)).not.toContain(verificationId);
     expect((await recipients.contextFor({ clientId: south.id, clientIds: [south.id, north.id] }))?.managerId).toBeNull();
+  });
+
+  /* La evidencia sigue la misma regla que la lista: el gestor de la sucursal
+     dueña no abre el comprobante si otra de las que paga no es suya. */
+  it("el gestor abre el comprobante solo si las dos sucursales son de su cartera", async () => {
+    const { north, south, receiptId } = await companyTransfer();
+    const [mine, other] = [await manager(), await manager()];
+    await prisma.client.updateMany({ where: { id: { in: [north.id, south.id] } }, data: { managerId: mine.id } });
+    const audit = recordingAudit();
+    const files = new SecureFilesController(prisma as PrismaService, { put: vi.fn(), get: vi.fn() }, audit, new ClientAccessPolicy(prisma as PrismaService));
+    const gestor = { userId: mine.id, username: mine.username, role: "GESTOR" as const, clientId: null, accountId: null, accountType: null };
+    const response = { type: vi.fn(), set: vi.fn(), sendFile: vi.fn() };
+    /* El archivo de prueba no existe en disco: lo que se mira es si pasó el
+       permiso, que queda en la bitácora antes de servirlo. */
+    const open = () => files.receiptContent(receiptId, gestor, response as never).catch((error: unknown) => error);
+
+    await open();
+    await prisma.client.update({ where: { id: north.id }, data: { managerId: other.id } });
+    expect(await open()).toBeInstanceOf(NotFoundException);
+    expect(audit.events.map((event) => event.action)).toEqual(["RECEIPT_VIEWED", "RECEIPT_ACCESS_DENIED"]);
   });
 
   it("en la lista es de la empresa, cada pago dice su sucursal y se encuentra por cualquiera", async () => {

@@ -1,4 +1,5 @@
 import { recordingAudit } from "./support/security-audit";
+import { tokenClientAccess } from "./support/client-access";
 import { ForbiddenException, NotFoundException } from "@nestjs/common";
 import { describe, expect, it, vi } from "vitest";
 import { SecureFilesController } from "../src/modules/auth/secure-files.controller";
@@ -15,13 +16,14 @@ describe("SecureFilesController fase 11", () => {
   function setup(mimeType = "image/png") {
     const database = { paymentReceipt: { findUnique: vi.fn().mockResolvedValue({
       originalName: "transferencia cliente.png", mimeType, url: "/uploads/receipts/receipt-1.png",
-      clientId: "client-1", client: { managerId: "gestor-1" },
-    }) }, clientMembership: { findMany: vi.fn(({ where }: { where: { userId: string } }) => Promise.resolve(where.userId === "user-client-1"
-      ? [{ clientId: "client-1", client: { name: "Cliente", group: null, accounts: [{ id: "account-1", type: "PREPAGO" }] } }]
-      : [])) } };
+      id: "receipt-1", clientId: "client-1",
+    }),
+    /* La cartera del gestor la decide la base con receiptOwnershipWhere: aquí,
+       el comprobante es solo de gestor-1. */
+    findFirst: vi.fn(({ where }: { where: { client?: { is?: { AND?: { managerId?: string }[] } } } }) => Promise.resolve(where.client?.is?.AND?.[0]?.managerId === "gestor-1" ? { id: "receipt-1" } : null)) } };
     const response = { type: vi.fn(), set: vi.fn(), sendFile: vi.fn().mockReturnValue("sent") };
     const storage = { put: vi.fn(), get: vi.fn() };
-    return { controller: new SecureFilesController(database as never, storage, recordingAudit()), database, response };
+    return { controller: new SecureFilesController(database as never, storage, recordingAudit(), tokenClientAccess()), database, response };
   }
 
   it("sirve evidencia por receiptId con headers privados e inline", async () => {
@@ -61,7 +63,7 @@ describe("eventos de verificaciones fase 11", () => {
     const emit = vi.fn();
     const transport = { to: vi.fn(), emit };
     transport.to.mockReturnValue(transport);
-    const gateway = new TransactionsGateway({} as never, { managerOfAccount: async () => null } as never, { isCurrent: async () => true } as never);
+    const gateway = new TransactionsGateway({} as never, { managerOfAccount: async () => null } as never, { isCurrent: async () => true } as never, tokenClientAccess());
     (gateway as unknown as { server: typeof transport }).server = transport;
 
     gateway.publishVerification({
