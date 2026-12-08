@@ -25,8 +25,8 @@ export default function ConvertCompanyModal({ client, onClose, onConverted }: Pr
   const [submitted, setSubmitted] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const nameError = name.trim().length < 2 ? "Escribe el nombre de la empresa" : "";
-  const branchError = branchName.trim().length < 2 ? "Escribe el nombre de esta sucursal" : "";
+  const nameError = name.trim().length < 2 ? "Escribe el nombre de la empresa." : "";
+  const branchError = branchName.trim().length < 2 ? "Escribe el nombre de esta sucursal." : "";
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

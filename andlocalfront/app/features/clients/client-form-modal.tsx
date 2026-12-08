@@ -173,7 +173,7 @@ export default function ClientFormModal({ client, company = null, onEditCompany,
         <Section title="Identidad" className={styles.identity}>
           <div className={form.grid}>
             <Field className={form.wide} label={branchOf ? "Nombre de la sucursal" : "Nombre o razón social"} Icon={UserRound} error={shown("name")}>
-              {({ id, describedBy, invalid }) => <TextInput id={id} value={name} onChange={(event) => { setName(event.target.value); setError(""); }} onBlur={touch("name")} maxLength={80} autoComplete="organization" placeholder={branchOf ? `Ej. ${branchOf.name} Norte` : "Ej. Comercial Andina S.A."} aria-invalid={invalid} aria-describedby={describedBy} />}
+              {({ id, describedBy, invalid }) => <TextInput id={id} value={name} onChange={(event) => { setName(event.target.value); setError(""); }} onBlur={touch("name")} maxLength={80} autoComplete="organization" placeholder={branchOf ? `Ej. ${branchOf.name} Centro` : "Ej. Comercial Andina S.A."} aria-invalid={invalid} aria-describedby={describedBy} />}
             </Field>
             <Field label="RUC" Icon={IdCard} error={shown("ruc")} hint={kind
               ? <span className={fieldStyles.valid}><BadgeCheck size={14} aria-hidden="true" />RUC válido · {kind}</span>

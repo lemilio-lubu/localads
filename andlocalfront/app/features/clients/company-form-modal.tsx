@@ -80,7 +80,7 @@ export default function CompanyFormModal({ companyId, isAdmin = false, onClose, 
     return () => { active = false; };
   }, [editing, isAdmin]);
 
-  const nameError = name.trim().length < 2 ? "Escribe el nombre de la empresa" : "";
+  const nameError = name.trim().length < 2 ? "Escribe el nombre de la empresa." : "";
   const emailError = validateTeamEmail(accessEmail);
   const allBranchErrors = branches.map(branchErrors);
 
@@ -172,7 +172,7 @@ export default function CompanyFormModal({ companyId, isAdmin = false, onClose, 
           {!editing && (
             <Section title={`Sucursales · ${branches.length}`}>
               {branches.map((branch, index) => index === openBranch
-                ? <BranchEditor key={index} index={index} branch={branch} errors={submitted ? allBranchErrors[index] : {}} copied={index > 0} canRemove={branches.length > 1} creditTermDays={creditTermDays} onChange={(changes) => updateBranch(index, changes)} onRemove={() => removeBranch(index)} />
+                ? <BranchEditor key={index} index={index} companyName={name} branch={branch} errors={submitted ? allBranchErrors[index] : {}} copied={index > 0} canRemove={branches.length > 1} creditTermDays={creditTermDays} onChange={(changes) => updateBranch(index, changes)} onRemove={() => removeBranch(index)} />
                 : <BranchSummary key={index} index={index} branch={branch} invalid={submitted && Object.keys(allBranchErrors[index]).length > 0} canRemove={branches.length > 1} onOpen={() => setOpenBranch(index)} onRemove={() => removeBranch(index)} />)}
               {branches.length < MAX_BRANCHES
                 ? <button type="button" className={styles.addBranch} onClick={addBranch}><PlusCircle size={17} aria-hidden="true" />añadir otra sucursal</button>
@@ -224,7 +224,10 @@ function BranchSummary({ index, branch, invalid, canRemove, onOpen, onRemove }: 
   );
 }
 
-function BranchEditor({ index, branch, errors, copied, canRemove, creditTermDays, onChange, onRemove }: { index: number; branch: Branch; errors: Partial<Record<ClientProfileField, string>>; copied: boolean; canRemove: boolean; creditTermDays: number[] | null; onChange: (changes: Partial<Branch>) => void; onRemove: () => void }) {
+/* Ejemplo de nombre con el de la empresa: «Ej. Bogati Sur» en la segunda. */
+const exampleAreas = ["Norte", "Sur", "Centro", "Matriz"];
+
+function BranchEditor({ index, companyName, branch, errors, copied, canRemove, creditTermDays, onChange, onRemove }: { index: number; companyName: string; branch: Branch; errors: Partial<Record<ClientProfileField, string>>; copied: boolean; canRemove: boolean; creditTermDays: number[] | null; onChange: (changes: Partial<Branch>) => void; onRemove: () => void }) {
   const kind = rucKind(branch.ruc);
   return (
     <div className={styles.branch}>
@@ -235,7 +238,7 @@ function BranchEditor({ index, branch, errors, copied, canRemove, creditTermDays
       </div>
       <div className={styles.fields}>
         <Field label="Nombre de la sucursal" Icon={UserRound} error={errors.name}>
-          {({ id, describedBy, invalid }) => <TextInput id={id} value={branch.name} onChange={(event) => onChange({ name: event.target.value })} maxLength={80} placeholder="Ej. Bogati Norte" aria-invalid={invalid} aria-describedby={describedBy} />}
+          {({ id, describedBy, invalid }) => <TextInput id={id} value={branch.name} onChange={(event) => onChange({ name: event.target.value })} maxLength={80} placeholder={`Ej. ${companyName.trim() || "Bogati"} ${exampleAreas[index % exampleAreas.length]}`} aria-invalid={invalid} aria-describedby={describedBy} />}
         </Field>
         <Field label="RUC" Icon={IdCard} error={errors.ruc} hint={kind ? <span className={fieldStyles.valid}><BadgeCheck size={14} aria-hidden="true" />RUC válido · {kind}</span> : `${normalizeRuc(branch.ruc).length}/13 dígitos`}>
           {({ id, describedBy, invalid }) => <TextInput id={id} className={fieldStyles.mono} value={branch.ruc} onChange={(event) => onChange({ ruc: event.target.value })} inputMode="numeric" autoComplete="off" maxLength={17} placeholder="1790011674001" aria-invalid={invalid} aria-describedby={describedBy} />}

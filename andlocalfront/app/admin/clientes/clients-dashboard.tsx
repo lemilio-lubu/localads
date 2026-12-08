@@ -61,6 +61,11 @@ function groupByCompany(clients: AdminClient[]): ListEntry[] {
     companies.set(client.company.id, entry);
     entries.push(entry);
   }
+  /* Dentro de la empresa, en el orden en que se abrieron, como en la ficha:
+     la primera sucursal arriba. Las de baja siguen yendo al final. */
+  for (const entry of entries) {
+    if (entry.kind === "company") entry.branches.sort((a, b) => Number(a.status !== "ACTIVE") - Number(b.status !== "ACTIVE") || a.createdAt.localeCompare(b.createdAt));
+  }
   return entries;
 }
 
@@ -239,7 +244,7 @@ export default function ClientsDashboard() {
         onPasswordReset={(company) => { setCompanyForm(null); setIssued({ credentials: company.credentials, title: `nueva contraseña de ${company.name}` }); }} />}
       {converting && <ConvertCompanyModal client={converting} onClose={() => setConverting(null)} onConverted={reload} />}
       <CredentialsModal credentials={issued?.credentials ?? null} title={issued?.title ?? ""} onClose={() => setIssued(null)} />
-      <ClientDetailModal key={selectedClient?.id ?? "closed"} client={selectedClient} branches={selectedClient?.company ? clients.filter((client) => client.company?.id === selectedClient.company?.id).sort((x, y) => x.createdAt.localeCompare(y.createdAt)) : []} onSelect={setSelectedClient} onClose={() => setSelectedClient(null)} />
+      <ClientDetailModal key={selectedClient?.company?.id ?? selectedClient?.id ?? "closed"} client={selectedClient} branches={selectedClient?.company ? clients.filter((client) => client.company?.id === selectedClient.company?.id).sort((x, y) => x.createdAt.localeCompare(y.createdAt)) : []} onSelect={setSelectedClient} onClose={() => setSelectedClient(null)} />
     </div>
   );
 }

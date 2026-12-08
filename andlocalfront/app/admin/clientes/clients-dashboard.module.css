@@ -107,3 +107,10 @@
 .companyActions { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 .companyActions > button { min-height: var(--hit-target); padding-inline: var(--space-2); }
 @media (hover: hover) and (pointer: fine) { .company .clientRow:hover { box-shadow: var(--shadow-card); } }
+/* En el móvil el marco cede margen a las sucursales y sus dos botones van
+   a todo el ancho: en media columna su texto se partía en dos líneas. */
+@media (max-width: 650px) {
+  .company { padding: var(--space-1); }
+  .companyHead { padding: var(--space-1) var(--space-1) 0; }
+  .companyActions { display: grid; width: 100%; grid-template-columns: 1fr; }
+}

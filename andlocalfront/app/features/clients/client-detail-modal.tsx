@@ -37,9 +37,19 @@ function monthsSince(first: string) {
 
 function cycleStep(item?: TransactionListItem) { if (!item) return 0; if (item.rechargeStatus === "COMPLETED") return 4; if (item.rechargeStatus === "PROCESSING") return 3; if (item.rechargeStatus === "APPROVED") return 2; return 1; }
 
+/* El marco de la ficha se queda al saltar entre sucursales: solo el
+   contenido se vuelve a montar (y a consultar) con la sucursal nueva. */
 export default function ClientDetailModal({ client, branches = [], onSelect, onClose }: Props) {
+  if (!client) return null;
+  return <ModalShell open labelledBy="client-detail-title" className={styles.modal} onClose={onClose}>
+    {client.company && branches.length > 1 && onSelect && <nav className={styles.branches} aria-label={`Sucursales de ${client.company.name}`}><span><Building2 size={15} aria-hidden="true" />{client.company.name}</span>{branches.map((branch) => <button key={branch.id} type="button" aria-current={branch.id === client.id ? "page" : undefined} onClick={() => branch.id !== client.id && onSelect(branch)}>{branch.name}</button>)}</nav>}
+    <ClientDetail key={client.id} client={client} />
+  </ModalShell>;
+}
+
+function ClientDetail({ client }: { client: AdminClient }) {
   const [transactions, setTransactions] = useState<TransactionListItem[]>([]); const [detail, setDetail] = useState<AdminClientDetail | null>(null); const [loading, setLoading] = useState(true); const [error, setError] = useState("");
-  useEffect(() => { if (!client) return; let active = true; Promise.all([getAdminTransactionsPage({ clientId: client.id, limit: 100 }), getAdminClientDetail(client.id)]).then(([page, data]) => { if (active) { setTransactions(page.items); setDetail(data); } }).catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : "No fue posible consultar las transacciones"); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [client]);
+  useEffect(() => { let active = true; Promise.all([getAdminTransactionsPage({ clientId: client.id, limit: 100 }), getAdminClientDetail(client.id)]).then(([page, data]) => { if (active) { setTransactions(page.items); setDetail(data); } }).catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : "No fue posible consultar las transacciones"); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [client]);
   const summary = useMemo(() => {
     /* Las recargas rechazadas no son inversión: no cuentan en el total, el
        promedio ni las operaciones por plataforma. */
@@ -60,15 +70,13 @@ export default function ClientDetailModal({ client, branches = [], onSelect, onC
     const nextDue = dueDates[0] ?? null;
     return { total, average: months >= 2 ? total / months : null, appearances, requested, requestedTotal, nextDue, overdue: nextDue ? daysUntil(nextDue) < 0 : false };
   }, [transactions, detail]);
-  if (!client) return null;
   const latest = transactions[0]; const currentStep = cycleStep(latest); const pending = loading ? "consultando…" : "—";
-  return <ModalShell open labelledBy="client-detail-title" className={styles.modal} onClose={onClose}>
-    {client.company && branches.length > 1 && onSelect && <nav className={styles.branches} aria-label={`Sucursales de ${client.company.name}`}><span><Building2 size={15} aria-hidden="true" />{client.company.name}</span>{branches.map((branch) => <button key={branch.id} type="button" aria-current={branch.id === client.id ? "page" : undefined} onClick={() => branch.id !== client.id && onSelect(branch)}>{branch.name}</button>)}</nav>}
+  return <>
     <header className={styles.summary}><div className={styles.identity}><span className={styles.accountBadge}>cliente <b>{client.account.type === "POSTPAGO" ? "pos" : "pre"}</b>pago</span><h2 id="client-detail-title">{client.name}</h2><div className={styles.platforms}>{client.account.platforms.map((platform) => <PlatformPill key={platform} platform={platform.toLowerCase() as AdvertisingPlatform} />)}</div></div><div className={styles.metrics}><MetricCard className={styles.metric} label="plazo" valueSize="small" tone={summary.overdue ? "danger" : "default"}>{client.account.type !== "POSTPAGO" ? "no aplica" : summary.nextDue ? remainingLabel(daysUntil(summary.nextDue)) : `${client.account.creditDays} días`}</MetricCard><MetricCard className={styles.metric} label={summary.overdue ? "vencido desde" : "próximo vencimiento"} tone={summary.overdue ? "danger" : "default"}>{summary.nextDue ? formatDay(summary.nextDue) : pending}</MetricCard><MetricCard className={styles.metric} label="operaciones">{transactions.length}</MetricCard><MetricCard className={styles.metric} label="inversión" tone="success">{formatAmount(summary.total)}</MetricCard></div></header>
     <section className={styles.consumptionSummary} aria-label="Resumen de consumo"><div><small>consumo promedio mensual</small><strong>{loading ? pending : summary.average === null ? "sin histórico" : formatAmount(summary.average)}</strong></div><div><small>última recarga</small><strong>{loading ? pending : latest ? formatAmount(latest.pautaAmount) : "—"}</strong></div><div className={styles.platformTotals}>{platformOrder.map((platform) => <div key={platform} data-platform={platform.toLowerCase()}><span className={styles.platformLogo} aria-hidden="true"><Image src={platformLogos[platform].src} alt="" width={platformLogos[platform].width} height={platformLogos[platform].height} /></span><strong>{summary.appearances[platform]}</strong><small>operaciones con {platform.toLowerCase()}</small></div>)}</div></section>
     <div className={styles.detailGrid}><section className={`${styles.panel} ${styles.cyclePanel}`}><h3>Ciclo más reciente</h3>{latest ? <ol className={styles.cycle}>{["solicitada", "aprobada", "en proceso", "completada"].map((step, index) => <li key={step} data-active={index < currentStep}><span>{index + 1}</span><div><strong>{step}</strong>{index === 0 && <small>{formatDateTime(latest.createdAt)}</small>}</div></li>)}<li className={styles.payment}><small>estado del pago</small><strong>{paymentStatusLabel(latest.paymentStatus)}</strong></li></ol> : <p className={styles.empty}>Este cliente todavía no registra recargas.</p>}</section>
       <section className={styles.panel}><h3>Transacciones</h3><div className={styles.transactions} aria-live="polite" aria-busy={loading}>{transactions.slice(0, 4).map((item) => <div key={item.id} className={styles.transaction}><span>{item.code}</span><time dateTime={item.createdAt}>{formatDateTime(item.createdAt)}</time><strong>+{formatAmount(item.pautaAmount)}</strong><em data-status={item.rechargeStatus}>{rechargeStatusLabel(item.rechargeStatus)}</em></div>)}{loading && <p className={styles.empty}>Consultando transacciones…</p>}{!loading && error && <p className={styles.error} role="alert">{error}</p>}{!loading && !error && !transactions.length && <p className={styles.empty}>Sin transacciones registradas.</p>}</div></section>
       <section className={styles.panel}><h3>Participación por plataforma</h3><div className={styles.habits}>{platformOrder.map((platform) => { const percentage = summary.requestedTotal ? Math.round(summary.requested[platform] / summary.requestedTotal * 100) : 0; return <div key={platform} className={styles.habit}><div><span>{platform.toLowerCase()}</span><strong>{loading ? "—" : `${percentage}%`}</strong></div><div className={styles.track}><span data-platform={platform.toLowerCase()} style={{ transform: `scaleX(${loading ? 0 : percentage / 100})` }} /></div></div>; })}</div></section>
     </div>
-  </ModalShell>;
+  </>;
 }
