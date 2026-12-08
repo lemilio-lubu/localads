@@ -7,7 +7,7 @@ import StatusPill from "../../components/atoms/status-pill";
 import ModalShell from "../../components/organisms/modal-shell";
 import { authenticatedFetch, openAuthenticatedFile } from "../../lib/auth-api";
 import { coveredBranches, coveredLabel, type AdminVerification, type PendingVerification, type VerificationStatus } from "../../lib/admin-recharges-api";
-import { formatAmount, formatDateTime, formatDay } from "../../lib/format";
+import { formatAmount, formatCalendarDay, formatDateTime, formatDay } from "../../lib/format";
 import { paymentDestinationLabel } from "../payments/payment-account-panel";
 import { usePaymentAccount } from "../../lib/use-payment-account";
 import { resolveApiAssetUrl } from "../../lib/recharges-api";
@@ -128,8 +128,8 @@ function ReviewContent({ selected, destination, busy, error, onApprove, onReject
           </>}
           <div><dt>Banco</dt><dd>{selected.detail.ocr?.bank ?? "No identificado"}</dd></div>
           <div><dt>Cuenta de cobro</dt><dd>{destination}</dd></div>
-          <div><dt>Código bancario</dt><dd>{selected.detail.ocr?.transactionCode ?? "No identificado"}</dd></div>
-          <div><dt>Fecha detectada</dt><dd>{selected.detail.ocr?.detectedDate ?? "No detectada"}</dd></div>
+          <div><dt>N.º del banco</dt><dd>{selected.detail.ocr?.transactionCode ?? "No identificado"}</dd></div>
+          <div><dt>Fecha detectada</dt><dd>{selected.detail.ocr?.detectedDate ? formatCalendarDay(selected.detail.ocr.detectedDate) : "No detectada"}</dd></div>
           <div><dt>Confianza OCR</dt><dd>{selected.detail.ocr?.confidence == null ? "—" : `${Math.round(selected.detail.ocr.confidence)}%`}</dd></div>
         </dl>
         {selected.detail.decisionAudit && <div className={styles.audit}>

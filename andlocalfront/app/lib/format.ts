@@ -9,11 +9,15 @@ const moneyFormat = new Intl.NumberFormat("es-CO", { style: "currency", currency
 const dateTimeFormat = new Intl.DateTimeFormat("es-CO", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const percentFormat = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 2 });
 const dayFormat = new Intl.DateTimeFormat("es-CO", { day: "2-digit", month: "2-digit", year: "numeric" });
+const calendarDayFormat = new Intl.DateTimeFormat("es-CO", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" });
 const clockFormat = new Intl.DateTimeFormat("es-CO", { hour: "2-digit", minute: "2-digit" });
 
 export const formatAmount = (value: number) => moneyFormat.format(value);
 export const formatDateTime = (value: string) => dateTimeFormat.format(new Date(value));
 export const formatDay = (value: string) => dayFormat.format(new Date(value));
+/** Fecha sin hora, como la que lee el OCR del comprobante (llega a medianoche UTC):
+    se lee en UTC para que en Ecuador no se corra al día anterior. */
+export const formatCalendarDay = (value: string) => calendarDayFormat.format(new Date(value));
 /** Hora de la ultima carga, para la meta de lista. Estaba declarada identica
     en cuatro pantallas: facturas, transacciones, verificaciones y activaciones. */
 export const formatClock = (value: Date) => clockFormat.format(value);
