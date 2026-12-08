@@ -1,5 +1,6 @@
-/* Ancho al contenido con el de «pre» como suelo: «empresa» no cabe en 244. */
-.logo { display: flex; flex: none; width: max-content; min-width: 244px; height: 56px; align-items: center; }
+.logo { display: flex; width: 244px; height: 56px; align-items: center; }
+/* «empresa» no cabe en 244: mide lo que ocupa y no se deja encoger. */
+.logo[data-edition="empresa"] { flex: none; width: max-content; }
 .brandMark { display: flex; align-items: center; gap: 4px; }
 .brandMark img { display: block; object-fit: fill; }
 .brandMark img:first-child { width: 71px; height: 39px; }
@@ -17,4 +18,10 @@
 
 @media (max-width: 880px) {
   .logo { transform: scale(.78); transform-origin: left center; }
+  /* Más ancho que el resto, encoge con zoom: transform reduce lo que se ve
+     pero no el sitio que ocupa, y la página se salía de lado. */
+  .logo[data-edition="empresa"] { transform: none; zoom: .78; }
+}
+@media (max-width: 360px) {
+  .logo[data-edition="empresa"] { zoom: .68; }
 }

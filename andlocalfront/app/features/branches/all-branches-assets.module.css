@@ -67,3 +67,15 @@
 }
 
 @media (prefers-reduced-motion: reduce) { .go { transition-duration: 0ms; } }
+
+/* En un teléfono estrecho (320) nombre y saldo chocaban: sin avatar, el
+   nombre tiene el hueco hasta el saldo y, si aun así no cabe, se corta con
+   «…». Las franjas (solo el nombre) conservan el avatar. */
+@media (max-width: 400px) {
+  .deck:not([data-has-selection="true"]) .who > span:first-child,
+  .card[data-selected="true"] .who > span:first-child { display: none; }
+  .deck:not([data-has-selection="true"]) .who,
+  .card[data-selected="true"] .who { right: 152px; }
+  .who > span:last-child { min-width: 0; }
+  .who strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}

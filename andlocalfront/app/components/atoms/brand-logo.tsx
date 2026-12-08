@@ -13,7 +13,7 @@ const editionName = { pre: "prepago", pos: "pospago", empresa: "empresa", admin:
 
 export default function BrandLogo({ edition, size = "regular" }: BrandLogoProps) {
   return (
-    <div className={`${styles.logo} ${size === "compact" ? styles.compact : ""}`} aria-label={`AND Local Ads${edition ? ` ${editionName[edition]}` : ""}`}>
+    <div className={`${styles.logo} ${size === "compact" ? styles.compact : ""}`} data-edition={edition} aria-label={`AND Local Ads${edition ? ` ${editionName[edition]}` : ""}`}>
       <span className={styles.brandMark}>
         <Image src="/figma/logo-and.svg" alt="AND" width={71} height={39} priority />
         <Image src="/figma/logo-localads.svg" alt="Local Ads" width={77} height={37} priority />
