@@ -8,10 +8,10 @@ import {
   Query,
   UseFilters,
 } from "@nestjs/common";
-import { ForbiddenException } from "@nestjs/common";
 import { TransactionsGateway } from "./transactions.gateway";
 import { CurrentUser, Roles } from "../../auth/auth.decorators";
 import { AuthPrincipal } from "../../auth/auth.types";
+import { requireOwnAccount } from "../../auth/own-account";
 import { ApproveCampaignActivation } from "../application/use-cases/approve-campaign-activation";
 import { ListClientCampaignActivations } from "../application/use-cases/list-client-campaign-activations";
 import { ListPendingCampaignActivations } from "../application/use-cases/list-pending-campaign-activations";
@@ -42,7 +42,7 @@ export class CampaignActivationRequestsController {
   @Roles("CLIENT")
   async request(@Body() body: CreateCampaignActivationRequestDto, @CurrentUser() user?: AuthPrincipal) {
     const result = await this.requestActivation.execute({
-      accountId: ownAccount(user, body.accountId),
+      accountId: requireOwnAccount(user, body.accountId),
       platform: body.platform,
       requesterName: body.requesterName,
       externalAccountId: body.externalAccountId,
@@ -56,7 +56,7 @@ export class CampaignActivationRequestsController {
   @Get()
   @Roles("CLIENT")
   listOwn(@Query() query: ListOwnCampaignActivationRequestsQueryDto, @CurrentUser() user?: AuthPrincipal) {
-    return this.listClientActivations.execute({ accountId: ownAccount(user, query.accountId) });
+    return this.listClientActivations.execute({ accountId: requireOwnAccount(user, query.accountId) });
   }
 }
 
@@ -110,8 +110,3 @@ export class AdminCampaignActivationRequestsController {
   }
 }
 
-function ownAccount(user: AuthPrincipal | undefined, requested: string): string {
-  if (!user) return requested; // Unit tests call controllers without the global guard.
-  if (!user.accountId) throw new ForbiddenException("El usuario no está vinculado a una cuenta");
-  return user.accountId;
-}

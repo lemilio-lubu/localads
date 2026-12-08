@@ -142,6 +142,13 @@ export class PrismaClientAdminRepository implements ClientAdminRepository {
             ...(input.status !== undefined && { status: input.status }),
           },
         });
+        /* El usuario guarda una copia del tipo de cuenta, que viaja en su
+           token y decide su portada y los enlaces de sus avisos. Al pasar de
+           prepago a pospago (o al revés) no se actualizaba, y el cliente
+           seguía tratado con el tipo anterior. Va en la misma transacción. */
+        if (input.accountType !== undefined) {
+          await database.authUser.updateMany({ where: { clientId: id, role: "CLIENT" }, data: { accountType: input.accountType } });
+        }
         if (input.platforms) {
           const version = await database.client.updateMany({
             where: { id, platformsVersion: input.expectedPlatformsVersion ?? current.platformsVersion },
