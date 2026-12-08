@@ -75,14 +75,16 @@ function Shell({ accountType, activePage, contentSize = "standard", contentAlign
   /* Cambiar de sucursal monta la página de nuevo: nada de lo escrito para
      una se queda puesto en otra. */
   return <BranchContext.Provider value={selection}>
-    <AccountFrame accountType={accountType} activePage={activePage} contentSize={contentSize} contentAlign={contentAlign} onLogout={logOut}>
+    {/* Junto al logo, lo que es: una empresa reúne sucursales de los dos
+        tipos, así que «pre» o «pos» no la describe. */}
+    <AccountFrame company={selection.branches.some((item) => item.company !== null)} accountType={accountType} activePage={activePage} contentSize={contentSize} contentAlign={contentAlign} onLogout={logOut}>
       <Fragment key={branch?.clientId ?? "todas"}>{children}</Fragment>
     </AccountFrame>
   </BranchContext.Provider>;
 }
 
 /* Se monta ya con la sesión resuelta: la imagen es la de ese usuario. */
-function AccountFrame(props: { accountType: AccountType; activePage: AccountPage; contentSize: "standard" | "wide"; contentAlign: "start" | "center"; onLogout: () => void; children: ReactNode }) {
+function AccountFrame(props: { company: boolean; accountType: AccountType; activePage: AccountPage; contentSize: "standard" | "wide"; contentAlign: "start" | "center"; onLogout: () => void; children: ReactNode }) {
   const avatarSrc = useMyAvatar();
   return <AccountTemplate {...props} avatarSrc={avatarSrc} userName={getCurrentUser()?.displayName ?? getCurrentUser()?.username} headerActions={<><BranchPicker /><NotificationBell /></>} />;
 }

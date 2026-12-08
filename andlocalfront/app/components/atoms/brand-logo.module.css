@@ -1,4 +1,5 @@
-.logo { display: flex; width: 244px; height: 56px; align-items: center; }
+/* Ancho al contenido con el de «pre» como suelo: «empresa» no cabe en 244. */
+.logo { display: flex; flex: none; width: max-content; min-width: 244px; height: 56px; align-items: center; }
 .brandMark { display: flex; align-items: center; gap: 4px; }
 .brandMark img { display: block; object-fit: fill; }
 .brandMark img:first-child { width: 71px; height: 39px; }
