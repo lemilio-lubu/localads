@@ -68,7 +68,9 @@ export class AuthService {
     }
     try { await this.principalFor(user); }
     catch (error) {
-      await this.audit.record({ action: "LOGIN_FAILED", outcome: "FAILURE", actorUserId: null, target: { type: "USER", id: user.id }, detail: { reason: "INACTIVE_CLIENT" } });
+      /* principalFor rechaza por dos motivos: un rol que no existe o un
+         cliente sin ningún acceso activo. La bitácora dice cuál fue. */
+      await this.audit.record({ action: "LOGIN_FAILED", outcome: "FAILURE", actorUserId: null, target: { type: "USER", id: user.id }, detail: { reason: isAuthRole(user.role) ? "INACTIVE_CLIENT" : "INVALID_ROLE" } });
       throw error;
     }
     /* Con el doble factor activo, la clave sola no abre sesion: devuelve un

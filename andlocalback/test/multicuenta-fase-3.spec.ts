@@ -110,7 +110,6 @@ describe("Multicuenta fase 3 - el portal decide por membresías", () => {
       { verify: vi.fn().mockReturnValue({ ...user, exp: Math.floor(Date.now() / 1000) + 900 }) } as never,
       { managerOfClient: vi.fn(), managerOfAccount: vi.fn() } as never,
       { isCurrent: vi.fn().mockResolvedValue(true) } as never,
-      undefined,
       policy,
     );
     const join = vi.fn();

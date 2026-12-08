@@ -12,7 +12,7 @@ import { ApplicationErrorFilter } from "./application-error.filter";
 @UseFilters(ApplicationErrorFilter)
 @Roles("ADMIN", "GESTOR", "CLIENT")
 export class InvoiceDocumentsController {
-  constructor(private readonly getInvoiceDocument: GetInvoiceDocument, private readonly access?: ClientAccessPolicy) {}
+  constructor(private readonly getInvoiceDocument: GetInvoiceDocument, private readonly access: ClientAccessPolicy) {}
 
   @Get(":invoiceId/content")
   async content(@Param("invoiceId") invoiceId: string, @CurrentUser() user: AuthPrincipal, @Res() response: Response) {
@@ -30,8 +30,6 @@ export class InvoiceDocumentsController {
   }
 
   private async branchesOf(user: AuthPrincipal): Promise<string[]> {
-    if (user.role !== "CLIENT") return [];
-    if (!this.access) return user.clientId ? [user.clientId] : [];
-    return this.access.clientIds(user);
+    return user.role === "CLIENT" ? this.access.clientIds(user) : [];
   }
 }

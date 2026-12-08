@@ -28,8 +28,8 @@ export class TransactionsGateway implements VerificationRealtimePublisher, Platf
     private readonly accessTokens: AccessTokenService,
     @Inject(MANAGER_SCOPE_QUERY) private readonly scopeQueries: ManagerScopeQueryPort,
     private readonly sessions: SessionStateService,
+    private readonly access: ClientAccessPolicy,
     @Optional() @Inject(REALTIME_CLIENT_LOOKUP) private readonly clients?: RealtimeClientLookupPort,
-    @Optional() private readonly access?: ClientAccessPolicy,
   ) {}
   @WebSocketServer()
   private server!: Server;
@@ -100,21 +100,14 @@ export class TransactionsGateway implements VerificationRealtimePublisher, Platf
     if (user.role === "ADMIN") client.join("transactions:admin");
     if (user.role === "GESTOR") client.join(managerRoom(user.userId));
     if (user.role !== "CLIENT") return;
-    if (!this.access) {
-      // Pruebas que montan el gateway a mano: la sucursal del token.
-      if (user.accountId) client.join(accountRoom(user.accountId));
-      if (user.clientId) client.join(`platforms:client:${user.clientId}`);
-      return;
-    }
     for (const branch of await this.branchesOf(user)) {
       client.join(accountRoom(branch.accountId));
       client.join(`platforms:client:${branch.clientId}`);
     }
   }
 
-  private async branchesOf(user: AuthPrincipal): Promise<{ clientId: string; accountId: string }[]> {
-    if (this.access) return this.access.accessesOf(user).catch(() => []);
-    return user.clientId && user.accountId ? [{ clientId: user.clientId, accountId: user.accountId }] : [];
+  private branchesOf(user: AuthPrincipal) {
+    return this.access.accessesOf(user).catch(() => []);
   }
 
   /* Solo para el propio usuario, por su sala personal. */

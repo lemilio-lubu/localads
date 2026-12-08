@@ -42,6 +42,7 @@ const fields: Record<string, string> = {
 const loginReasons: Record<string, string> = {
   BAD_PASSWORD: "La contraseña era incorrecta.", LOCKED: "Su cuenta estaba bloqueada por demasiados intentos.",
   INACTIVE_USER: "Su usuario está dado de baja.", INACTIVE_CLIENT: "Su empresa está inactiva.",
+  INVALID_ROLE: "Su usuario no tiene un rol válido.",
 };
 const methods: Record<string, string> = { PASSWORD: "Con su contraseña.", TOTP: "Con su contraseña y el doble factor.", RECOVERY_CODE: "Con un código de recuperación." };
 const text = (value: unknown) => (typeof value === "string" ? value : null);

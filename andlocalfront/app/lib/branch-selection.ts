@@ -28,14 +28,6 @@ export function useBranch(): BranchSelection {
 /* La ruta del portal que corresponde al tipo de la sucursal. */
 export const routeOf = (branch: Pick<Branch, "accountType">): AccountType => branch.accountType === "PREPAGO" ? "prepago" : "flex";
 
-/* El nombre corto de la sucursal dentro de su empresa: «Bogati Norte» en
-   «Bogati» se lee «Norte». */
-export function shortName(branch: Branch) {
-  const company = branch.company?.trim();
-  if (company && branch.name.toLowerCase().startsWith(`${company.toLowerCase()} `)) return branch.name.slice(company.length + 1);
-  return branch.name;
-}
-
 /* La sucursal elegida en la dirección, si es una de las suyas. */
 export function branchFrom(branches: readonly Branch[], requested: string | null): Branch | null {
   if (branches.length === 1) return branches[0]!;

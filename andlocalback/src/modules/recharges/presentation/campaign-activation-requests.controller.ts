@@ -37,7 +37,7 @@ export class CampaignActivationRequestsController {
     private readonly requestActivation: RequestCampaignActivation,
     private readonly listClientActivations: ListClientCampaignActivations,
     private readonly realtime: TransactionsGateway,
-    private readonly access?: ClientAccessPolicy,
+    private readonly access: ClientAccessPolicy,
   ) {}
 
   @Post()

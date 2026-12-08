@@ -115,7 +115,7 @@ export class PrismaCompanyRepository implements CompanyRepository {
 
   async update(companyId: string, changes: CompanyChanges) {
     try {
-      const found = await this.prisma.$transaction(async (database) => {
+      return await this.prisma.$transaction(async (database) => {
         const company = await database.clientGroup.findUnique({ where: { id: companyId }, select: { id: true } });
         if (!company) return false;
         if (changes.name !== undefined) await database.clientGroup.update({ where: { id: companyId }, data: { name: changes.name.trim() } });
@@ -132,7 +132,6 @@ export class PrismaCompanyRepository implements CompanyRepository {
         }
         return true;
       });
-      return found ? this.findById(companyId, {}) : null;
     } catch (error) {
       handlePersistenceError(error);
     }

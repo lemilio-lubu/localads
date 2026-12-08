@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { tokenClientAccess } from "./support/client-access";
 import { plainToInstance } from "class-transformer";
 import { validate } from "class-validator";
 import { describe, expect, it, vi } from "vitest";
@@ -88,6 +89,7 @@ describe("Fase 3 - TransactionVerificationsController", () => {
     const ajena = new TransactionVerificationsController(
       {} as never, approve as never, {} as never, {} as never, {} as never,
       new AssertManagerScope({ ownsTransaction: async () => false, ownsVerification: async () => false, ownsActivationRequest: async () => false, ownsReceipt: async () => false, managerOfClient: async () => null, managerOfAccount: async () => null }),
+      tokenClientAccess(),
     );
     await expect(ajena.approve("verification-ajena", { administratorId: "gestor-1" }, gestor))
       .rejects.toMatchObject({ code: "VERIFICATION_NOT_FOUND", status: 404 });

@@ -32,16 +32,14 @@ export class MyRechargeQueriesController {
     private readonly getTransactions: GetMyTransactions,
     private readonly getTransactionDetail: GetMyTransactionDetail,
     private readonly getPayablePayments: GetMyPayablePayments,
-    private readonly access?: ClientAccessPolicy,
+    private readonly access: ClientAccessPolicy,
   ) {}
 
-  /* Las de una sola sucursal llevan ?clientId= para elegirla; sin él, la de
-     siempre. La política comprueba que sea de la persona. */
   /* Las sucursales de la persona, para el selector del portal. Con una
      sola, el portal no enseña selector. */
   @Get("branches")
   async branches(@CurrentUser() user: AuthPrincipal) {
-    const accesses = await this.policy().accessesOf(user);
+    const accesses = await this.access.accessesOf(user);
     return accesses.map(({ clientId, accountId, accountType, name, company }) => ({ clientId, accountId, accountType, name, company }));
   }
 
@@ -97,19 +95,12 @@ export class MyRechargeQueriesController {
 
   private async branchOf(user: AuthPrincipal | string | undefined, requested?: string) {
     if (typeof user === "string" || user === undefined) return requireClientId(user);
-    return (await this.policy().branch(user, requested)).clientId;
+    return (await this.access.branch(user, requested)).clientId;
   }
 
   private async scopeOf(user: AuthPrincipal | string | undefined, requested?: string) {
     if (typeof user === "string" || user === undefined) return [requireClientId(user)];
-    return this.policy().clientIds(user, requested);
-  }
-
-  /* Opcional solo para las pruebas que construyen el controlador a mano sin
-     usuario; con usuario es obligatoria. */
-  private policy() {
-    if (!this.access) throw new Error("ClientAccessPolicy no está configurada");
-    return this.access;
+    return this.access.clientIds(user, requested);
   }
 }
 

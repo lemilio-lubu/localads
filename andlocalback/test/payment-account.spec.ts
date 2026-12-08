@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { tokenClientAccess } from "./support/client-access";
 import { normalizePaymentAccount } from "../src/modules/payment-account/domain/payment-account";
 import { PaymentAccountRepository, PaymentAccountView } from "../src/modules/payment-account/application/ports/payment-account.repository";
 import { GetPaymentAccount } from "../src/modules/payment-account/application/use-cases/get-payment-account";
@@ -127,8 +128,8 @@ describe("PaymentAccountController", () => {
   it("verla la pueden todos los roles; la referencia solo sale para el cliente del token", async () => {
     expect(rolesOf(PaymentAccountController.prototype.get)).toEqual(["CLIENT", "GESTOR", "ADMIN"]);
     const get = vi.fn().mockResolvedValue({ account: null, reference: null });
-    const controller = new PaymentAccountController({ execute: get } as never, {} as never, {} as never);
-    const principal = { userId: "u", username: "x", accountId: null, accountType: null };
+    const controller = new PaymentAccountController({ execute: get } as never, {} as never, {} as never, tokenClientAccess());
+    const principal = { userId: "u", username: "x", accountId: "account-1", accountType: null };
     await controller.get({ ...principal, role: "CLIENT", clientId: "client-1" });
     await controller.get({ ...principal, role: "GESTOR", clientId: "client-9" });
     expect(get.mock.calls).toEqual([[{ clientId: "client-1" }], [{ clientId: null }]]);

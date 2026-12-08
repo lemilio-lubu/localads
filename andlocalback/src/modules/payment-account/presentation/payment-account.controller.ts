@@ -15,7 +15,7 @@ export class PaymentAccountController {
     private readonly getAccount: GetPaymentAccount,
     private readonly updateAccount: UpdatePaymentAccount,
     private readonly listHistory: ListPaymentAccountHistory,
-    private readonly access?: ClientAccessPolicy,
+    private readonly access: ClientAccessPolicy,
   ) {}
 
   /* Cliente, gestor y admin: el cliente la necesita para pagar y el equipo para
@@ -25,8 +25,7 @@ export class PaymentAccountController {
   @Roles("CLIENT", "GESTOR", "ADMIN")
   async get(@CurrentUser() user: AuthPrincipal, @Query("clientId") clientId?: string) {
     if (user.role !== "CLIENT") return this.getAccount.execute({ clientId: null });
-    const branch = this.access ? (await this.access.branch(user, clientId)).clientId : user.clientId;
-    return this.getAccount.execute({ clientId: branch });
+    return this.getAccount.execute({ clientId: (await this.access.branch(user, clientId)).clientId });
   }
 
   @Put("admin/payment-account")

@@ -28,7 +28,7 @@ export class TransactionVerificationsController {
     private readonly uploadReceipt: UploadPaymentReceipt,
     private readonly ocrDispatcher: TransactionReceiptOcrDispatcher,
     private readonly scope: AssertManagerScope,
-    private readonly access?: ClientAccessPolicy,
+    private readonly access: ClientAccessPolicy,
   ) {}
 
   @Post("transaction-receipts/:receiptId/ocr")
@@ -124,7 +124,6 @@ export class TransactionVerificationsController {
   }
 
   private async ownBranches(user: AuthPrincipal) {
-    if (!this.access) throw new Error("ClientAccessPolicy no está disponible");
     try { return await this.access.clientIds(user); }
     catch { throw new ForbiddenException("No puedes cargar comprobantes para este pago"); }
   }

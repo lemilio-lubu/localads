@@ -31,8 +31,8 @@ export class TransactionsController {
     private readonly requestPrepaidTransaction: RequestPrepaidTransaction,
     private readonly ocrDispatcher: TransactionReceiptOcrDispatcher,
     private readonly requestPostpaidTransaction: RequestPostpaidTransaction,
+    private readonly access: ClientAccessPolicy,
     private readonly realtime?: TransactionsGateway,
-    private readonly access?: ClientAccessPolicy,
   ) {}
 
   @Post("prepaid")

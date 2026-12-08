@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { TransactionPaymentStatus, TransactionRechargeStatus } from "../domain/model/domain-status";
 import { VerificationStatus } from "../domain/recharge.types";
 import { TransactionsGateway } from "./transactions.gateway";
+import { tokenClientAccess } from "../../../../test/support/client-access";
 
 /* La sesion sigue vigente salvo que el test diga otra cosa. */
 const liveSessions = { isCurrent: vi.fn().mockResolvedValue(true) };
@@ -36,7 +37,7 @@ function serverDouble() {
 }
 
 function gatewayWith(scope: object, server?: ReturnType<typeof serverDouble>) {
-  const gateway = new TransactionsGateway({} as never, scope as never, liveSessions as never);
+  const gateway = new TransactionsGateway({} as never, scope as never, liveSessions as never, tokenClientAccess());
   if (server) (gateway as unknown as { server: typeof server }).server = server;
   return gateway;
 }
@@ -46,19 +47,19 @@ describe("TransactionsGateway", () => {
     const join = vi.fn();
     const disconnect = vi.fn();
     const gateway = new TransactionsGateway({ verify: vi.fn().mockReturnValue({
-      userId: "user-1", role: "CLIENT", accountId: "account-1", exp: future(),
-    }) } as never, noScope as never, liveSessions as never);
+      userId: "user-1", role: "CLIENT", clientId: "client-1", accountId: "account-1", exp: future(),
+    }) } as never, noScope as never, liveSessions as never, tokenClientAccess());
 
     await gateway.handleConnection({ handshake: { auth: { accessToken: "jwt" } }, data: {}, join, disconnect } as never);
 
-    // Su cuenta y su sala personal (bandeja de avisos); ninguna otra.
-    expect(join.mock.calls.map(([room]) => room)).toEqual(["user:user-1", "account:account-1"]);
+    // Su sala personal (bandeja de avisos) y las de su sucursal; ninguna otra.
+    expect(join.mock.calls.map(([room]) => room)).toEqual(["user:user-1", "account:account-1", "platforms:client:client-1"]);
     expect(disconnect).not.toHaveBeenCalled();
   });
 
   it("desconecta tokens inválidos y no permite que un cliente se suscriba como administrador", async () => {
     const disconnect = vi.fn();
-    const invalid = new TransactionsGateway({ verify: vi.fn(() => { throw new Error("invalid"); }) } as never, noScope as never, liveSessions as never);
+    const invalid = new TransactionsGateway({ verify: vi.fn(() => { throw new Error("invalid"); }) } as never, noScope as never, liveSessions as never, tokenClientAccess());
     await invalid.handleConnection({ handshake: { auth: {} }, data: {}, join: vi.fn(), disconnect } as never);
     expect(disconnect).toHaveBeenCalledWith(true);
 
@@ -70,7 +71,7 @@ describe("TransactionsGateway", () => {
 
   it("rechaza el socket de una sesión que ya no vale (baja, rol o clave cambiados)", async () => {
     const join = vi.fn(); const disconnect = vi.fn();
-    const gateway = new TransactionsGateway({ verify: vi.fn().mockReturnValue({ userId: "user-1", role: "CLIENT", accountId: "account-1", exp: future() }) } as never, noScope as never, { isCurrent: vi.fn().mockResolvedValue(false) } as never);
+    const gateway = new TransactionsGateway({ verify: vi.fn().mockReturnValue({ userId: "user-1", role: "CLIENT", accountId: "account-1", exp: future() }) } as never, noScope as never, { isCurrent: vi.fn().mockResolvedValue(false) } as never, tokenClientAccess());
     await gateway.handleConnection({ handshake: { auth: { accessToken: "jwt" } }, data: {}, join, disconnect } as never);
     expect(join).not.toHaveBeenCalled();
     expect(disconnect).toHaveBeenCalledWith(true);
@@ -81,7 +82,7 @@ describe("TransactionsGateway", () => {
     try {
       const disconnect = vi.fn();
       const exp = Math.floor(Date.now() / 1000) + 30;
-      const gateway = new TransactionsGateway({ verify: vi.fn().mockReturnValue({ userId: "user-1", role: "CLIENT", accountId: "account-1", exp }) } as never, noScope as never, liveSessions as never);
+      const gateway = new TransactionsGateway({ verify: vi.fn().mockReturnValue({ userId: "user-1", role: "CLIENT", accountId: "account-1", exp }) } as never, noScope as never, liveSessions as never, tokenClientAccess());
       const client = { handshake: { auth: { accessToken: "jwt" } }, data: {} as Record<string, unknown>, join: vi.fn(), disconnect, connected: true };
       await gateway.handleConnection(client as never);
       await vi.advanceTimersByTimeAsync(31_000);
@@ -109,7 +110,7 @@ describe("TransactionsGateway · alcance del gestor", () => {
     const join = vi.fn();
     const gateway = new TransactionsGateway({ verify: vi.fn().mockReturnValue({
       userId: "auth-gestor", role: "GESTOR", clientId: null, accountId: null, exp: future(),
-    }) } as never, noScope as never, liveSessions as never);
+    }) } as never, noScope as never, liveSessions as never, tokenClientAccess());
 
     await gateway.handleConnection({ handshake: { auth: { accessToken: "jwt" } }, data: {}, join, disconnect: vi.fn() } as never);
 
@@ -150,7 +151,7 @@ describe("TransactionsGateway · alcance del gestor", () => {
      que construia el gateway sin el puerto. */
   it("una consulta que revienta de forma síncrona tampoco tumba el evento", async () => {
     const server = serverDouble();
-    const gateway = new TransactionsGateway({} as never, undefined as never, liveSessions as never);
+    const gateway = new TransactionsGateway({} as never, undefined as never, liveSessions as never, tokenClientAccess());
     (gateway as unknown as { server: typeof server }).server = server;
 
     expect(() => gateway.publishPlatforms("client-001")).not.toThrow();
@@ -167,7 +168,7 @@ describe("TransactionsGateway · alcance del gestor", () => {
   it("resuelve el cliente de una transacción o factura y avisa a sus salas", async () => {
     const server = serverDouble();
     const lookup = { clientOfTransaction: vi.fn().mockResolvedValue("client-001"), clientOfInvoice: vi.fn().mockResolvedValue("client-002") };
-    const gateway = new TransactionsGateway({} as never, scopeOf(null) as never, liveSessions as never, lookup);
+    const gateway = new TransactionsGateway({} as never, scopeOf(null) as never, liveSessions as never, tokenClientAccess(), lookup);
     (gateway as unknown as { server: typeof server }).server = server;
 
     gateway.publishTransaction("tx-001");
@@ -182,7 +183,7 @@ describe("TransactionsGateway · alcance del gestor", () => {
   it("si no encuentra el cliente o la consulta falla, no emite ni lanza", async () => {
     const server = serverDouble();
     const lookup = { clientOfTransaction: vi.fn().mockResolvedValue(null), clientOfInvoice: vi.fn().mockRejectedValue(new Error("base caida")) };
-    const gateway = new TransactionsGateway({} as never, scopeOf(null) as never, liveSessions as never, lookup);
+    const gateway = new TransactionsGateway({} as never, scopeOf(null) as never, liveSessions as never, tokenClientAccess(), lookup);
     (gateway as unknown as { server: typeof server }).server = server;
 
     expect(() => { gateway.publishTransaction("tx-404"); gateway.publishInvoice("invoice-001"); }).not.toThrow();

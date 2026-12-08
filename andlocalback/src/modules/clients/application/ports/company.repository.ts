@@ -29,7 +29,8 @@ export interface CompanyRepository {
   addBranch(companyId: string, profile: ClientProfileInput, managerId: string | null): Promise<AdminClientView>;
   /* Visible si alguna de sus sucursales lo es. */
   findById(companyId: string, scope: ManagerScope): Promise<CompanyView | null>;
-  update(companyId: string, changes: CompanyChanges): Promise<CompanyView | null>;
+  /* false si la empresa no existe. */
+  update(companyId: string, changes: CompanyChanges): Promise<boolean>;
   /* Como en un cliente: otra clave, cambio obligatorio y sesiones cortadas.
      false si ese usuario ya no es el acceso de la empresa. */
   resetPassword(companyId: string, username: string, passwordHash: string): Promise<boolean>;

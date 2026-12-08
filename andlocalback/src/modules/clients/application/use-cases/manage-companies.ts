@@ -80,11 +80,11 @@ export class ManageCompanies {
   /* Nombre de la empresa y correo con el que entra su persona. */
   async update(companyId: string, changes: Readonly<{ name?: string; accessEmail?: string }>, scope: ManagerScope) {
     await this.get(companyId, scope);
-    const updated = await this.companies.update(companyId, {
+    const found = await this.companies.update(companyId, {
       ...(changes.name !== undefined && { name: companyName(changes.name) }),
       ...(changes.accessEmail !== undefined && { accessUsername: changes.accessEmail }),
     });
-    if (!updated) throw new ApplicationError("COMPANY_NOT_FOUND", "La empresa no existe", 404);
+    if (!found) throw new ApplicationError("COMPANY_NOT_FOUND", "La empresa no existe", 404);
     const fields = (["name", "accessEmail"] as const).filter((field) => changes[field] !== undefined);
     if (fields.length) await this.audit.record({ action: "COMPANY_UPDATED", outcome: "SUCCESS", target: { type: "COMPANY", id: companyId }, detail: { fields } });
     return this.get(companyId, scope);

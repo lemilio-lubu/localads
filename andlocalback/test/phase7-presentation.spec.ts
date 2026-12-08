@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { tokenClientAccess } from "./support/client-access";
 import { plainToInstance } from "class-transformer";
 import { validate } from "class-validator";
 import { describe, expect, it, vi } from "vitest";
@@ -94,6 +95,7 @@ describe("Fase 7 - endpoints de lectura", () => {
         getMyTransactions as never,
         getMyTransactionDetail as never,
         getPayablePayments as never,
+        tokenClientAccess(),
       ),
       admin: new AdminRechargeQueriesController(
         listAdminTransactions as never,

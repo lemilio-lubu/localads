@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { tokenClientAccess } from "./support/client-access";
 import { plainToInstance } from "class-transformer";
 import { validate } from "class-validator";
 import { describe, expect, it, vi } from "vitest";
@@ -102,6 +103,7 @@ describe("Fase 6 - endpoints de activacion", () => {
       requestActivation as never,
       listClient as never,
       realtime as never,
+      tokenClientAccess(),
     );
     const adminController = new AdminCampaignActivationRequestsController(
       listAdmin as never,
