@@ -16,9 +16,8 @@ function initialsOf(name: string) {
   return letters.toUpperCase();
 }
 
-/* Mismo nombre, mismo color siempre. La tarjeta de una sucursal en el mazo
-   usa el mismo tono, en oscuro. */
-export function toneOf(name: string) {
+/* Mismo nombre, mismo color siempre. */
+function toneOf(name: string) {
   let hash = 0;
   for (const character of name) hash = (hash * 31 + character.codePointAt(0)!) >>> 0;
   return (hash % tones) + 1;

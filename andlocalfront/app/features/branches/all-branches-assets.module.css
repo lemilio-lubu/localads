@@ -1,9 +1,9 @@
-/* La tarjeta de una sucursal en el mazo (maqueta aprobada): el tono de su
-   avatar, en oscuro, con su nombre, tipo y saldo. Abierta enseña sus
+/* La tarjeta de una sucursal en el mazo (maqueta aprobada): un tono oscuro
+   según su posición, con su nombre, tipo y saldo. Abierta enseña sus
    plataformas, su crédito y «ver sus tarjetas». La posición la pone el mazo. */
 .card { height: var(--card-height, 304px); overflow: hidden; border-radius: var(--radius-card); color: var(--color-text-on-fill); box-shadow: var(--shadow-deck-card); isolation: isolate; will-change: transform; }
-/* Tonos sobrios: el color del avatar, oscuro y apagado. Distinguen una
-   sucursal de otra sin competir con el total. */
+/* Tonos sobrios, oscuros y apagados. Distinguen una sucursal de la de al
+   lado sin competir con el total. */
 .card[data-tone="1"] { background: var(--color-branch-green); }
 .card[data-tone="2"] { background: var(--color-branch-teal); }
 .card[data-tone="3"] { background: var(--color-branch-violet); }
@@ -42,7 +42,7 @@
 .deck[data-has-selection="true"] .card:not([data-selected="true"]) .balance { display: none; }
 .late { color: var(--color-danger-on-fill); }
 /* Enlace de texto dentro del total: sin la píldora del botón «recarga ahora». */
-.deck .invoices { display: inline; width: auto; height: auto; margin: 0; background: none; color: var(--color-text-on-fill); font-size: inherit; font-weight: var(--font-weight-regular); text-decoration: underline; text-underline-offset: 2px; }
+.deck .invoices { display: inline; width: auto; height: auto; margin: 0; background: none; color: var(--color-text-on-fill); font-size: inherit; font-weight: var(--font-weight-regular); text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
 @media (hover: hover) and (pointer: fine) { .card:not([data-selected="true"]):hover { box-shadow: var(--shadow-deck-card), inset 0 0 0 2px rgb(255 255 255 / 30%); } .go:hover { background: var(--color-surface-hover); } }
 
 @media (max-width: 560px) {
@@ -57,6 +57,10 @@
      botón termina a 16 de ella, el mismo aire que hay sobre la tarjeta. */
   .more { top: 70px; right: var(--space-2); left: var(--space-2); gap: var(--space-1); }
   .go { margin-top: var(--space-half); }
+  /* Una sola línea: en dos, «ver sus tarjetas» bajaba bajo la franja de
+     la sucursal siguiente. El total de la línea se ve en «ver sus tarjetas». */
+  .credit { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .limit { display: none; }
   /* Una sola línea, deslizable: si saltan a una segunda, la franja de la
      siguiente sucursal tapa «ver sus tarjetas». */
   .platforms { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
@@ -68,10 +72,10 @@
 
 @media (prefers-reduced-motion: reduce) { .go { transition-duration: 0ms; } }
 
-/* En un teléfono estrecho (320) nombre y saldo chocaban: sin avatar, el
+/* Por debajo de 375 nombre y saldo chocaban: sin avatar, el
    nombre tiene el hueco hasta el saldo y, si aun así no cabe, se corta con
    «…». Las franjas (solo el nombre) conservan el avatar. */
-@media (max-width: 400px) {
+@media (max-width: 374px) {
   .deck:not([data-has-selection="true"]) .who > span:first-child,
   .card[data-selected="true"] .who > span:first-child { display: none; }
   .deck:not([data-has-selection="true"]) .who,

@@ -145,9 +145,9 @@ function InvoicesContent({ accountType }: { accountType: AccountType }) {
         <span>{updatedAt ? `actualizado a las ${formatClock(updatedAt)}` : "consultando…"}</span>
       </div>
       <div className={styles.invoiceList} aria-live="polite" aria-busy={loading || detailLoading}>
-        {visible.map((item) => <article key={item.id} className={`${styles.invoiceRow} ${showBranch ? styles.withBranch : ""}`}>
+        {visible.map((item) => <article key={item.id} className={styles.invoiceRow}>
+          {showBranch && <button type="button" className={styles.branchTag} onClick={() => select(item.clientId)} title={`Ver solo ${item.clientName}`}>{item.clientName}</button>}
           <DateCell value={item.createdAt} />
-          {showBranch && <button type="button" className={`${styles.cell} ${styles.branchCell}`} onClick={() => select(item.clientId)} title={`Ver solo ${item.clientName}`}><strong>sucursal</strong><span>{item.clientName}</span></button>}
           <div className={`${styles.cell} ${styles.codeCell}`}><strong><Image src="/figma/money.svg" alt="" width={16} height={16} /> código</strong>
             <CopyCode code={item.code} tone="muted" size="body" />
           </div>

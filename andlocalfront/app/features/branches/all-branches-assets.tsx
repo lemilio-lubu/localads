@@ -4,9 +4,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
-import Avatar, { toneOf } from "../../components/atoms/avatar";
+import Avatar from "../../components/atoms/avatar";
 import LoadError from "../../components/molecules/load-error";
-import { useBranch } from "../../lib/branch-selection";
+import { branchParam, useBranch } from "../../lib/branch-selection";
 import { formatAmount } from "../../lib/format";
 import { getMyPayablePayments, getMyWallet, getRechargeContext, type Branch, type PayablePayment, type RechargeContext, type RechargePlatform, type WalletResponse } from "../../lib/recharges-api";
 import { usePlatformUpdates } from "../../lib/use-platform-updates";
@@ -21,6 +21,9 @@ const platformIcon: Record<RechargePlatform, { src: string; label: string }> = {
   TIKTOK: { src: "/figma/tiktok.svg", label: "TikTok" },
 };
 /* Mismas medidas que el mazo de una sucursal (assets-dashboard). */
+/* El color va por posición, no por nombre: con cinco tonos dos nombres
+   pueden caer en el mismo y dos sucursales seguidas no se distinguirían. */
+const TONES = 5;
 const STRIP = 40;
 const SELECTED_TOP = 16;
 const readMetrics = (element: HTMLElement) => {
@@ -64,6 +67,10 @@ export default function AllBranchesAssets() {
   const owed = summaries?.flatMap((item) => item.payable) ?? [];
   const owedTotal = cents(owed.map((payment) => payment.expectedAmount));
   const overdue = owed.filter((payment) => payment.status === "OVERDUE").length;
+  /* Si toda la deuda es de una sucursal, el enlace abre sus facturas, donde
+     se paga; si es de varias, la lista con todas. */
+  const debtors = summaries?.filter((item) => item.payable.length > 0) ?? [];
+  const invoicesHref = debtors.length === 1 ? `/flex/facturas?${branchParam}=${encodeURIComponent(debtors[0]!.branch.clientId)}` : "/flex/facturas";
   const route = branches.some((branch) => branch.accountType === "PREPAGO") ? "/prepago" : "/flex";
 
   const cards = summaries ?? branches.map((branch) => ({ branch, wallet: null, context: null, payable: [] }));
@@ -85,7 +92,7 @@ export default function AllBranchesAssets() {
         return <motion.div
           key={branch.clientId}
           className={`${deck.deckSlot} ${styles.card}`}
-          data-tone={toneOf(branch.name)}
+          data-tone={(index % TONES) + 1}
           data-selected={open}
           style={{ zIndex: layerFor(branch.clientId, index) }}
           initial={false}
@@ -108,7 +115,7 @@ export default function AllBranchesAssets() {
                 ? active.map((pauta) => <span key={pauta.id}><i><Image src={platformIcon[pauta.platform].src} alt="" width={14} height={14} /></i>{platformIcon[pauta.platform].label} {formatAmount(pauta.currentBalance)}</span>)
                 : <span>sin pautas activas</span>}
             </span>
-            <p className={styles.credit}>{credit ? <>crédito disponible <b>{formatAmount(credit.creditAvailable)}</b> de {formatAmount(credit.creditLimit)} · {credit.creditDays} días</> : "pagas antes de cada recarga"}</p>
+            <p className={styles.credit}>{credit ? <>crédito disponible <b>{formatAmount(credit.creditAvailable)}</b><span className={styles.limit}> de {formatAmount(credit.creditLimit)}</span> · {credit.creditDays} días</> : "pagas antes de cada recarga"}</p>
             <button type="button" className={styles.go} onClick={() => select(branch.clientId)}>ver sus tarjetas</button>
           </span>}
         </motion.div>;
@@ -121,7 +128,7 @@ export default function AllBranchesAssets() {
         </span>
         <Link href={route}>recarga ahora</Link>
         <span className={deck.creditLine}>
-          {owed.length > 0 && <>por pagar <b>{formatAmount(owedTotal)}</b>{overdue > 0 && <> · <span className={styles.late}>{overdue === 1 ? "1 pago vencido" : `${overdue} pagos vencidos`}</span></>} · <Link className={styles.invoices} href="/flex/facturas">ver tus facturas</Link></>}
+          {owed.length > 0 && <>por pagar <b>{formatAmount(owedTotal)}</b>{overdue > 0 && <> · <span className={styles.late}>{overdue === 1 ? "1 pago vencido" : `${overdue} pagos vencidos`}</span></>} · <Link className={styles.invoices} href={invoicesHref}>ver tus facturas</Link></>}
           {branches.some((branch) => branch.accountType === "POSTPAGO") && <small>El crédito es de cada sucursal: lo ves al abrir su tarjeta.</small>}
         </span>
       </span></article>
