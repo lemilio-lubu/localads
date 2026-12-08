@@ -47,13 +47,16 @@
 
 @media (max-width: 560px) {
   .card { border-radius: var(--radius-control); }
-  .who { top: 22px; left: var(--space-2); gap: 10px; }
+  .who { top: var(--space-2); left: var(--space-2); gap: 10px; }
   .who > span:first-child { --avatar-size: 40px; font-size: 13px; }
   .who strong { font-size: var(--font-size-body); }
-  .balance { top: 28px; right: var(--space-3); }
+  .balance { top: 22px; right: var(--space-3); }
   .balance small:first-child { display: none; }
   .balance strong { font-size: var(--font-size-card-title); line-height: var(--space-3); }
-  .more { top: 84px; right: var(--space-2); left: var(--space-2); gap: 10px; }
+  /* Abierta mide 192 a la vista (208 menos lo que tapa la franja): el
+     botón termina a 16 de ella, el mismo aire que hay sobre la tarjeta. */
+  .more { top: 70px; right: var(--space-2); left: var(--space-2); gap: var(--space-1); }
+  .go { margin-top: var(--space-half); }
   /* Una sola línea, deslizable: si saltan a una segunda, la franja de la
      siguiente sucursal tapa «ver sus tarjetas». */
   .platforms { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
