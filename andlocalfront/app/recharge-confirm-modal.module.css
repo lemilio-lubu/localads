@@ -47,6 +47,7 @@
 .destination { margin: 0; color: var(--color-text-muted); font-size: var(--font-size-body-sm); line-height: 1.4; }
 .destination strong { color: var(--color-text); }
 
-/* Multicuenta: para qué sucursal es la recarga, en grande y antes de los montos. */
-.branch { margin: 0 0 var(--space-2); color: var(--color-text-muted); font-size: var(--font-size-subhead); }
+/* Multicuenta: para qué sucursal es la recarga, antes de los montos. Del
+   tamaño de las notas: el título manda; el nombre, en negrita, se distingue. */
+.branch { margin: 0 0 var(--space-2); color: var(--color-text-muted); font-size: var(--font-size-body); line-height: 1.4; }
 .branch strong { color: var(--color-text); font-weight: var(--font-weight-bold); }
