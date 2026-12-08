@@ -17,6 +17,8 @@ export type AdminClient = {
   /* Gestor responsable. `null` es la bandeja de sin asignar que reparte el
      admin desde la pantalla de equipo. */
   manager: { id: string; username: string } | null;
+  /* La empresa de la que es sucursal; null en un cliente suelto. */
+  company: { id: string; name: string } | null;
   platformsVersion: number;
   account: {
     id: string;

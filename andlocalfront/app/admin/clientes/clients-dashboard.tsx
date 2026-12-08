@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, Layers, Pencil, PlusCircle, Power, UserMinus, Wallet } from "lucide-react";
+import { Building2, CalendarClock, Layers, Pencil, PlusCircle, Power, UserMinus, Wallet } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import PlatformPill from "../../components/atoms/platform-pill";
 import SegmentedFilter, { type SegmentOption } from "../../components/molecules/segmented-filter";
@@ -9,7 +9,10 @@ import CredentialsModal from "../../components/organisms/credentials-modal";
 import { deactivateAdminClient, getAdminClients, updateAdminClient, type AdminAccountType, type AdminClient, type AdminPlatform } from "../../lib/admin-clients-api";
 import MetricCard from "../../components/molecules/metric-card";
 import ClientDetailModal from "../../features/clients/client-detail-modal";
-import ClientFormModal from "../../features/clients/client-form-modal";
+import ClientFormModal, { type BranchTarget } from "../../features/clients/client-form-modal";
+import CompanyFormModal from "../../features/clients/company-form-modal";
+import ConvertCompanyModal from "../../features/clients/convert-company-modal";
+import { getAdminCompany } from "../../lib/admin-companies-api";
 import { usePlatformUpdates } from "../../lib/use-platform-updates";
 import { getCurrentUser } from "../../lib/auth-api";
 import { daysUntil, formatAmount, remainingLabel } from "../../lib/format";
@@ -42,6 +45,25 @@ function compareClients(a: AdminClient, b: AdminClient) {
   return Number(a.status !== "ACTIVE") - Number(b.status !== "ACTIVE") || b.createdAt.localeCompare(a.createdAt);
 }
 
+/* Lo que pinta la lista: un cliente suelto, o una empresa con las
+   sucursales que pasan los filtros. La empresa ocupa el sitio de su
+   primera sucursal en el orden de la lista. */
+type ListEntry = { kind: "client"; client: AdminClient } | { kind: "company"; id: string; name: string; branches: AdminClient[] };
+
+function groupByCompany(clients: AdminClient[]): ListEntry[] {
+  const entries: ListEntry[] = [];
+  const companies = new Map<string, Extract<ListEntry, { kind: "company" }>>();
+  for (const client of clients) {
+    if (!client.company) { entries.push({ kind: "client", client }); continue; }
+    const existing = companies.get(client.company.id);
+    if (existing) { existing.branches.push(client); continue; }
+    const entry = { kind: "company" as const, id: client.company.id, name: client.company.name, branches: [client] };
+    companies.set(client.company.id, entry);
+    entries.push(entry);
+  }
+  return entries;
+}
+
 export default function ClientsDashboard() {
   const revision = usePlatformUpdates();
   const [clients, setClients] = useState<AdminClient[]>([]);
@@ -51,6 +73,12 @@ export default function ClientsDashboard() {
   const [editing, setEditing] = useState<AdminClient | null>(null);
   const [selectedClient, setSelectedClient] = useState<AdminClient | null>(null);
   const [formOpen, setFormOpen] = useState(false);
+  /* Empresa: null cerrado, "new" alta, o el id de la que se edita. */
+  const [companyForm, setCompanyForm] = useState<string | null>(null);
+  const [converting, setConverting] = useState<AdminClient | null>(null);
+  /* Empresa a la que se añade una sucursal (abre el formulario de cliente). */
+  const [branchTarget, setBranchTarget] = useState<BranchTarget | null>(null);
+  const [branchTargetLoading, setBranchTargetLoading] = useState<string | null>(null);
   /* El filtro y el selector de gestor solo tienen sentido para el admin: la
      cartera de un gestor es, por definición, toda suya. Se lee en el render y
      no en un efecto porque AdminShell no monta esta pantalla hasta que la
@@ -82,7 +110,7 @@ export default function ClientsDashboard() {
   function retry() { setLoading(true); setError(""); setReloadToken((token) => token + 1); }
 
   const visibleClients = useMemo(() => {
-    return clients.filter((client) => matchesSearch(query, client.name, client.email, client.manager?.username)
+    return clients.filter((client) => matchesSearch(query, client.name, client.email, client.manager?.username, client.company?.name)
       && (!platform || client.account.platforms.includes(platform))
       && (!accountType || client.account.type === accountType)
      );
@@ -90,8 +118,21 @@ export default function ClientsDashboard() {
   /* Se ordena en pantalla, no en la consulta: al activar o desactivar un
      cliente cambia de grupo en el momento, sin volver a pedir la lista. */
   const orderedClients = useMemo(() => [...visibleClients].sort(compareClients), [visibleClients]);
+  const entries = useMemo(() => groupByCompany(orderedClients), [orderedClients]);
 
-  function openCreate() { setEditing(null); setFormOpen(true); }
+  function openCreate() { setEditing(null); setBranchTarget(null); setFormOpen(true); }
+  function reload() { setReloadToken((token) => token + 1); }
+
+  /* La sucursal nueva parte de la última de la empresa y nombra a quien ya
+     entra: se pide la empresa entera, no solo lo filtrado en la lista. */
+  async function openAddBranch(companyId: string) {
+    setBranchTargetLoading(companyId); setActionError(null);
+    try {
+      const company = await getAdminCompany(companyId);
+      setEditing(null); setBranchTarget(company); setFormOpen(true);
+    } catch (reason) { setActionError({ id: companyId, message: reason instanceof Error ? reason.message : "No fue posible abrir la empresa" }); }
+    finally { setBranchTargetLoading(null); }
+  }
   function saveClient(client: AdminClient) {
     setClients((current) => current.some((item) => item.id === client.id)
       ? current.map((item) => item.id === client.id ? client : item)
@@ -109,11 +150,34 @@ export default function ClientsDashboard() {
     finally { setBusyClientId(null); }
   }
 
+  function renderRow(client: AdminClient, inCompany: boolean) {
+    return (
+          <article key={client.id} className={`${styles.clientRow} ${client.status === "INACTIVE" ? styles.inactive : ""}`}>
+            <RowOpener label={`Ver detalle de ${client.name}`} onClick={() => setSelectedClient(client)} />
+            <div className={styles.clientIdentity}><small>{inCompany ? "sucursal" : "clientes"}</small><strong>{client.name}</strong><div>{client.account.platforms.map((item) => <PlatformPill key={item} platform={item.toLowerCase() as "meta" | "google" | "tiktok"} size="compact" />)}</div><span>{client.account.type === "POSTPAGO" ? <><b>pos</b>pago</> : <><b>pre</b>pago</>}</span></div>
+            <MetricCard label="recargado" tone="success">{formatAmount(client.totalRecharged)}</MetricCard>
+            <MetricCard label="status">{client.status === "ACTIVE" ? "activo" : "inactivo"}</MetricCard>
+            <MetricCard label="correo" valueSize="small" truncate>{client.email}</MetricCard>
+            <MetricCard label="plazo" valueSize="small" tone={client.nextDueDate && daysUntil(client.nextDueDate) < 0 ? "danger" : "default"}>{client.account.type !== "POSTPAGO" ? "no aplica" : client.nextDueDate ? remainingLabel(daysUntil(client.nextDueDate)) : `${client.account.creditDays} días`}</MetricCard>
+            <MetricCard label="gestor" valueSize="small" truncate>{client.manager?.username ?? "sin asignar"}</MetricCard>
+            <RowActions className={styles.rowActions}>
+              <RowActionButton disabled={busyClientId === client.id} onClick={() => { setEditing(client); setBranchTarget(null); setFormOpen(true); }}><Pencil size={16} aria-hidden="true" />editar</RowActionButton>
+              {!inCompany && <RowActionButton disabled={busyClientId === client.id} onClick={() => setConverting(client)}><Building2 size={16} aria-hidden="true" />convertir en empresa</RowActionButton>}
+              <RowActionButton disabled={busyClientId === client.id} onClick={() => toggleClient(client)}><Power size={16} aria-hidden="true" />{busyClientId === client.id ? "guardando…" : client.status === "ACTIVE" ? "desactivar" : "activar"}</RowActionButton>
+            </RowActions>
+            {actionError?.id === client.id && <p className={styles.rowNotice} role="alert">{actionError.message}</p>}
+          </article>
+    );
+  }
+
   return (
     <div className={styles.module}>
       <div className={styles.toolbar}>
-        <SearchField value={query} onChange={setQuery} placeholder="Buscar por nombre o correo" placeholderTone="strong" className={styles.search} />
-        <ToolbarButton className={styles.createButton} onClick={openCreate}><PlusCircle size={17} aria-hidden="true" />crear nuevo cliente</ToolbarButton>
+        <SearchField value={query} onChange={setQuery} placeholder="Buscar por nombre, correo o empresa" placeholderTone="strong" className={styles.search} />
+        <div className={styles.createButtons}>
+          <ToolbarButton onClick={openCreate}><PlusCircle size={17} aria-hidden="true" />crear nuevo cliente</ToolbarButton>
+          <ToolbarButton onClick={() => setCompanyForm("new")}><Building2 size={17} aria-hidden="true" />crear empresa</ToolbarButton>
+        </div>
         <div className={styles.filters}>
           <div className={styles.filterGroup}>
             <span>plataforma</span>
@@ -142,21 +206,18 @@ export default function ClientsDashboard() {
       </div>}
 
       <div className={styles.clientList} aria-live="polite" aria-busy={loading}>
-        {orderedClients.map((client) => (
-          <article key={client.id} className={`${styles.clientRow} ${client.status === "INACTIVE" ? styles.inactive : ""}`}>
-            <RowOpener label={`Ver detalle de ${client.name}`} onClick={() => setSelectedClient(client)} />
-            <div className={styles.clientIdentity}><small>clientes</small><strong>{client.name}</strong><div>{client.account.platforms.map((item) => <PlatformPill key={item} platform={item.toLowerCase() as "meta" | "google" | "tiktok"} size="compact" />)}</div><span>{client.account.type === "POSTPAGO" ? <><b>pos</b>pago</> : <><b>pre</b>pago</>}</span></div>
-            <MetricCard label="recargado" tone="success">{formatAmount(client.totalRecharged)}</MetricCard>
-            <MetricCard label="status">{client.status === "ACTIVE" ? "activo" : "inactivo"}</MetricCard>
-            <MetricCard label="correo" valueSize="small" truncate>{client.email}</MetricCard>
-            <MetricCard label="plazo" valueSize="small" tone={client.nextDueDate && daysUntil(client.nextDueDate) < 0 ? "danger" : "default"}>{client.account.type !== "POSTPAGO" ? "no aplica" : client.nextDueDate ? remainingLabel(daysUntil(client.nextDueDate)) : `${client.account.creditDays} días`}</MetricCard>
-            <MetricCard label="gestor" valueSize="small" truncate>{client.manager?.username ?? "sin asignar"}</MetricCard>
-            <RowActions className={styles.rowActions}>
-              <RowActionButton disabled={busyClientId === client.id} onClick={() => { setEditing(client); setFormOpen(true); }}><Pencil size={16} aria-hidden="true" />editar</RowActionButton>
-              <RowActionButton disabled={busyClientId === client.id} onClick={() => toggleClient(client)}><Power size={16} aria-hidden="true" />{busyClientId === client.id ? "guardando…" : client.status === "ACTIVE" ? "desactivar" : "activar"}</RowActionButton>
-            </RowActions>
-            {actionError?.id === client.id && <p className={styles.rowNotice} role="alert">{actionError.message}</p>}
-          </article>
+        {entries.map((entry) => entry.kind === "client" ? renderRow(entry.client, false) : (
+          <section key={entry.id} className={styles.company} aria-label={`Empresa ${entry.name}`}>
+            <header className={styles.companyHead}>
+              <div><small>empresa · {entry.branches.length} {entry.branches.length === 1 ? "sucursal" : "sucursales"}{hasFilters ? " con estos filtros" : ""}</small><h3>{entry.name}</h3></div>
+              <div className={styles.companyActions}>
+                <RowActionButton disabled={branchTargetLoading === entry.id} onClick={() => void openAddBranch(entry.id)}><PlusCircle size={16} aria-hidden="true" />{branchTargetLoading === entry.id ? "abriendo…" : "añadir sucursal"}</RowActionButton>
+                <RowActionButton onClick={() => setCompanyForm(entry.id)}><Pencil size={16} aria-hidden="true" />editar empresa</RowActionButton>
+              </div>
+              {actionError?.id === entry.id && <p className={styles.rowNotice} role="alert">{actionError.message}</p>}
+            </header>
+            {entry.branches.map((client) => renderRow(client, true))}
+          </section>
         ))}
         {loading && <><div className={`${styles.clientRow} ${styles.skeleton}`} aria-hidden="true" /><div className={`${styles.clientRow} ${styles.skeleton}`} aria-hidden="true" /></>}
         {!loading && error && <LoadError title="No se pudo cargar la lista de clientes" message={error} frame="card" text="neutral-title" onRetry={retry} />}
@@ -171,9 +232,14 @@ export default function ClientsDashboard() {
         )}
       </div>
 
-      {formOpen && <ClientFormModal client={editing} open isAdmin={isAdmin} onClose={() => setFormOpen(false)} onSaved={saveClient} onCreated={(client) => setIssued({ credentials: client.credentials, title: `acceso de ${client.name}` })} onPasswordReset={(client) => { setFormOpen(false); setIssued({ credentials: client.credentials, title: `nueva contraseña de ${client.name}` }); }} />}
+      {formOpen && <ClientFormModal client={editing} company={branchTarget} onEditCompany={(companyId) => { setFormOpen(false); setCompanyForm(companyId); }} open isAdmin={isAdmin} onClose={() => setFormOpen(false)} onSaved={saveClient} onCreated={(client) => setIssued({ credentials: client.credentials, title: `acceso de ${client.name}` })} onPasswordReset={(client) => { setFormOpen(false); setIssued({ credentials: client.credentials, title: `nueva contraseña de ${client.name}` }); }} />}
+      {companyForm !== null && <CompanyFormModal companyId={companyForm === "new" ? null : companyForm} isAdmin={isAdmin} onClose={() => setCompanyForm(null)}
+        onCreated={(company) => { reload(); setIssued({ credentials: company.credentials, title: `acceso de ${company.name}` }); }}
+        onSaved={reload}
+        onPasswordReset={(company) => { setCompanyForm(null); setIssued({ credentials: company.credentials, title: `nueva contraseña de ${company.name}` }); }} />}
+      {converting && <ConvertCompanyModal client={converting} onClose={() => setConverting(null)} onConverted={reload} />}
       <CredentialsModal credentials={issued?.credentials ?? null} title={issued?.title ?? ""} onClose={() => setIssued(null)} />
-      <ClientDetailModal key={selectedClient?.id ?? "closed"} client={selectedClient} onClose={() => setSelectedClient(null)} />
+      <ClientDetailModal key={selectedClient?.id ?? "closed"} client={selectedClient} branches={selectedClient?.company ? clients.filter((client) => client.company?.id === selectedClient.company?.id).sort((x, y) => x.createdAt.localeCompare(y.createdAt)) : []} onSelect={setSelectedClient} onClose={() => setSelectedClient(null)} />
     </div>
   );
 }

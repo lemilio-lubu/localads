@@ -81,3 +81,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) { .track span { transition-duration: 0ms; } }
+
+/* Multicuenta: franja para saltar entre las sucursales de la empresa sin
+   cerrar la ficha. La actual va rellena. */
+.branches { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); margin-bottom: var(--space-2); }
+.branches > span { display: inline-flex; align-items: center; gap: var(--space-half); margin-right: var(--space-1); color: var(--color-text); font-size: var(--font-size-body-sm); font-weight: var(--font-weight-bold); }
+.branches button { min-height: var(--hit-target); border: 0; border-radius: var(--radius-pill); background: var(--color-surface-muted); padding: 0 var(--space-2); color: var(--color-text-muted); font: inherit; font-size: var(--font-size-caption); cursor: pointer; transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out); }
+.branches button[aria-current] { background: var(--color-brand); color: var(--color-text-on-fill); cursor: default; }
+.branches button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .branches button:not([aria-current]):hover { background: var(--color-surface-hover); color: var(--color-text); } }
+@media (prefers-reduced-motion: reduce) { .branches button { transition-duration: 0ms; } }

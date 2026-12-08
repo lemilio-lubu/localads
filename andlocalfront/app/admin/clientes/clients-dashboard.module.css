@@ -8,7 +8,8 @@
    ancho entran los tres seguidos y sobran 150. */
 .toolbar { display: grid; grid-template-columns: minmax(calc(var(--space-20) + var(--space-12)), 1fr) auto; align-items: center; gap: var(--space-3) var(--space-4); margin-bottom: var(--space-5); }
 .toolbar > .search { grid-column: 1; grid-row: 1; }
-.toolbar > .createButton { grid-column: 2; grid-row: 1; }
+.toolbar > .createButtons { grid-column: 2; grid-row: 1; }
+.createButtons { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 .toolbar > .filters { grid-column: 1 / -1; grid-row: 2; }
 /* Etiqueta y control forman un grupo y wrappean juntos: sueltos, el «tipo de
    cuenta» se quedaba en una línea y su segmentado caía a la siguiente.
@@ -71,8 +72,12 @@
   .clientList { grid-template-columns: minmax(var(--space-20), 3fr) minmax(var(--space-15), max-content) max-content minmax(var(--space-12), 2fr) minmax(calc(var(--space-15) + var(--space-2)), max-content) minmax(var(--space-10), 1.272fr) minmax(var(--space-15), 1fr); column-gap: var(--space-1); }
   .clientList > * { grid-column: 1 / -1; }
   .clientRow { grid-template-columns: subgrid; }
+  /* La empresa pasa las columnas a sus sucursales: se leen alineadas con
+     los clientes sueltos. */
+  .company { grid-template-columns: subgrid; }
+  .company > * { grid-column: 1 / -1; }
 }
-@media (max-width: 650px) { .toolbar > .search { grid-row: 1; } .toolbar > .filters { grid-row: 2; } .toolbar > .createButton { grid-column: 1; grid-row: 3; justify-self: start; } }
+@media (max-width: 650px) { .toolbar > .search { grid-row: 1; } .toolbar > .filters { grid-row: 2; } .toolbar > .createButtons { grid-column: 1; grid-row: 3; justify-self: start; } }
 @media (max-width: 650px) { .filters { justify-content: start; } .filters > span { flex-basis: 100%; margin-right: 0; } .clientRow { grid-template-columns: 1fr 1fr; } .clientIdentity, .rowActions { grid-column: 1 / -1; grid-row: auto; } }
 @media (prefers-reduced-motion: reduce) { .filters button, .clientRow { transition-duration: 0ms; }
   .skeleton { animation: none; } .clientRow:has([data-row-opener]:active) { transform: none; } }
@@ -92,3 +97,13 @@
 @media (max-width: 360px) {
   .clientIdentity + * { grid-column: 1 / -1; }
 }
+
+/* Multicuenta: una empresa enmarca sus sucursales. El marco verde claro la
+   distingue de un cliente suelto sin repetir los datos de cada sucursal. */
+.company { display: grid; gap: var(--space-2); border: 2px solid var(--color-brand-surface); border-radius: var(--radius-card); padding: var(--space-2); }
+.companyHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-1) var(--space-1) 0; }
+.companyHead small { color: var(--color-text); font-size: var(--font-size-micro); }
+.companyHead h3 { margin: var(--space-half) 0 0; color: var(--color-text); font-size: var(--font-size-card-title); font-weight: var(--font-weight-regular); }
+.companyActions { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.companyActions > button { min-height: var(--hit-target); padding-inline: var(--space-2); }
+@media (hover: hover) and (pointer: fine) { .company .clientRow:hover { box-shadow: var(--shadow-card); } }
