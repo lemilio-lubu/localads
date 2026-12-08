@@ -1,39 +1,58 @@
-/* «Tus activos» con todas las sucursales: el total con el tono oscuro del
-   mazo y, debajo, las sucursales como tarjetas que se eligen. */
-.page { display: grid; width: min(100%, 720px); gap: var(--space-2); }
-.total { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label action" "amount action" "pending pending" "note note"; gap: var(--space-half) var(--space-3); border-radius: var(--radius-card); background: var(--color-dark); padding: var(--space-4) var(--space-5); color: var(--color-text-on-fill); box-shadow: var(--shadow-deck-total); }
-.totalLabel { grid-area: label; font-size: var(--font-size-subhead); }
-.totalAmount { grid-area: amount; font-size: var(--font-size-display); line-height: 1.1; letter-spacing: -1px; overflow-wrap: anywhere; }
-.pending { grid-area: pending; color: rgb(255 255 255 / 82%); font-size: var(--font-size-caption); }
-.note { grid-area: note; margin-top: var(--space-1); color: rgb(255 255 255 / 72%); font-size: var(--font-size-caption); }
-.recharge { grid-area: action; align-self: center; display: grid; min-width: 168px; height: var(--button-height); place-items: center; border-radius: var(--radius-pill); background: var(--color-surface-raised); padding-inline: var(--space-2); color: var(--color-dark); font-size: var(--font-size-caption); font-weight: var(--font-weight-bold); text-decoration: none; }
-.recharge:focus-visible { outline: 3px solid rgb(255 255 255 / 55%); outline-offset: 4px; }
+/* La tarjeta de una sucursal en el mazo (maqueta aprobada): el tono de su
+   avatar, en oscuro, con su nombre, tipo y saldo. Abierta enseña sus
+   plataformas, su crédito y «ver sus tarjetas». La posición la pone el mazo. */
+.card { height: var(--card-height, 304px); overflow: hidden; border-radius: var(--radius-card); color: var(--color-text-on-fill); box-shadow: var(--shadow-deck-card); isolation: isolate; will-change: transform; }
+/* Tonos sobrios: el color del avatar, oscuro y apagado. Distinguen una
+   sucursal de otra sin competir con el total. */
+.card[data-tone="1"] { background: #34482b; }
+.card[data-tone="2"] { background: #24504a; }
+.card[data-tone="3"] { background: #3d3a6b; }
+.card[data-tone="4"] { background: #6b4236; }
+.card[data-tone="5"] { background: #66384a; }
+.card[data-selected="true"] { box-shadow: none; }
+/* Toda la tarjeta abre y cierra; lo de dentro queda por encima solo donde
+   hay un botón propio («ver sus tarjetas»). */
+.toggle { position: absolute; z-index: 0; inset: 0; border: 0; border-radius: inherit; background: transparent; cursor: pointer; }
+.toggle:focus-visible { outline: 4px solid rgb(255 255 255 / 72%); outline-offset: -6px; }
+.who, .balance, .more { position: absolute; z-index: 1; pointer-events: none; }
+.who { top: var(--space-5); left: var(--space-6); display: flex; align-items: center; gap: var(--space-2); }
+.who > span:last-child { display: grid; justify-items: start; gap: var(--space-half); }
+.who strong { font-size: var(--font-size-title); line-height: 1.15; }
+.chip { color: rgb(255 255 255 / 72%); font-size: var(--font-size-caption); }
+.chip[data-late] { color: #ffb4b4; }
+.balance { top: var(--space-6); right: var(--space-9); display: flex; flex-direction: column; align-items: flex-end; }
+.balance small { font-size: var(--font-size-body); line-height: 20px; }
+.balance strong { font-size: var(--font-size-title); line-height: 28px; }
+.balance .pending { font-size: var(--font-size-caption); line-height: 16px; opacity: .88; }
+.more { top: 136px; right: var(--space-6); left: var(--space-6); display: grid; gap: 14px; pointer-events: auto; }
+.platforms { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.platforms > span { display: inline-flex; height: var(--space-4); align-items: center; gap: 6px; border-radius: var(--radius-pill); background: rgb(255 255 255 / 16%); padding: 0 12px 0 var(--space-half); font-size: var(--font-size-caption); }
+.platforms i { display: grid; width: 24px; height: 24px; place-items: center; border-radius: 50%; background: var(--color-surface-raised); }
+.credit { margin: 0; color: rgb(255 255 255 / 82%); font-size: var(--font-size-caption); }
+.credit b { color: var(--color-text-on-fill); }
+.go { justify-self: start; height: var(--button-height); border: 0; border-radius: var(--radius-pill); background: var(--color-surface-raised); padding: 0 var(--space-3); color: var(--color-dark); font: inherit; font-size: var(--font-size-caption); font-weight: var(--font-weight-bold); cursor: pointer; }
+.go:focus-visible { outline: 3px solid rgb(255 255 255 / 55%); outline-offset: 3px; }
+/* Con una abierta, las demás quedan como franjas de 40: solo el nombre. */
+.deck[data-has-selection="true"] .card:not([data-selected="true"]) .who { top: 6px; gap: 10px; }
+.deck[data-has-selection="true"] .card:not([data-selected="true"]) .who > span:first-child { --avatar-size: 28px; font-size: 10px; }
+.deck[data-has-selection="true"] .card:not([data-selected="true"]) .who strong { font-size: var(--font-size-body); line-height: 28px; }
+.deck[data-has-selection="true"] .card:not([data-selected="true"]) .chip,
+.deck[data-has-selection="true"] .card:not([data-selected="true"]) .balance { display: none; }
+.late { color: #ffb4b4; }
+/* Enlace de texto dentro del total: sin la píldora del botón «recarga ahora». */
+.deck .invoices { display: inline; width: auto; height: auto; margin: 0; background: none; color: var(--color-text-on-fill); font-size: inherit; font-weight: var(--font-weight-regular); text-decoration: underline; text-underline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .card:not([data-selected="true"]):hover { box-shadow: var(--shadow-deck-card), inset 0 0 0 2px rgb(255 255 255 / 30%); } .go:hover { background: var(--color-surface-hover); } }
 
-.list { display: grid; gap: var(--space-1); }
-.branch { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; grid-template-areas: "who balance go" "platforms platforms platforms" "credit credit credit"; align-items: center; gap: var(--space-1) var(--space-3); width: 100%; border: 0; border-radius: var(--radius-card); background: var(--color-surface-raised); padding: var(--space-3); color: var(--color-text); font: inherit; text-align: left; cursor: pointer; box-shadow: var(--shadow-card); transition: transform var(--duration-fast) var(--ease-out), box-shadow var(--duration-ui) var(--ease-out); }
-.branch:active { transform: scale(.99); }
-.branch:focus-visible { outline: 3px solid rgb(11 89 1 / 16%); outline-offset: 2px; }
-.who { grid-area: who; display: flex; min-width: 0; align-items: center; gap: var(--space-2); }
-.who > span:last-child { display: grid; min-width: 0; }
-.who strong { overflow: hidden; font-size: var(--font-size-card-title); font-weight: var(--font-weight-regular); text-overflow: ellipsis; white-space: nowrap; }
-.who small { color: var(--color-text-muted); font-size: var(--font-size-caption); }
-.balance { grid-area: balance; display: grid; }
-.balance small { color: var(--color-text-muted); font-size: var(--font-size-micro); }
-.balance strong { color: var(--color-brand); font-size: var(--font-size-card-title); }
-.balance .branchPending { color: var(--color-text-muted); font-size: var(--font-size-caption); }
-.platforms { grid-area: platforms; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); font-size: var(--font-size-body-sm); }
-.platforms > span { display: inline-flex; align-items: center; gap: var(--space-half); }
-.platforms small { color: var(--color-text-muted); font-size: var(--font-size-caption); }
-.credit { grid-area: credit; color: var(--color-text-muted); font-size: var(--font-size-caption); }
-.credit b { color: var(--color-text); }
-.go { grid-area: go; display: inline-flex; align-items: center; gap: var(--space-half); color: var(--color-text-muted); font-size: var(--font-size-caption); white-space: nowrap; }
-@media (hover: hover) and (pointer: fine) { .branch:hover { box-shadow: var(--shadow-popover); } .branch:hover .go { color: var(--color-text); } }
-
-@media (max-width: 650px) {
-  .total { grid-template-areas: "label label" "amount amount" "pending pending" "action action" "note note"; padding: var(--space-3); }
-  .recharge { margin-top: var(--space-1); }
-  .branch { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "who go" "balance balance" "platforms platforms" "credit credit"; padding: var(--space-2); }
-  .go { font-size: 0; }
-  .go svg { width: 20px; height: 20px; }
+@media (max-width: 560px) {
+  .card { border-radius: var(--radius-control); }
+  .who { top: 22px; left: var(--space-2); gap: 10px; }
+  .who > span:first-child { --avatar-size: 40px; font-size: 13px; }
+  .who strong { font-size: var(--font-size-body); }
+  .balance { top: 28px; right: var(--space-3); }
+  .balance small:first-child { display: none; }
+  .balance strong { font-size: var(--font-size-card-title); line-height: var(--space-3); }
+  .more { top: 84px; right: var(--space-2); left: var(--space-2); gap: 10px; }
+  .platforms > span { height: 26px; }
+  .platforms i { width: 20px; height: 20px; }
+  .go { height: var(--space-4); padding: 0 var(--space-2); }
 }
-@media (prefers-reduced-motion: reduce) { .branch { transition-duration: 0ms; } .branch:active { transform: none; } }

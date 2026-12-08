@@ -1,29 +1,50 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
-import { useEffect, useState } from "react";
-import Avatar from "../../components/atoms/avatar";
+import { motion, useReducedMotion } from "motion/react";
+import { useCallback, useEffect, useState, type CSSProperties } from "react";
+import Avatar, { toneOf } from "../../components/atoms/avatar";
 import LoadError from "../../components/molecules/load-error";
-import PlatformPill from "../../components/atoms/platform-pill";
 import { useBranch } from "../../lib/branch-selection";
 import { formatAmount } from "../../lib/format";
-import { getMyWallet, getRechargeContext, type Branch, type RechargeContext, type WalletResponse } from "../../lib/recharges-api";
+import { getMyPayablePayments, getMyWallet, getRechargeContext, type Branch, type PayablePayment, type RechargeContext, type RechargePlatform, type WalletResponse } from "../../lib/recharges-api";
 import { usePlatformUpdates } from "../../lib/use-platform-updates";
+import deck from "../../assets-dashboard.module.css";
 import styles from "./all-branches-assets.module.css";
 
-type BranchSummary = { branch: Branch; wallet: WalletResponse; context: RechargeContext | null };
+type BranchSummary = { branch: Branch; wallet: WalletResponse; context: RechargeContext | null; payable: PayablePayment[] };
 
-/* «Tus activos» con «Todas las sucursales»: arriba el saldo de todas juntas
-   (lo que era la portada) y debajo una tarjeta por sucursal. Tocar una la
-   elige en el filtro y se ve su mazo de siempre. El crédito no se suma: es de
-   cada sucursal. */
+const platformIcon: Record<RechargePlatform, { src: string; label: string }> = {
+  META: { src: "/figma/meta.svg", label: "Meta" },
+  GOOGLE: { src: "/figma/google.svg", label: "Google" },
+  TIKTOK: { src: "/figma/tiktok.svg", label: "TikTok" },
+};
+/* Mismas medidas que el mazo de una sucursal (assets-dashboard). */
+const STRIP = 40;
+const SELECTED_TOP = 16;
+const readMetrics = (element: HTMLElement) => {
+  const computed = getComputedStyle(element);
+  const read = (name: string, fallback: number) => parseFloat(computed.getPropertyValue(name)) || fallback;
+  return { stride: read("--card-stride", 112), cardHeight: read("--card-height", 304), openOverlap: read("--open-overlap", 32) };
+};
+const cents = (values: number[]) => values.reduce((sum, value) => sum + Math.round(value * 100), 0) / 100;
+
+/* «Tus activos» con «Todas las sucursales»: el mismo mazo de la billetera,
+   con una tarjeta por sucursal en vez de por plataforma, y la del total con
+   lo de todas y lo que queda por pagar. Tocar una la abre (sus plataformas y
+   su crédito); «ver sus tarjetas» la elige en el filtro. El crédito no se
+   suma: es de cada sucursal. */
 export default function AllBranchesAssets() {
   const { branches, select } = useBranch();
   const revision = usePlatformUpdates();
+  const reduceMotion = useReducedMotion();
   const [summaries, setSummaries] = useState<BranchSummary[] | null>(null);
   const [error, setError] = useState("");
   const [reloads, setReloads] = useState(0);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [metrics, setMetrics] = useState({ stride: 112, cardHeight: 304, openOverlap: 32 });
+  const observeDeck = useCallback((element: HTMLElement | null) => { if (!element) return; const observer = new ResizeObserver(() => setMetrics(readMetrics(element))); observer.observe(element); return () => observer.disconnect(); }, []);
 
   useEffect(() => {
     let active = true;
@@ -31,50 +52,80 @@ export default function AllBranchesAssets() {
       branch,
       wallet: await getMyWallet(branch.clientId),
       context: await getRechargeContext(branch.clientId).catch(() => null),
+      payable: branch.accountType === "POSTPAGO" ? await getMyPayablePayments(branch.clientId).catch(() => []) : [],
     })))
       .then((next) => { if (active) { setSummaries(next); setError(""); } })
       .catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : "No fue posible cargar tus activos"); });
     return () => { active = false; };
   }, [branches, revision, reloads]);
 
-  const total = summaries?.reduce((sum, item) => sum + item.wallet.balanceTotal, 0) ?? 0;
-  const pending = summaries?.reduce((sum, item) => sum + item.wallet.pendingTotal, 0) ?? 0;
+  const total = cents(summaries?.map((item) => item.wallet.balanceTotal) ?? []);
+  const pending = cents(summaries?.map((item) => item.wallet.pendingTotal) ?? []);
+  const owed = summaries?.flatMap((item) => item.payable) ?? [];
+  const owedTotal = cents(owed.map((payment) => payment.expectedAmount));
+  const overdue = owed.filter((payment) => payment.status === "OVERDUE").length;
   const route = branches.some((branch) => branch.accountType === "PREPAGO") ? "/prepago" : "/flex";
 
-  return <section className={styles.page} aria-label="Balance de todas tus sucursales" aria-busy={!summaries && !error}>
-    <article className={styles.total}>
-      <span className={styles.totalLabel}>{summaries ? `saldo total en plataformas · ${branches.length} sucursales` : error ? "balance no disponible" : "consultando balance…"}</span>
-      <strong className={styles.totalAmount}>{error ? "—" : formatAmount(total)}</strong>
-      {pending > 0 && <small className={styles.pending}>+ {formatAmount(pending)} en camino</small>}
-      <Link className={styles.recharge} href={route}>recarga ahora</Link>
-      <small className={styles.note}>El crédito es de cada sucursal: lo ves al elegirla.</small>
-    </article>
+  const cards = summaries ?? branches.map((branch) => ({ branch, wallet: null, context: null, payable: [] }));
+  const others = cards.filter((item) => item.branch.clientId !== selected);
+  const stripTop = (order: number) => SELECTED_TOP + metrics.cardHeight - metrics.openOverlap + order * STRIP;
+  const order = (clientId: string) => others.findIndex((item) => item.branch.clientId === clientId);
+  const positionFor = (clientId: string, index: number) => !selected ? index * metrics.stride : clientId === selected ? SELECTED_TOP : stripTop(order(clientId));
+  const layerFor = (clientId: string, index: number) => !selected ? index + 1 : clientId === selected ? 1 : order(clientId) + 2;
+  const totalTop = selected ? stripTop(others.length) : null;
 
-    {error && <LoadError title="No pudimos cargar tus activos" message={error} frame="control" onRetry={() => { setError(""); setReloads((value) => value + 1); }} />}
-
-    <div className={styles.list}>
-      {(summaries ?? branches.map((branch) => ({ branch, wallet: null, context: null }))).map(({ branch, wallet, context }) => {
-        const active = wallet?.pautas.filter((pauta) => pauta.status === "ACTIVE") ?? [];
+  return <>
+    <section className={`${deck.assetDeck} ${styles.deck}`} ref={observeDeck} data-has-selection={selected !== null} style={{ "--card-count": Math.max(cards.length, 1), ...(totalTop === null ? {} : { "--total-top": `${totalTop}px` }) } as CSSProperties} aria-label="Balance de todas tus sucursales" aria-busy={!summaries && !error}>
+      <div className={deck.deckBase} aria-hidden="true" />
+      {cards.map(({ branch, wallet, context, payable }, index) => {
+        const open = selected === branch.clientId;
         const credit = context?.account.type === "POSTPAGO" ? context.account : null;
-        return <button key={branch.clientId} type="button" className={styles.branch} onClick={() => select(branch.clientId)} aria-label={`Ver los activos de ${branch.name}`}>
+        const late = payable.some((payment) => payment.status === "OVERDUE");
+        const active = wallet?.pautas.filter((pauta) => pauta.status === "ACTIVE") ?? [];
+        return <motion.div
+          key={branch.clientId}
+          className={`${deck.deckSlot} ${styles.card}`}
+          data-tone={toneOf(branch.name)}
+          data-selected={open}
+          style={{ zIndex: layerFor(branch.clientId, index) }}
+          initial={false}
+          animate={{ transform: `translate3d(0, ${positionFor(branch.clientId, index)}px, 0)` }}
+          transition={reduceMotion ? { duration: 0 } : { duration: .22, ease: [.23, 1, .32, 1] }}
+        >
+          <button type="button" className={styles.toggle} aria-expanded={open} aria-label={open ? `Cerrar ${branch.name}` : `Abrir ${branch.name}`} onClick={() => setSelected((current) => current === branch.clientId ? null : branch.clientId)} />
           <span className={styles.who}>
             <Avatar name={branch.name} />
-            <span><strong>{branch.name}</strong><small>{branch.accountType === "POSTPAGO" ? "pospago" : "prepago"}</small></span>
+            <span><strong>{branch.name}</strong><span className={styles.chip} data-late={late || undefined}>{late ? "pago vencido" : branch.accountType === "POSTPAGO" ? "pospago" : "prepago"}</span></span>
           </span>
           <span className={styles.balance}>
             <small>saldo en plataformas</small>
             <strong>{wallet ? formatAmount(wallet.balanceTotal) : "…"}</strong>
-            {wallet && wallet.pendingTotal > 0 && <small className={styles.branchPending}>+ {formatAmount(wallet.pendingTotal)} en camino</small>}
+            {wallet && wallet.pendingTotal > 0 && <small className={styles.pending}>+ {formatAmount(wallet.pendingTotal)} en camino</small>}
           </span>
-          <span className={styles.platforms}>
-            {wallet && (active.length
-              ? active.map((pauta) => <span key={pauta.id}><PlatformPill platform={pauta.platform.toLowerCase() as "meta" | "google" | "tiktok"} size="compact" />{formatAmount(pauta.currentBalance)}</span>)
-              : <small>sin pautas activas</small>)}
-          </span>
-          {credit && <small className={styles.credit}>crédito disponible <b>{formatAmount(credit.creditAvailable)}</b> de {formatAmount(credit.creditLimit)} · {credit.creditDays} días</small>}
-          <span className={styles.go}>ver sus tarjetas <ChevronRight size={16} aria-hidden="true" /></span>
-        </button>;
+          {open && <span className={styles.more}>
+            <span className={styles.platforms}>
+              {active.length
+                ? active.map((pauta) => <span key={pauta.id}><i><Image src={platformIcon[pauta.platform].src} alt="" width={14} height={14} /></i>{platformIcon[pauta.platform].label} {formatAmount(pauta.currentBalance)}</span>)
+                : <span>sin pautas activas</span>}
+            </span>
+            <p className={styles.credit}>{credit ? <>crédito disponible <b>{formatAmount(credit.creditAvailable)}</b> de {formatAmount(credit.creditLimit)} · {credit.creditDays} días</> : "prepago · pagas antes de cada recarga"}</p>
+            <button type="button" className={styles.go} onClick={() => select(branch.clientId)}>ver sus tarjetas →</button>
+          </span>}
+        </motion.div>;
       })}
-    </div>
-  </section>;
+      <article className={`${deck.assetCard} ${deck.totalCard}`}><span className={deck.cardContent}>
+        <span className={deck.totalBalance}>
+          <span>{error ? "balance no disponible" : summaries ? `saldo total · ${branches.length} sucursales` : "consultando balance…"}</span>
+          <strong>{error ? "—" : formatAmount(total)}</strong>
+          {!error && pending > 0 && <small className={deck.pendingTotal}>+ {formatAmount(pending)} en camino</small>}
+        </span>
+        <Link href={route}>recarga ahora</Link>
+        <span className={deck.creditLine}>
+          {owed.length > 0 && <>por pagar <b>{formatAmount(owedTotal)}</b>{overdue > 0 && <> · <span className={styles.late}>{overdue === 1 ? "1 pago vencido" : `${overdue} pagos vencidos`}</span></>} · <Link className={styles.invoices} href="/flex/facturas">ver tus facturas</Link></>}
+          {branches.some((branch) => branch.accountType === "POSTPAGO") && <small>El crédito es de cada sucursal: lo ves al abrir su tarjeta.</small>}
+        </span>
+      </span></article>
+    </section>
+    {error && <LoadError className={deck.loadError} title="No pudimos cargar tus activos" message={error} frame="control" onRetry={() => { setError(""); setReloads((value) => value + 1); }} />}
+  </>;
 }
