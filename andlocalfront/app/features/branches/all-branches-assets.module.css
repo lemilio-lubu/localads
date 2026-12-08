@@ -52,7 +52,11 @@
   .balance small:first-child { display: none; }
   .balance strong { font-size: var(--font-size-card-title); line-height: var(--space-3); }
   .more { top: 84px; right: var(--space-2); left: var(--space-2); gap: 10px; }
-  .platforms > span { height: 26px; }
+  /* Una sola línea, deslizable: si saltan a una segunda, la franja de la
+     siguiente sucursal tapa «ver sus tarjetas». */
+  .platforms { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
+  .platforms::-webkit-scrollbar { display: none; }
+  .platforms > span { flex: none; height: 26px; }
   .platforms i { width: 20px; height: 20px; }
   .go { height: var(--space-4); padding: 0 var(--space-2); }
 }
