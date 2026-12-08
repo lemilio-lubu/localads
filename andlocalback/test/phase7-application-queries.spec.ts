@@ -91,45 +91,45 @@ describe("Fase 7 - consultas de aplicacion", () => {
 
   it("pagina exclusivamente las transacciones del cliente", async () => {
     const repository = port();
-    await new GetMyTransactions(repository).execute({ clientId: "c1", page: 2, pageSize: 10 });
-    expect(repository.listTransactionsByClient).toHaveBeenCalledWith({ clientId: "c1", page: 2, pageSize: 10 });
+    await new GetMyTransactions(repository).execute({ clientIds: ["c1"], page: 2, pageSize: 10 });
+    expect(repository.listTransactionsByClient).toHaveBeenCalledWith({ clientIds: ["c1"], page: 2, pageSize: 10 });
   });
 
   it("el cliente filtra su propio historial y el texto llega normalizado", async () => {
     const repository = port();
     await new GetMyTransactions(repository).execute({
-      clientId: " c1 ", search: "  TX-1  ", paymentStatus: TransactionPaymentStatus.PAID,
+      clientIds: [" c1 "], search: "  TX-1  ", paymentStatus: TransactionPaymentStatus.PAID,
       dateFrom: "2026-09-01", dateTo: "2026-09-30", pageSize: 10,
     });
     expect(repository.listTransactionsByClient).toHaveBeenCalledWith(expect.objectContaining({
-      clientId: "c1", search: "TX-1", paymentStatus: TransactionPaymentStatus.PAID, page: 1, pageSize: 10,
+      clientIds: ["c1"], search: "TX-1", paymentStatus: TransactionPaymentStatus.PAID, page: 1, pageSize: 10,
     }));
   });
 
   it("el rango de fechas invertido se rechaza tambien para el cliente", () => {
     // execute() valida antes de tocar el puerto, asi que lanza de forma sincrona.
-    expect(() => new GetMyTransactions(port()).execute({ clientId: "c1", dateFrom: "2026-09-30", dateTo: "2026-09-01" }))
+    expect(() => new GetMyTransactions(port()).execute({ clientIds: ["c1"], dateFrom: "2026-09-30", dateTo: "2026-09-01" }))
       .toThrowError(expect.objectContaining({ code: "INVALID_DATE_RANGE" }));
   });
 
   it("consulta detalle usando transactionId y clientId en una unica operacion scoped", async () => {
     const repository = port();
-    const result = await new GetMyTransactionDetail(repository).execute({ clientId: "c1", transactionId: "tx1" });
+    const result = await new GetMyTransactionDetail(repository).execute({ clientIds: ["c1"], transactionId: "tx1" });
     expect(result).toBe(detail);
     expect(repository.findTransactionDetailByClient).toHaveBeenCalledTimes(1);
-    expect(repository.findTransactionDetailByClient).toHaveBeenCalledWith({ clientId: "c1", transactionId: "tx1" });
+    expect(repository.findTransactionDetailByClient).toHaveBeenCalledWith({ clientIds: ["c1"], transactionId: "tx1" });
     expect(repository.findTransactionDetail).not.toHaveBeenCalled();
   });
 
   it("responde igual para transaccion inexistente o ajena sin hacer consulta global", async () => {
     const repository = port({ findTransactionDetailByClient: vi.fn().mockResolvedValue(null) });
-    await expect(new GetMyTransactionDetail(repository).execute({ clientId: "intruso", transactionId: "tx1" }))
+    await expect(new GetMyTransactionDetail(repository).execute({ clientIds: ["intruso"], transactionId: "tx1" }))
       .rejects.toMatchObject({ code: "TRANSACTION_NOT_FOUND", status: 404 });
     expect(repository.findTransactionDetail).not.toHaveBeenCalled();
   });
 
   it("detalle de cliente contiene pago, factura y resumen seguro de verificacion", async () => {
-    const result = await new GetMyTransactionDetail(port()).execute({ clientId: "c1", transactionId: "tx1" });
+    const result = await new GetMyTransactionDetail(port()).execute({ clientIds: ["c1"], transactionId: "tx1" });
     expect(result.payment?.receipts).toHaveLength(1);
     expect(result.invoice?.invoiceNumber).toBe("F-1");
     expect(result.verification).toEqual({
@@ -181,8 +181,8 @@ describe("Fase 7 - consultas de aplicacion", () => {
   });
 
   it.each([
-    [() => new GetMyTransactions(port()).execute({ clientId: "c1", page: 0 }), "INVALID_PAGE"],
-    [() => new GetMyTransactions(port()).execute({ clientId: "c1", pageSize: 101 }), "INVALID_PAGE_SIZE"],
+    [() => new GetMyTransactions(port()).execute({ clientIds: ["c1"], page: 0 }), "INVALID_PAGE"],
+    [() => new GetMyTransactions(port()).execute({ clientIds: ["c1"], pageSize: 101 }), "INVALID_PAGE_SIZE"],
     [() => new ListAdminTransactions(port()).execute({ dateFrom: "2026-10-01", dateTo: "2026-09-01" }), "INVALID_DATE_RANGE"],
   ])("valida paginacion y rango de fechas", async (execute, code) => {
     await expect(Promise.resolve().then(execute)).rejects.toMatchObject({ code });

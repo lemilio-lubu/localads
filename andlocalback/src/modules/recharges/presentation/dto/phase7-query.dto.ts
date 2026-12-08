@@ -47,6 +47,9 @@ export class TransactionFiltersQueryDto extends PaginationQueryDto {
 /* El cliente filtra su propio historial. No lleva clientId: la identidad sale
    del token, nunca de la query. */
 export class MyTransactionsQueryDto extends TransactionFiltersQueryDto {
+  /* Una de sus sucursales; sin ella, todas. La política comprueba que sea suya. */
+  @IsOptional() @IsString() @MaxLength(128) clientId?: string;
+
   @IsOptional()
   @Transform(trimmedOptionalString)
   @IsString()

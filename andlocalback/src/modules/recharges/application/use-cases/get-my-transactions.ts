@@ -1,9 +1,10 @@
 import { TransactionPaymentStatus, TransactionRechargeStatus } from "../../domain/model/domain-status";
 import { PageResult, Phase7QueryPort, TransactionListItemView } from "../ports/phase7-query.ports";
-import { assertDateRange, optionalDate, optionalText, pagination, requiredQueryId } from "./phase7-query.validation";
+import { assertDateRange, optionalDate, optionalText, pagination, requiredClientIds } from "./phase7-query.validation";
 
 export type GetMyTransactionsQuery = Readonly<{
-  clientId: string;
+  /* Las sucursales que abarca: una, o todas las de la persona. */
+  clientIds: readonly string[];
   page?: number;
   pageSize?: number;
   search?: string;
@@ -17,12 +18,12 @@ export class GetMyTransactions {
   constructor(private readonly queries: Phase7QueryPort) {}
 
   execute(input: GetMyTransactionsQuery): Promise<PageResult<TransactionListItemView>> {
-    const clientId = requiredQueryId(input.clientId, "CLIENT_REQUIRED", "El cliente es obligatorio");
+    const clientIds = requiredClientIds(input.clientIds);
     const dateFrom = optionalDate(input.dateFrom, "dateFrom");
     const dateTo = optionalDate(input.dateTo, "dateTo");
     assertDateRange(dateFrom, dateTo);
     return this.queries.listTransactionsByClient({
-      clientId,
+      clientIds,
       ...pagination(input.page, input.pageSize),
       search: optionalText(input.search),
       rechargeStatus: input.rechargeStatus,

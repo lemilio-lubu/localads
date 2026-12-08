@@ -12,6 +12,7 @@ import { TransactionsGateway } from "./transactions.gateway";
 import { CurrentUser, Roles } from "../../auth/auth.decorators";
 import { AuthPrincipal } from "../../auth/auth.types";
 import { requireOwnAccount } from "../../auth/own-account";
+import { ClientAccessPolicy } from "../../auth/client-access.policy";
 import { ApproveCampaignActivation } from "../application/use-cases/approve-campaign-activation";
 import { ListClientCampaignActivations } from "../application/use-cases/list-client-campaign-activations";
 import { ListPendingCampaignActivations } from "../application/use-cases/list-pending-campaign-activations";
@@ -36,13 +37,14 @@ export class CampaignActivationRequestsController {
     private readonly requestActivation: RequestCampaignActivation,
     private readonly listClientActivations: ListClientCampaignActivations,
     private readonly realtime: TransactionsGateway,
+    private readonly access?: ClientAccessPolicy,
   ) {}
 
   @Post()
   @Roles("CLIENT")
   async request(@Body() body: CreateCampaignActivationRequestDto, @CurrentUser() user?: AuthPrincipal) {
     const result = await this.requestActivation.execute({
-      accountId: requireOwnAccount(user, body.accountId),
+      accountId: await requireOwnAccount(this.access, user, body.accountId),
       platform: body.platform,
       requesterName: body.requesterName,
       externalAccountId: body.externalAccountId,
@@ -55,8 +57,8 @@ export class CampaignActivationRequestsController {
 
   @Get()
   @Roles("CLIENT")
-  listOwn(@Query() query: ListOwnCampaignActivationRequestsQueryDto, @CurrentUser() user?: AuthPrincipal) {
-    return this.listClientActivations.execute({ accountId: requireOwnAccount(user, query.accountId) });
+  async listOwn(@Query() query: ListOwnCampaignActivationRequestsQueryDto, @CurrentUser() user?: AuthPrincipal) {
+    return this.listClientActivations.execute({ accountId: await requireOwnAccount(this.access, user, query.accountId) });
   }
 }
 

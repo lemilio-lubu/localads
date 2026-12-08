@@ -62,7 +62,7 @@ describe("TransactionsGateway", () => {
     await invalid.handleConnection({ handshake: { auth: {} }, data: {}, join: vi.fn(), disconnect } as never);
     expect(disconnect).toHaveBeenCalledWith(true);
 
-    const response = gatewayWith(noScope).subscribe({
+    const response = await gatewayWith(noScope).subscribe({
       data: { user: { role: "CLIENT", accountId: "account-1", exp: future() } }, join: vi.fn(),
     } as never, { scope: "admin" });
     expect(response).toEqual({ event: "transactions:error", data: { message: "No autorizado" } });
@@ -86,7 +86,7 @@ describe("TransactionsGateway", () => {
       await gateway.handleConnection(client as never);
       await vi.advanceTimersByTimeAsync(31_000);
       expect(disconnect).toHaveBeenCalledWith(true);
-      expect(gateway.subscribe(client as never, {})).toEqual({ event: "transactions:error", data: { message: "No autorizado" } });
+      expect(await gateway.subscribe(client as never, {})).toEqual({ event: "transactions:error", data: { message: "No autorizado" } });
     } finally { vi.useRealTimers(); }
   });
 
@@ -117,9 +117,9 @@ describe("TransactionsGateway · alcance del gestor", () => {
     expect(join).not.toHaveBeenCalledWith("transactions:admin");
   });
 
-  it("acepta la suscripción de back-office del gestor", () => {
+  it("acepta la suscripción de back-office del gestor", async () => {
     const join = vi.fn();
-    const response = gatewayWith(noScope).subscribe({
+    const response = await gatewayWith(noScope).subscribe({
       data: { user: { userId: "auth-gestor", role: "GESTOR", exp: future() } }, join,
     } as never, { scope: "admin" });
 

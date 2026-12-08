@@ -432,7 +432,7 @@ describe("UploadPaymentReceipt", () => {
   it("permite regularizar un pago rechazado sin ejecutar OCR implicitamente", async () => {
     const { persistence, state } = memoryReceipts([{ id: "payment-1", clientId: "client-1", accountType: AccountType.PREPAID, status: "REJECTED", version: 4 }]);
     const process = vi.fn().mockResolvedValue(stored);
-    const result = await new UploadPaymentReceipt(persistence, { process }).execute({ paymentIds: ["payment-1"], clientId: "client-1", file });
+    const result = await new UploadPaymentReceipt(persistence, { process }).execute({ paymentIds: ["payment-1"], clientIds: ["client-1"], file });
 
     expect(result).toMatchObject({ id: "receipt-new", status: "LOADED" });
     expect(state.saved).toMatchObject({ clientId: "client-1", payments: [{ id: "payment-1", expectedVersion: 4 }] });
@@ -442,7 +442,7 @@ describe("UploadPaymentReceipt", () => {
   it("rechaza comprobantes adicionales para un pago confirmado antes de almacenar el archivo", async () => {
     const { persistence } = memoryReceipts([postpaid("payment-1", { accountType: AccountType.PREPAID, status: "PAID" })]);
     const process = vi.fn();
-    await expect(new UploadPaymentReceipt(persistence, { process }).execute({ paymentIds: ["payment-1"], clientId: "client-1", file }))
+    await expect(new UploadPaymentReceipt(persistence, { process }).execute({ paymentIds: ["payment-1"], clientIds: ["client-1"], file }))
       .rejects.toMatchObject({ code: "PAYMENT_ALREADY_CONFIRMED" });
     expect(process).not.toHaveBeenCalled();
   });
@@ -450,7 +450,7 @@ describe("UploadPaymentReceipt", () => {
   it("una transferencia cubre varias recargas pospago del mismo cliente, en el orden pedido", async () => {
     const { persistence, state } = memoryReceipts([postpaid("payment-1"), postpaid("payment-2", { status: "OVERDUE", version: 7 })]);
     await new UploadPaymentReceipt(persistence, { process: vi.fn().mockResolvedValue(stored) })
-      .execute({ paymentIds: ["payment-2", "payment-1"], clientId: "client-1", file });
+      .execute({ paymentIds: ["payment-2", "payment-1"], clientIds: ["client-1"], file });
     expect(state.saved?.payments).toEqual([{ id: "payment-2", expectedVersion: 7 }, { id: "payment-1", expectedVersion: 1 }]);
   });
 
@@ -472,7 +472,7 @@ describe("UploadPaymentReceipt", () => {
     const upload = new UploadPaymentReceipt(persistence, { process: vi.fn() });
     await expect(upload.execute({ paymentIds: ["payment-1", "payment-1"], file })).rejects.toMatchObject({ code: "PAYMENT_REPEATED" });
     await expect(upload.execute({ paymentIds: ["payment-1", "payment-9"], file })).rejects.toMatchObject({ code: "PAYMENT_NOT_FOUND" });
-    await expect(upload.execute({ paymentIds: ["payment-1"], clientId: "client-2", file })).rejects.toMatchObject({ code: "PAYMENT_NOT_OWNED" });
+    await expect(upload.execute({ paymentIds: ["payment-1"], clientIds: ["client-2"], file })).rejects.toMatchObject({ code: "PAYMENT_NOT_OWNED" });
     await expect(upload.execute({ paymentIds: [], file })).rejects.toMatchObject({ code: "PAYMENT_REQUIRED" });
   });
 });

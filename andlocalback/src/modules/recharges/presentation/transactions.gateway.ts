@@ -3,6 +3,7 @@ import { ConnectedSocket, MessageBody, OnGatewayConnection, OnGatewayDisconnect,
 import { Server, Socket } from "socket.io";
 import { AccessTokenService } from "../../auth/access-token.service";
 import { AccessPayload, AuthPrincipal } from "../../auth/auth.types";
+import { ClientAccessPolicy } from "../../auth/client-access.policy";
 import { SessionStateService } from "../../auth/session-state.service";
 import { MANAGER_SCOPE_QUERY, ManagerScopeQueryPort } from "../application/ports/manager-scope.ports";
 import { PlatformRealtimePublisher, REALTIME_CLIENT_LOOKUP, RealtimeClientLookupPort } from "../application/ports/platform-realtime.ports";
@@ -28,6 +29,7 @@ export class TransactionsGateway implements VerificationRealtimePublisher, Platf
     @Inject(MANAGER_SCOPE_QUERY) private readonly scopeQueries: ManagerScopeQueryPort,
     private readonly sessions: SessionStateService,
     @Optional() @Inject(REALTIME_CLIENT_LOOKUP) private readonly clients?: RealtimeClientLookupPort,
+    @Optional() private readonly access?: ClientAccessPolicy,
   ) {}
   @WebSocketServer()
   private server!: Server;
@@ -38,7 +40,7 @@ export class TransactionsGateway implements VerificationRealtimePublisher, Platf
       const user = this.accessTokens.verify(raw ?? "");
       if (!(await this.sessions.isCurrent(user))) throw new Error("STALE_SESSION");
       client.data.user = user;
-      this.joinRooms(client, user);
+      await this.joinRooms(client, user);
       this.scheduleRevalidation(client, user);
     } catch {
       client.disconnect(true);
@@ -67,7 +69,7 @@ export class TransactionsGateway implements VerificationRealtimePublisher, Platf
   }
 
   @SubscribeMessage("transactions:subscribe")
-  subscribe(
+  async subscribe(
     @ConnectedSocket() client: Socket,
     @MessageBody() input?: { scope?: "admin"; accountId?: string },
   ) {
@@ -80,19 +82,39 @@ export class TransactionsGateway implements VerificationRealtimePublisher, Platf
     if (input?.scope === "admin" && user.role !== "ADMIN" && user.role !== "GESTOR") {
       return { event: "transactions:error", data: { message: "No autorizado" } };
     }
-    if (input?.accountId && (user.role !== "CLIENT" || user.accountId !== input.accountId)) {
-      return { event: "transactions:error", data: { message: "No autorizado" } };
+    if (input?.accountId) {
+      const branches = user.role === "CLIENT" ? await this.branchesOf(user) : [];
+      if (!branches.some((branch) => branch.accountId === input.accountId)) {
+        return { event: "transactions:error", data: { message: "No autorizado" } };
+      }
     }
-    this.joinRooms(client, user);
+    await this.joinRooms(client, user);
     return { event: "transactions:subscribed", data: { connected: true } };
   }
 
-  private joinRooms(client: Socket, user: AuthPrincipal) {
+  /* Multicuenta: un cliente escucha todas sus sucursales a la vez, como las
+     ve con «Todas las sucursales». Las salas salen de sus membresías al
+     conectar; una sucursal añadida después llega al reconectar. */
+  private async joinRooms(client: Socket, user: AuthPrincipal) {
     client.join(userRoom(user.userId));
     if (user.role === "ADMIN") client.join("transactions:admin");
     if (user.role === "GESTOR") client.join(managerRoom(user.userId));
-    if (user.role === "CLIENT" && user.accountId) client.join(accountRoom(user.accountId));
-    if (user.role === "CLIENT" && user.clientId) client.join(`platforms:client:${user.clientId}`);
+    if (user.role !== "CLIENT") return;
+    if (!this.access) {
+      // Pruebas que montan el gateway a mano: la sucursal del token.
+      if (user.accountId) client.join(accountRoom(user.accountId));
+      if (user.clientId) client.join(`platforms:client:${user.clientId}`);
+      return;
+    }
+    for (const branch of await this.branchesOf(user)) {
+      client.join(accountRoom(branch.accountId));
+      client.join(`platforms:client:${branch.clientId}`);
+    }
+  }
+
+  private async branchesOf(user: AuthPrincipal): Promise<{ clientId: string; accountId: string }[]> {
+    if (this.access) return this.access.accessesOf(user).catch(() => []);
+    return user.clientId && user.accountId ? [{ clientId: user.clientId, accountId: user.accountId }] : [];
   }
 
   /* Solo para el propio usuario, por su sala personal. */

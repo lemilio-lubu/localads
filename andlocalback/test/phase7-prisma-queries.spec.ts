@@ -74,8 +74,8 @@ describe("persistencia de consultas fase 7", () => {
   });
 
   it("pagina deterministamente y nunca mezcla transacciones de otro cliente", async () => {
-    const first = await repository.listTransactionsByClient({ clientId: clientA, page: 1, pageSize: 1 });
-    const second = await repository.listTransactionsByClient({ clientId: clientA, page: 2, pageSize: 1 });
+    const first = await repository.listTransactionsByClient({ clientIds: [clientA], page: 1, pageSize: 1 });
+    const second = await repository.listTransactionsByClient({ clientIds: [clientA], page: 2, pageSize: 1 });
     expect(first).toMatchObject({ totalItems: 2, totalPages: 2 });
     expect(first.items[0].id).toBe("phase7-tx-a2");
     expect(second.items[0].id).toBe("phase7-tx-a1");
@@ -83,8 +83,8 @@ describe("persistencia de consultas fase 7", () => {
   });
 
   it("resuelve ownership en la consulta y el detalle cliente no expone OCR ni checksum", async () => {
-    expect(await repository.findTransactionDetailByClient({ transactionId: "phase7-tx-b1", clientId: clientA })).toBeNull();
-    const detail = await repository.findTransactionDetailByClient({ transactionId: "phase7-tx-a1", clientId: clientA });
+    expect(await repository.findTransactionDetailByClient({ transactionId: "phase7-tx-b1", clientIds: [clientA] })).toBeNull();
+    const detail = await repository.findTransactionDetailByClient({ transactionId: "phase7-tx-a1", clientIds: [clientA] });
     expect(detail?.invoice).toMatchObject({ invoiceNumber: "INV-F7-001", totalAmount: 661.25 });
     expect(detail?.payment?.receipts[0]).not.toHaveProperty("checksum");
     expect(detail?.verification).toEqual({
@@ -108,17 +108,17 @@ describe("persistencia de consultas fase 7", () => {
   });
 
   it("el listado del cliente filtra por texto y fecha sin salirse de su propio historial", async () => {
-    const porCodigo = await repository.listTransactionsByClient({ clientId: clientA, page: 1, pageSize: 20, search: "F7-A2" });
+    const porCodigo = await repository.listTransactionsByClient({ clientIds: [clientA], page: 1, pageSize: 20, search: "F7-A2" });
     expect(porCodigo.items.map((item) => item.code)).toEqual(["F7-A2"]);
 
     const porFecha = await repository.listTransactionsByClient({
-      clientId: clientA, page: 1, pageSize: 20,
+      clientIds: [clientA], page: 1, pageSize: 20,
       dateFrom: new Date("2026-09-10T00:00:00.000Z"), dateTo: new Date("2026-09-10T23:59:59.999Z"),
     });
     expect(porFecha.totalItems).toBe(2);
 
     // El código existe, pero es de otro cliente: no puede alcanzarlo.
-    const ajena = await repository.listTransactionsByClient({ clientId: clientA, page: 1, pageSize: 20, search: "F7-B1" });
+    const ajena = await repository.listTransactionsByClient({ clientIds: [clientA], page: 1, pageSize: 20, search: "F7-B1" });
     expect(ajena.items).toHaveLength(0);
   });
 
@@ -143,7 +143,7 @@ describe("persistencia de consultas fase 7", () => {
     await prisma.client.update({ where: { id: clientB }, data: { name: "Clienté Dos" } });
     try {
       expect(await codes("cliente dos")).toEqual(["F7-B1"]);
-      const own = await repository.listTransactionsByClient({ clientId: clientB, page: 1, pageSize: 20, search: "CLIENTE" });
+      const own = await repository.listTransactionsByClient({ clientIds: [clientB], page: 1, pageSize: 20, search: "CLIENTE" });
       expect(own.items.map((item) => item.code)).toEqual(["F7-B1"]);
     } finally {
       await prisma.client.update({ where: { id: clientB }, data: { name: "Cliente Dos" } });

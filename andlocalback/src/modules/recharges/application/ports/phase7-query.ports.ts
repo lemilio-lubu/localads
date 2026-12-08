@@ -229,7 +229,7 @@ export type AdminTransactionDetailView = ClientTransactionDetailView & Readonly<
 /* El cliente filtra su propio historial con los mismos criterios que el admin,
    menos los que no son suyos (clientId va del token, no de la query). */
 export type ClientTransactionFilters = PageRequest & Readonly<{
-  clientId: string;
+  clientIds: readonly string[];
   search?: string;
   rechargeStatus?: TransactionRechargeStatus;
   paymentStatus?: TransactionPaymentStatus;
@@ -318,7 +318,7 @@ export interface Phase7QueryPort {
      vencidas), las vencidas primero y luego por fecha límite. */
   listPayablePaymentsByClient(clientId: string): Promise<readonly PayablePaymentView[]>;
   listTransactionsByClient(input: ClientTransactionFilters): Promise<PageResult<TransactionListItemView>>;
-  findTransactionDetailByClient(input: Readonly<{ transactionId: string; clientId: string }>): Promise<ClientTransactionDetailView | null>;
+  findTransactionDetailByClient(input: Readonly<{ transactionId: string; clientIds: readonly string[] }>): Promise<ClientTransactionDetailView | null>;
   listTransactions(input: AdminTransactionFilters): Promise<AdminTransactionPage>;
   findTransactionDetail(transactionId: string, managerId?: string): Promise<AdminTransactionDetailView | null>;
   listVerifications(input: VerificationFilters): Promise<PageResult<VerificationListItemView>>;

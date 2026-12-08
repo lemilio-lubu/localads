@@ -50,6 +50,8 @@ describe("Fase 3 - TransactionVerificationsController", () => {
       upload as unknown as UploadPaymentReceipt,
       dispatcher as unknown as TransactionReceiptOcrDispatcher,
       sinRecorte,
+      // Las sucursales de la persona: aquí, solo la del token.
+      { clientIds: vi.fn(async (user: { clientId: string }) => [user.clientId]) } as never,
     );
     return { controller, processOcr, approve, reject, upload, dispatcher };
   }
@@ -104,7 +106,7 @@ describe("Fase 3 - TransactionVerificationsController", () => {
     await controller.addPaymentReceipt("payment-001", file);
     expect(upload.execute).toHaveBeenCalledWith({
       paymentIds: ["payment-001"],
-      clientId: undefined,
+      clientIds: undefined,
       file: {
         originalName: "pago.pdf",
         mimeType: "application/pdf",
@@ -121,7 +123,7 @@ describe("Fase 3 - TransactionVerificationsController", () => {
   it("el pago agrupado lee los pagos repetidos del formulario y pasa el cliente del token", async () => {
     const { controller, upload, dispatcher } = setup();
     await controller.addGroupedPaymentReceipt(["payment-1", " ", "payment-2"], evidencia, cliente);
-    expect(upload.execute).toHaveBeenCalledWith(expect.objectContaining({ paymentIds: ["payment-1", "payment-2"], clientId: "client-1" }));
+    expect(upload.execute).toHaveBeenCalledWith(expect.objectContaining({ paymentIds: ["payment-1", "payment-2"], clientIds: ["client-1"] }));
     expect(dispatcher.dispatch).toHaveBeenCalledWith("receipt-002");
 
     await controller.addGroupedPaymentReceipt("payment-3", evidencia, cliente);

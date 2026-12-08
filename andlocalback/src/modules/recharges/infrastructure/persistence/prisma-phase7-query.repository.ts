@@ -220,10 +220,10 @@ export class PrismaPhase7QueryRepository implements Phase7QueryPort {
   async listTransactionsByClient(
     input: ClientTransactionFilters,
   ): Promise<PageResult<TransactionListItemView>> {
-    // El cliente sale del token: el filtro nunca puede ampliarse a otro.
+    // Las sucursales las decide la política de acceso: el filtro nunca amplía.
     return this.listTransactionPage({
       ...(await this.transactionSearch(input.search)),
-      clientId: input.clientId,
+      clientId: { in: [...input.clientIds] },
       rechargeStatus: input.rechargeStatus,
       payment: input.paymentStatus ? { is: { status: input.paymentStatus } } : undefined,
       createdAt: dateRange(input.dateFrom, input.dateTo),
@@ -231,12 +231,12 @@ export class PrismaPhase7QueryRepository implements Phase7QueryPort {
   }
 
   async findTransactionDetailByClient(
-    input: { transactionId: string; clientId: string },
+    input: { transactionId: string; clientIds: readonly string[] },
   ): Promise<ClientTransactionDetailView | null> {
     // Ownership is part of the database predicate: callers cannot distinguish
     // an unknown transaction from a transaction belonging to another client.
     const record = await this.prisma.rechargeTransaction.findFirst({
-      where: { id: input.transactionId, clientId: input.clientId },
+      where: { id: input.transactionId, clientId: { in: [...input.clientIds] } },
       select: clientDetailSelect,
     });
     return record ? toClientDetail(record) : null;

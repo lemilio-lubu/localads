@@ -122,8 +122,8 @@ describe("Fase 7 - endpoints de lectura", () => {
 
   it("rechaza una consulta /me sin identidad temporal", async () => {
     const { client } = setup();
-    expect(() => client.pautas(undefined)).toThrowError(ApplicationError);
-    expect(() => client.wallet("client forged")).toThrowError(ApplicationError);
+    await expect(client.pautas(undefined)).rejects.toThrowError(ApplicationError);
+    await expect(client.wallet("client forged")).rejects.toThrowError(ApplicationError);
   });
 
   it("pagina las transacciones propias y aplica ownership al detalle", async () => {
@@ -132,8 +132,8 @@ describe("Fase 7 - endpoints de lectura", () => {
     await client.transactions("client-1", { page: 3, limit: 25 });
     await client.transactionDetail("client-1", "tx-1");
 
-    expect(getMyTransactions.execute).toHaveBeenCalledWith({ clientId: "client-1", page: 3, pageSize: 25 });
-    expect(getMyTransactionDetail.execute).toHaveBeenCalledWith({ clientId: "client-1", transactionId: "tx-1" });
+    expect(getMyTransactions.execute).toHaveBeenCalledWith(expect.objectContaining({ clientIds: ["client-1"], page: 3, pageSize: 25 }));
+    expect(getMyTransactionDetail.execute).toHaveBeenCalledWith({ clientIds: ["client-1"], transactionId: "tx-1" });
   });
 
   const administrador = { userId: "admin-1", username: "admin", role: "ADMIN" as const, clientId: null, accountId: null, accountType: null };

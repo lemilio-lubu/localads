@@ -81,7 +81,7 @@ describe("Multicuenta fase 1 - acceso por membresías contra la base", () => {
 
   it("al crear un cliente, su usuario nace con la membresía y entra a su cuenta", async () => {
     const { client, user } = await newClient();
-    expect(await clientAccessesOf(prisma as PrismaService, user.id)).toEqual([{ clientId: client.id, accountId: client.account.id, accountType: "PREPAGO" }]);
+    expect(await clientAccessesOf(prisma as PrismaService, user.id)).toEqual([{ clientId: client.id, accountId: client.account.id, accountType: "PREPAGO", name: "Sucursal", company: null }]);
   });
 
   /* El fallo que corregía la fase 0 deja de poder ocurrir: el tipo sale de la cuenta. */
@@ -112,8 +112,8 @@ describe("Multicuenta fase 1 - acceso por membresías contra la base", () => {
     await prisma.clientMembership.create({ data: { userId: first.user.id, clientId: second.client.id, createdAt: new Date(Date.now() + 1_000) } });
 
     expect(await clientAccessesOf(prisma as PrismaService, first.user.id)).toEqual([
-      { clientId: first.client.id, accountId: first.client.account.id, accountType: "PREPAGO" },
-      { clientId: second.client.id, accountId: second.client.account.id, accountType: "POSTPAGO" },
+      { clientId: first.client.id, accountId: first.client.account.id, accountType: "PREPAGO", name: "Sucursal", company: null },
+      { clientId: second.client.id, accountId: second.client.account.id, accountType: "POSTPAGO", name: "Sucursal", company: null },
     ]);
   });
 

@@ -16,7 +16,9 @@ describe("SecureFilesController fase 11", () => {
     const database = { paymentReceipt: { findUnique: vi.fn().mockResolvedValue({
       originalName: "transferencia cliente.png", mimeType, url: "/uploads/receipts/receipt-1.png",
       clientId: "client-1", client: { managerId: "gestor-1" },
-    }) } };
+    }) }, clientMembership: { findMany: vi.fn(({ where }: { where: { userId: string } }) => Promise.resolve(where.userId === "user-client-1"
+      ? [{ clientId: "client-1", client: { name: "Cliente", group: null, accounts: [{ id: "account-1", type: "PREPAGO" }] } }]
+      : [])) } };
     const response = { type: vi.fn(), set: vi.fn(), sendFile: vi.fn().mockReturnValue("sent") };
     const storage = { put: vi.fn(), get: vi.fn() };
     return { controller: new SecureFilesController(database as never, storage, recordingAudit()), database, response };

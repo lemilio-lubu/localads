@@ -98,7 +98,7 @@ describe("integración: facturación electrónica con Migo", () => {
     expect(await authorizePending.execute()).toMatchObject({ authorized: 0, submitted: 0, failed: 0 });
 
     // El cliente descarga el PDF con los datos fiscales.
-    const pdf = await getDocument.execute({ invoiceId, viewer: { userId: "u", role: "CLIENT", clientId: "migo-client" } });
+    const pdf = await getDocument.execute({ invoiceId, viewer: { userId: "u", role: "CLIENT", clientIds: ["migo-client"] } });
     const text = Buffer.from(pdf.content).toString("latin1");
     expect(text).toContain("(No. 001-001-000000001)");
     expect(text).toContain(`(${authorized.authorizationNumber})`);

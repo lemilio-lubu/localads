@@ -1,3 +1,4 @@
+import { clientAccessesOf } from "./client-access";
 import { Controller, ForbiddenException, Get, Inject, NotFoundException, Param, Res } from "@nestjs/common";
 import { Response } from "express";
 import { basename, join } from "node:path";
@@ -16,14 +17,15 @@ type ReceiptOwner = Readonly<{ clientId: string; client: { managerId: string | n
      de quién es. Antes el gestor recibía 403 siempre, porque esta regla es
      anterior a su rol y solo miraba clientId, que un gestor no tiene: veía la
      verificación de su cliente pero no podía abrir la evidencia.
-   - CLIENT, solo los suyos (403 si no). */
-function assertCanRead(user: AuthPrincipal, owner: ReceiptOwner) {
+   - CLIENT, solo los de sus sucursales (403 si no). */
+async function assertCanRead(user: AuthPrincipal, owner: ReceiptOwner, database: PrismaService) {
   if (user.role === "ADMIN") return;
   if (user.role === "GESTOR") {
     if (owner.client.managerId !== user.userId) throw new NotFoundException("Comprobante no encontrado");
     return;
   }
-  if (user.clientId !== owner.clientId) throw new ForbiddenException("No puedes consultar este comprobante");
+  const branches = user.role === "CLIENT" ? await clientAccessesOf(database, user.userId) : [];
+  if (!branches.some((branch) => branch.clientId === owner.clientId)) throw new ForbiddenException("No puedes consultar este comprobante");
 }
 
 /* El dueño de la transferencia es su cliente, cubra uno o varios pagos. */
@@ -51,7 +53,7 @@ export class SecureFilesController {
     if (!receipt) throw new NotFoundException("Comprobante no encontrado");
     /* Quien abre un comprobante bancario, y quien lo intenta sin permiso. */
     const target = { type: "RECEIPT", id: receiptId } as const;
-    try { assertCanRead(user, receipt); }
+    try { await assertCanRead(user, receipt, this.database); }
     catch (error) { await this.audit.record({ action: "RECEIPT_ACCESS_DENIED", outcome: "DENIED", actorUserId: user.userId, target, detail: { role: user.role } }); throw error; }
     await this.audit.record({ action: "RECEIPT_VIEWED", outcome: "SUCCESS", actorUserId: user.userId, target, detail: { role: user.role } });
     return this.sendReceipt(response, receipt.url, receipt.originalName, receipt.mimeType);

@@ -11,8 +11,9 @@ import {
 export type UploadPaymentReceiptCommand = Readonly<{
   /* Uno o varios pagos; varios solo en pospago (ReceiptAllocationPolicy). */
   paymentIds: readonly string[];
-  /** Future authenticated principal; optional only for the temporary demo adapter. */
-  clientId?: string;
+  /* Las sucursales de quien sube el comprobante: todos los pagos tienen que
+     ser de alguna. Sin valor solo en las pruebas sin sesión. */
+  clientIds?: readonly string[];
   file: ReceiptUpload;
 }>;
 
@@ -29,12 +30,13 @@ export class UploadPaymentReceipt {
     if (paymentIds.length === 0 || paymentIds.some((id) => id.length === 0)) {
       throw new ApplicationError("PAYMENT_REQUIRED", "El pago es obligatorio");
     }
-    if (command.clientId !== undefined) {
-      this.assertRequired(command.clientId, "CLIENT_REQUIRED", "El cliente no puede estar vacio");
+    if (command.clientIds !== undefined && command.clientIds.length === 0) {
+      throw new ApplicationError("CLIENT_REQUIRED", "El cliente no puede estar vacio");
     }
     const payments = await this.persistence.loadPaymentsForReceipt([...new Set(paymentIds)]);
     if (payments.length !== new Set(paymentIds).size) throw new ApplicationError("PAYMENT_NOT_FOUND", "El pago no existe", 404);
-    if (command.clientId !== undefined && payments.some((payment) => payment.clientId !== command.clientId)) {
+    const owned = command.clientIds && new Set(command.clientIds);
+    if (owned && payments.some((payment) => !owned.has(payment.clientId))) {
       throw new ApplicationError("PAYMENT_NOT_OWNED", "El pago no pertenece al cliente", 409);
     }
     const byId = new Map(payments.map((payment) => [payment.id, payment]));

@@ -180,7 +180,7 @@ describe("autorizar una factura ante el emisor", () => {
 
 describe("abrir el documento de una factura", () => {
   const source: InvoiceDocumentSource = { request, authorization, owner: { clientId: "client-1", managerId: "gestor-1" } };
-  const viewer = (role: "ADMIN" | "GESTOR" | "CLIENT", id: string, clientId: string | null = null) => ({ userId: id, role, clientId });
+  const viewer = (role: "ADMIN" | "GESTOR" | "CLIENT", id: string, clientId: string | null = null) => ({ userId: id, role, clientIds: clientId ? [clientId] : [] });
 
   it("lo entrega a su cliente, a su gestor y a cualquier admin", async () => {
     for (const who of [viewer("CLIENT", "u1", "client-1"), viewer("GESTOR", "gestor-1"), viewer("ADMIN", "admin-1")]) {

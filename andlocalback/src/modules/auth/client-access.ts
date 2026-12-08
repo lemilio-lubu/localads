@@ -1,7 +1,7 @@
 import type { PrismaService } from "../../database/prisma.service";
 
 /* La cuenta de un cliente a la que una persona tiene acceso. */
-export type ClientAccess = Readonly<{ clientId: string; accountId: string; accountType: string }>;
+export type ClientAccess = Readonly<{ clientId: string; accountId: string; accountType: string; name: string; company: string | null }>;
 
 type MembershipReader = Pick<PrismaService, "clientMembership">;
 
@@ -15,7 +15,7 @@ export async function clientAccessesOf(database: MembershipReader, userId: strin
   const memberships = await database.clientMembership.findMany({
     where: { userId, status: "ACTIVE", client: { status: "ACTIVE" } },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    select: { clientId: true, client: { select: { accounts: { where: { status: "ACTIVE" }, orderBy: { id: "asc" }, take: 1, select: { id: true, type: true } } } } },
+    select: { clientId: true, client: { select: { name: true, group: { select: { name: true } }, accounts: { where: { status: "ACTIVE" }, orderBy: { id: "asc" }, take: 1, select: { id: true, type: true } } } } },
   });
-  return memberships.flatMap((membership) => membership.client.accounts.map((account) => ({ clientId: membership.clientId, accountId: account.id, accountType: account.type })));
+  return memberships.flatMap((membership) => membership.client.accounts.map((account) => ({ clientId: membership.clientId, accountId: account.id, accountType: account.type, name: membership.client.name, company: membership.client.group?.name ?? null })));
 }

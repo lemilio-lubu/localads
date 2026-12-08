@@ -10,6 +10,7 @@ import {
 import { CurrentUser, Roles } from "../../auth/auth.decorators";
 import { AuthPrincipal } from "../../auth/auth.types";
 import { requireOwnAccount } from "../../auth/own-account";
+import { ClientAccessPolicy } from "../../auth/client-access.policy";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { receiptUploadOptions } from "./receipt-upload.options";
 import { ApplicationError } from "../../../common/errors/application.error";
@@ -31,6 +32,7 @@ export class TransactionsController {
     private readonly ocrDispatcher: TransactionReceiptOcrDispatcher,
     private readonly requestPostpaidTransaction: RequestPostpaidTransaction,
     private readonly realtime?: TransactionsGateway,
+    private readonly access?: ClientAccessPolicy,
   ) {}
 
   @Post("prepaid")
@@ -57,7 +59,7 @@ export class TransactionsController {
     }
 
     const transaction = await this.requestPrepaidTransaction.execute({
-      accountId: requireOwnAccount(user, body.accountId),
+      accountId: await requireOwnAccount(this.access, user, body.accountId),
       idempotencyKey,
       details: body.details.map((detail) => ({
         pautaId: detail.pautaId,
@@ -86,7 +88,7 @@ export class TransactionsController {
   ) {
     const idempotencyKey = this.requireIdempotencyKey(rawIdempotencyKey);
     const transaction = await this.requestPostpaidTransaction.execute({
-      accountId: requireOwnAccount(user, body.accountId),
+      accountId: await requireOwnAccount(this.access, user, body.accountId),
       idempotencyKey,
       details: body.details.map((detail) => ({
         pautaId: detail.pautaId,

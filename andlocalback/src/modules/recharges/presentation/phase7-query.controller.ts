@@ -1,4 +1,4 @@
-import { Controller, ForbiddenException, Get, Param, Query, UseFilters } from "@nestjs/common";
+import { Controller, Get, Param, Query, UseFilters } from "@nestjs/common";
 import { CurrentUser, Roles } from "../../auth/auth.decorators";
 import { AuthPrincipal } from "../../auth/auth.types";
 import { ApplicationError } from "../../../common/errors/application.error";
@@ -14,6 +14,7 @@ import { ListAdminTransactions } from "../application/use-cases/list-admin-trans
 import { ListVerifications } from "../application/use-cases/list-verifications";
 import { ApplicationErrorFilter } from "./application-error.filter";
 import { requireClientId } from "./client-identity";
+import { ClientAccessPolicy } from "../../auth/client-access.policy";
 import {
   AdminTransactionsQueryDto,
   AdminVerificationsQueryDto,
@@ -31,35 +32,47 @@ export class MyRechargeQueriesController {
     private readonly getTransactions: GetMyTransactions,
     private readonly getTransactionDetail: GetMyTransactionDetail,
     private readonly getPayablePayments: GetMyPayablePayments,
+    private readonly access?: ClientAccessPolicy,
   ) {}
 
+  /* Las de una sola sucursal llevan ?clientId= para elegirla; sin él, la de
+     siempre. La política comprueba que sea de la persona. */
+  /* Las sucursales de la persona, para el selector del portal. Con una
+     sola, el portal no enseña selector. */
+  @Get("branches")
+  async branches(@CurrentUser() user: AuthPrincipal) {
+    const accesses = await this.policy().accessesOf(user);
+    return accesses.map(({ clientId, accountId, accountType, name, company }) => ({ clientId, accountId, accountType, name, company }));
+  }
+
   @Get("payable-payments")
-  payablePayments(@CurrentUser() user: AuthPrincipal | string | undefined) {
-    return this.getPayablePayments.execute({ clientId: requireAuthenticatedClient(user) });
+  async payablePayments(@CurrentUser() user: AuthPrincipal | string | undefined, @Query("clientId") clientId?: string) {
+    return this.getPayablePayments.execute({ clientId: await this.branchOf(user, clientId) });
   }
 
   @Get("recharge-context")
-  rechargeContext(@CurrentUser() user: AuthPrincipal | string | undefined) {
-    return this.getContext.execute({ clientId: requireAuthenticatedClient(user) });
+  async rechargeContext(@CurrentUser() user: AuthPrincipal | string | undefined, @Query("clientId") clientId?: string) {
+    return this.getContext.execute({ clientId: await this.branchOf(user, clientId) });
   }
 
   @Get("pautas")
-  pautas(@CurrentUser() user: AuthPrincipal | string | undefined) {
-    return this.getPautas.execute({ clientId: requireAuthenticatedClient(user) });
+  async pautas(@CurrentUser() user: AuthPrincipal | string | undefined, @Query("clientId") clientId?: string) {
+    return this.getPautas.execute({ clientId: await this.branchOf(user, clientId) });
   }
 
   @Get("wallet")
-  wallet(@CurrentUser() user: AuthPrincipal | string | undefined) {
-    return this.getWallet.execute({ clientId: requireAuthenticatedClient(user) });
+  async wallet(@CurrentUser() user: AuthPrincipal | string | undefined, @Query("clientId") clientId?: string) {
+    return this.getWallet.execute({ clientId: await this.branchOf(user, clientId) });
   }
 
+  /* Sin ?clientId=, las recargas de todas sus sucursales. */
   @Get("transactions")
-  transactions(
+  async transactions(
     @CurrentUser() user: AuthPrincipal | string | undefined,
     @Query() query: MyTransactionsQueryDto,
   ) {
     return this.getTransactions.execute({
-      clientId: requireAuthenticatedClient(user),
+      clientIds: await this.scopeOf(user, query.clientId),
       page: query.page,
       pageSize: query.limit,
       search: query.search,
@@ -71,14 +84,31 @@ export class MyRechargeQueriesController {
   }
 
   @Get("transactions/:transactionId")
-  transactionDetail(
+  async transactionDetail(
     @CurrentUser() user: AuthPrincipal | string | undefined,
     @Param("transactionId") transactionId: string,
   ) {
     return this.getTransactionDetail.execute({
-      clientId: requireAuthenticatedClient(user),
+      clientIds: await this.scopeOf(user),
       transactionId: requirePathId(transactionId, "TRANSACTION_ID_REQUIRED"),
     });
+  }
+
+  private async branchOf(user: AuthPrincipal | string | undefined, requested?: string) {
+    if (typeof user === "string" || user === undefined) return requireClientId(user);
+    return (await this.policy().branch(user, requested)).clientId;
+  }
+
+  private async scopeOf(user: AuthPrincipal | string | undefined, requested?: string) {
+    if (typeof user === "string" || user === undefined) return [requireClientId(user)];
+    return this.policy().clientIds(user, requested);
+  }
+
+  /* Opcional solo para las pruebas que construyen el controlador a mano sin
+     usuario; con usuario es obligatoria. */
+  private policy() {
+    if (!this.access) throw new Error("ClientAccessPolicy no está configurada");
+    return this.access;
   }
 }
 
@@ -145,11 +175,6 @@ function requirePathId(value: string | undefined, code: string): string {
   return id;
 }
 
-function requireAuthenticatedClient(user: AuthPrincipal | string | undefined): string {
-  if (typeof user === "string" || user === undefined) return requireClientId(user);
-  if (!user.clientId) throw new ForbiddenException("El usuario no está vinculado a un cliente");
-  return user.clientId;
-}
 
 /* La autoridad sale del token y el filtro de la query; se combinan aqui para
    que las dos pantallas lo hagan igual. */
