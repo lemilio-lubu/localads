@@ -23,7 +23,7 @@ const platformIcon: Record<RechargePlatform, { src: string; label: string }> = {
 /* Mismas medidas que el mazo de una sucursal (assets-dashboard). */
 /* El color va por posición, no por nombre: con cinco tonos dos nombres
    pueden caer en el mismo y dos sucursales seguidas no se distinguirían. */
-const TONES = 5;
+const TONES = 8;
 const STRIP = 40;
 const SELECTED_TOP = 16;
 const readMetrics = (element: HTMLElement) => {
@@ -38,6 +38,14 @@ const cents = (values: number[]) => values.reduce((sum, value) => sum + Math.rou
    lo de todas y lo que queda por pagar. Tocar una la abre (sus plataformas y
    su crédito); «ver sus tarjetas» la elige en el filtro. El crédito no se
    suma: es de cada sucursal. */
+/* En el celular, el hueco que el nombre deja libre a la derecha para el
+   saldo: lo que ocupa el importe (unos 10,5px por carácter a ese tamaño),
+   el margen de la tarjeta (24) y 12 de aire. Así el nombre solo baja a una
+   segunda línea si de verdad no cabe junto a su importe. */
+function amountReserve(amount: string) {
+  return `${Math.ceil(amount.length * 10.5) + 36}px`;
+}
+
 export default function AllBranchesAssets() {
   const { branches, select } = useBranch();
   const revision = usePlatformUpdates();
@@ -94,7 +102,7 @@ export default function AllBranchesAssets() {
           className={`${deck.deckSlot} ${styles.card}`}
           data-tone={(index % TONES) + 1}
           data-selected={open}
-          style={{ zIndex: layerFor(branch.clientId, index) }}
+          style={{ zIndex: layerFor(branch.clientId, index), "--amount-reserve": amountReserve(wallet ? formatAmount(wallet.balanceTotal) : "…") } as CSSProperties}
           initial={false}
           animate={{ transform: `translate3d(0, ${positionFor(branch.clientId, index)}px, 0)` }}
           transition={reduceMotion ? { duration: 0 } : { duration: .22, ease: [.23, 1, .32, 1] }}

@@ -9,6 +9,9 @@
 .card[data-tone="3"] { background: var(--color-branch-violet); }
 .card[data-tone="4"] { background: var(--color-branch-coral); }
 .card[data-tone="5"] { background: var(--color-branch-pink); }
+.card[data-tone="6"] { background: var(--color-branch-blue); }
+.card[data-tone="7"] { background: var(--color-branch-ochre); }
+.card[data-tone="8"] { background: var(--color-branch-slate); }
 .card[data-selected="true"] { box-shadow: none; }
 /* Toda la tarjeta abre y cierra; lo de dentro queda por encima solo donde
    hay un botón propio («ver sus tarjetas»). */
@@ -50,6 +53,15 @@
   .who { top: var(--space-2); left: var(--space-2); gap: 10px; }
   .who > span:first-child { --avatar-size: 40px; font-size: 13px; }
   .who strong { font-size: var(--font-size-body); }
+  /* El nombre no llega al saldo: le deja el hueco de su importe
+     (--amount-reserve) y, si no cabe, baja a una segunda línea (como mucho
+     dos, con «…»). Antes un nombre largo como «Siete Samborondón» quedaba
+     pegado al importe. Las franjas, sin saldo, no lo necesitan. */
+  .deck:not([data-has-selection="true"]) .who,
+  .card[data-selected="true"] .who { right: var(--amount-reserve, 152px); }
+  .who > span:last-child { min-width: 0; }
+  .deck:not([data-has-selection="true"]) .who strong,
+  .card[data-selected="true"] .who strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }
   .balance { top: 22px; right: var(--space-3); }
   .balance small:first-child { display: none; }
   .balance strong { font-size: var(--font-size-card-title); line-height: var(--space-3); }

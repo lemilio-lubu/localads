@@ -97,6 +97,11 @@
   --color-branch-violet: #3d3a6b;
   --color-branch-coral: #6b4236;
   --color-branch-pink: #66384a;
+  /* Tres más para que con 6 a 8 sucursales no se repita ninguno: antes la
+     sexta salía del mismo verde que la primera. */
+  --color-branch-blue: #2c4263;
+  --color-branch-ochre: #5c4a24;
+  --color-branch-slate: #3b4450;
   /* Aviso de pago vencido sobre una tarjeta oscura. */
   --color-danger-on-fill: #ffb4b4;
   --color-avatar-green: #cfe6bd;
