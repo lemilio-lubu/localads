@@ -67,9 +67,11 @@ function BranchAssets({ accountType, clientId }: { accountType: AccountType; cli
   useEffect(() => { let active = true; void getRechargeContext(clientId).then((value) => { if (active) setContext(value); }).catch(() => undefined); getMyWallet(clientId).then((wallet) => { if (active) { setPautas(wallet.pautas); setTotal(wallet.balanceTotal); setPendingTotal(wallet.pendingTotal); setError(""); const arrival = takeOpenOnArrival(clientId); focusArrival.current = wallet.pautas.some((pauta) => pauta.id === arrival && pauta.status === "ACTIVE"); setSelected((current) => { const wanted = arrival ?? current; return wallet.pautas.some((pauta) => pauta.id === wanted && pauta.status === "ACTIVE") ? wanted : null; }); } }).catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : "No fue posible cargar tus activos"); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [clientId, revision, reloadToken]);
   useEffect(() => {
     if (!focusArrival.current || !selected) return;
+    const target = deck.current?.querySelector<HTMLElement>('[aria-expanded="true"]');
+    if (!target) return;
     focusArrival.current = false;
-    deck.current?.querySelector<HTMLElement>('[aria-expanded="true"]')?.focus();
-  }, [selected]);
+    target.focus();
+  }, [selected, loading]);
   const visible = pautas.filter((pauta) => pauta.status === "ACTIVE");
   /* Como en una billetera real, solo aparecen las tarjetas contratadas: las
      plataformas sin pauta activa no se pintan. Para activarlas está el enlace

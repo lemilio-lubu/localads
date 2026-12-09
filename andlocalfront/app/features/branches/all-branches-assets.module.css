@@ -97,7 +97,7 @@
 .deck[data-has-selection="true"] .card:not([data-selected="true"]) .head { top: 6px; }
 .deck[data-has-selection="true"] .card:not([data-selected="true"]) .who { gap: 10px; }
 .deck[data-has-selection="true"] .card:not([data-selected="true"]) .who > span:first-child { --avatar-size: 28px; font-size: 10px; }
-.deck[data-has-selection="true"] .card:not([data-selected="true"]) .who strong { font-size: var(--font-size-body); line-height: 28px; }
+.deck[data-has-selection="true"] .card:not([data-selected="true"]) .who strong { max-width: 100%; overflow: hidden; font-size: var(--font-size-body); line-height: 28px; text-overflow: ellipsis; white-space: nowrap; }
 .deck[data-has-selection="true"] .card:not([data-selected="true"]) .chip,
 .deck[data-has-selection="true"] .card:not([data-selected="true"]) .balance { display: none; }
 .late { color: var(--color-danger-on-fill); }
