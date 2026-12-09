@@ -98,8 +98,14 @@ export default function CompanyFormModal({ companyId, isAdmin = false, onClose, 
   /* La nueva copia de la anterior lo que suelen compartir: RUC, correo de
      facturas, cuenta y plataformas. El nombre es lo que la distingue. */
   function addBranch() {
-    const previous = branches[openBranch] ?? branches.at(-1)!;
-    if (Object.keys(branchErrors(previous)).length) { setSubmitted(true); return; }
+    const at = branches[openBranch] ? openBranch : branches.length - 1;
+    const previous = branches[at];
+    /* Incompleta: enseña sus errores, también si era nueva. */
+    if (Object.keys(branchErrors(previous)).length) {
+      setSubmitted(true);
+      setFresh((current) => { const next = new Set(current); next.delete(at); return next; });
+      return;
+    }
     setBranches((current) => [...current, { ...previous, name: "" }]);
     setOpenBranch(branches.length);
     setFresh((current) => new Set(current).add(branches.length));
