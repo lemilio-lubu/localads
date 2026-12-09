@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useReducedMotion } from "motion/react";
-import { useCallback, useEffect, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import AccountShell from "./account-shell";
 import AssetCard from "./components/organisms/asset-card";
 import LoadError from "./components/molecules/load-error";
@@ -57,10 +57,19 @@ function BranchAssets({ accountType, clientId }: { accountType: AccountType; cli
   /* Ref de callback y no useEffect: AccountShell no pinta el mazo hasta autorizar,
      y un efecto de montaje lo encontraba en null y nunca leía las medidas de móvil.
      ResizeObserver dispara al observar, así que la primera medida llega sola. */
-  const observeDeck = useCallback((element: HTMLElement | null) => { if (!element) return; const observer = new ResizeObserver(() => setMetrics(readMetrics(element))); observer.observe(element); return () => observer.disconnect(); }, []);
+  const deck = useRef<HTMLElement | null>(null);
+  /* Al llegar desde una plataforma de «Todas», el foco va a su tarjeta
+     abierta: el botón pulsado ya no existe y el foco se perdía. */
+  const focusArrival = useRef(false);
+  const observeDeck = useCallback((element: HTMLElement | null) => { deck.current = element; if (!element) return; const observer = new ResizeObserver(() => setMetrics(readMetrics(element))); observer.observe(element); return () => observer.disconnect(); }, []);
   function retry() { setLoading(true); setError(""); setReloadToken((token) => token + 1); }
 
-  useEffect(() => { let active = true; void getRechargeContext(clientId).then((value) => { if (active) setContext(value); }).catch(() => undefined); getMyWallet(clientId).then((wallet) => { if (active) { setPautas(wallet.pautas); setTotal(wallet.balanceTotal); setPendingTotal(wallet.pendingTotal); setError(""); const arrival = takeOpenOnArrival(clientId); setSelected((current) => { const wanted = arrival ?? current; return wallet.pautas.some((pauta) => pauta.id === wanted && pauta.status === "ACTIVE") ? wanted : null; }); } }).catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : "No fue posible cargar tus activos"); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [clientId, revision, reloadToken]);
+  useEffect(() => { let active = true; void getRechargeContext(clientId).then((value) => { if (active) setContext(value); }).catch(() => undefined); getMyWallet(clientId).then((wallet) => { if (active) { setPautas(wallet.pautas); setTotal(wallet.balanceTotal); setPendingTotal(wallet.pendingTotal); setError(""); const arrival = takeOpenOnArrival(clientId); focusArrival.current = wallet.pautas.some((pauta) => pauta.id === arrival && pauta.status === "ACTIVE"); setSelected((current) => { const wanted = arrival ?? current; return wallet.pautas.some((pauta) => pauta.id === wanted && pauta.status === "ACTIVE") ? wanted : null; }); } }).catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : "No fue posible cargar tus activos"); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [clientId, revision, reloadToken]);
+  useEffect(() => {
+    if (!focusArrival.current || !selected) return;
+    focusArrival.current = false;
+    deck.current?.querySelector<HTMLElement>('[aria-expanded="true"]')?.focus();
+  }, [selected]);
   const visible = pautas.filter((pauta) => pauta.status === "ACTIVE");
   /* Como en una billetera real, solo aparecen las tarjetas contratadas: las
      plataformas sin pauta activa no se pintan. Para activarlas está el enlace

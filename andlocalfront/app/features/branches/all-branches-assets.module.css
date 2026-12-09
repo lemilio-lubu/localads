@@ -28,16 +28,28 @@
    hay un botón propio (las plataformas y «ver detalle»). */
 .toggle { position: absolute; z-index: 0; inset: 0; border: 0; border-radius: inherit; background: transparent; cursor: pointer; }
 .toggle:focus-visible { outline: 4px solid rgb(255 255 255 / 72%); outline-offset: -6px; }
-/* Nombre y saldo van juntos en .head: en escritorio cada uno en su sitio;
-   en el celular, en una fila donde el navegador reparte el ancho. */
-.head { position: absolute; z-index: 1; inset: 0; pointer-events: none; }
+/* Nombre y saldo van en una fila (.head): el saldo (importe y «en camino»)
+   toma lo que necesita y el nombre el resto; si no cabe, baja a una
+   segunda línea (como mucho dos, con «…»). Así nunca se pisan, mida lo que
+   mida cada uno, en ningún tamaño. */
+.head { position: absolute; z-index: 1; inset: var(--space-5) var(--space-9) auto var(--space-6); display: flex; align-items: flex-start; gap: var(--space-2); pointer-events: none; }
+.head > .who, .head > .balance { position: static; }
+.head > .who { flex: 1; min-width: 0; }
+.head > .balance { flex: none; margin-top: var(--space-1); }
+.who > span:last-child { min-width: 0; }
+.deck:not([data-has-selection="true"]) .who strong,
+.card[data-selected="true"] .who strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }
+/* En escritorio, con el mazo cerrado cada tarjeta asoma 112: con el título
+   grande, una segunda línea taparía el tipo bajo la tarjeta siguiente. Una
+   línea con «…»; abierta, las dos. */
+@media (min-width: 561px) { .deck:not([data-has-selection="true"]) .who strong { -webkit-line-clamp: 1; line-clamp: 1; } }
 .who, .balance, .more { position: absolute; z-index: 1; pointer-events: none; }
-.who { top: var(--space-5); left: var(--space-6); display: flex; align-items: center; gap: var(--space-2); }
+.who { display: flex; align-items: center; gap: var(--space-2); }
 .who > span:last-child { display: grid; justify-items: start; gap: var(--space-half); }
 .who strong { font-size: var(--font-size-title); line-height: 1.15; letter-spacing: .2px; }
 .chip { color: rgb(255 255 255 / 72%); font-size: var(--font-size-caption); }
 .chip[data-late] { color: var(--color-danger-on-fill); }
-.balance { top: var(--space-6); right: var(--space-9); display: flex; flex-direction: column; align-items: flex-end; }
+.balance { display: flex; flex-direction: column; align-items: flex-end; }
 .balance small { font-size: var(--font-size-body); line-height: 20px; }
 .balance small:first-child { color: rgb(var(--color-branch-edge) / 80%); font-size: var(--font-size-caption); letter-spacing: .6px; }
 /* Cifras de ancho fijo: los importes no «bailan» al cambiar. */
@@ -82,7 +94,8 @@
 .go:active { color: var(--color-branch-text); }
 .go:focus-visible { border-radius: 4px; outline: 2px solid rgb(var(--color-branch-edge) / 80%); outline-offset: 4px; }
 /* Con una abierta, las demás quedan como franjas de 40: solo el nombre. */
-.deck[data-has-selection="true"] .card:not([data-selected="true"]) .who { top: 6px; gap: 10px; }
+.deck[data-has-selection="true"] .card:not([data-selected="true"]) .head { top: 6px; }
+.deck[data-has-selection="true"] .card:not([data-selected="true"]) .who { gap: 10px; }
 .deck[data-has-selection="true"] .card:not([data-selected="true"]) .who > span:first-child { --avatar-size: 28px; font-size: 10px; }
 .deck[data-has-selection="true"] .card:not([data-selected="true"]) .who strong { font-size: var(--font-size-body); line-height: 28px; }
 .deck[data-has-selection="true"] .card:not([data-selected="true"]) .chip,
@@ -94,21 +107,12 @@
 
 @media (max-width: 560px) {
   .card { border-radius: var(--radius-control); }
-  .who { top: var(--space-2); left: var(--space-2); gap: 10px; }
+  .who { gap: 10px; }
   .who > span:first-child { --avatar-size: 40px; font-size: 13px; }
   .who strong { font-size: var(--font-size-body); }
-  /* Nombre y saldo en una fila: el saldo (importe y «en camino») toma lo
-     que necesita y el nombre el resto; si no cabe, baja a una segunda línea
-     (como mucho dos, con «…»). Así nunca se pisan, mida lo que mida cada
-     uno. */
-  .head { inset: var(--space-2) var(--space-3) auto var(--space-2); display: flex; align-items: flex-start; gap: var(--space-2); }
-  .head > .who, .head > .balance { position: static; }
-  .head > .who { flex: 1; min-width: 0; }
-  .head > .balance { flex: none; margin-top: 6px; }
+  .head { inset: var(--space-2) var(--space-3) auto var(--space-2); }
+  .head > .balance { margin-top: 6px; }
   .deck[data-has-selection="true"] .card:not([data-selected="true"]) .head { top: 6px; }
-  .who > span:last-child { min-width: 0; }
-  .deck:not([data-has-selection="true"]) .who strong,
-  .card[data-selected="true"] .who strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }
   .balance small:first-child { display: none; }
   .balance strong { font-size: var(--font-size-card-title); line-height: var(--space-3); }
   /* Deja sitio a un nombre de dos líneas y su tipo encima; «ver detalle»
