@@ -284,7 +284,7 @@ function BranchEditor({ index, companyName, branch, errors, copied, canRemove, c
           <Field label="Línea de crédito" Icon={Wallet} error={errors.creditLimit}>
             {({ id, describedBy, invalid }) => <><TextInput id={id} type="number" min="0.01" step="0.01" inputMode="decimal" value={branch.creditLimit} onChange={(event) => onChange({ creditLimit: event.target.value })} placeholder="1000.00" aria-invalid={invalid} aria-describedby={describedBy} /><span className={clientStyles.suffix}>USD</span></>}
           </Field>
-          <Field label="Días de crédito" Icon={CalendarClock} error={errors.creditDays} hint={creditTermDays ? "Plazos de pago creados en Migo" : undefined}>
+          <Field label="Días de crédito" Icon={CalendarClock} error={errors.creditDays}>
             {({ id, describedBy, invalid }) => creditTermDays
               ? <><Select id={id} value={branch.creditDays} onChange={(event) => onChange({ creditDays: Number(event.target.value) })} aria-invalid={invalid} aria-describedby={describedBy}>{creditTermDays.map((days) => <option key={days} value={days}>{days} días</option>)}</Select><SelectChevron /></>
               : <><TextInput id={id} type="number" min={1} max={365} value={branch.creditDays} onChange={(event) => onChange({ creditDays: Number(event.target.value) })} aria-invalid={invalid} aria-describedby={describedBy} /><span className={clientStyles.suffix}>días</span></>}
