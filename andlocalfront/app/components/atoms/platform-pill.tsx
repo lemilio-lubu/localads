@@ -1,6 +1,7 @@
 import Image from "next/image";
 import type { AdvertisingPlatform } from "../../design-system/types";
 import styles from "./platform-pill.module.css";
+import { platformLogo } from "../../lib/platform-logos";
 
 type PlatformPillProps = {
   platform: AdvertisingPlatform;
@@ -17,9 +18,9 @@ type PlatformPillProps = {
    proporción original —Meta es apaisado, TikTok vertical—, así que las medidas
    no son cuadradas. */
 const logos: Record<AdvertisingPlatform, { src: string; width: number; height: number }> = {
-  meta: { src: "/figma/meta.svg", width: 16, height: 11 },
-  google: { src: "/figma/google.svg", width: 12, height: 13 },
-  tiktok: { src: "/figma/tiktok.svg", width: 11, height: 12 },
+  meta: { src: platformLogo("meta"), width: 16, height: 11 },
+  google: { src: platformLogo("google"), width: 12, height: 13 },
+  tiktok: { src: platformLogo("tiktok"), width: 11, height: 12 },
 };
 
 export default function PlatformPill({ platform, size = "regular", active = true }: PlatformPillProps) {
@@ -28,7 +29,7 @@ export default function PlatformPill({ platform, size = "regular", active = true
   return (
     <span className={`${styles.pill} ${styles[platform]} ${styles[size]} ${idle ? styles.idle : ""}`}>
       {size !== "regular" && <span className={styles.logo}><Image src={logo.src} alt="" width={logo.width} height={logo.height} /></span>}
-      {platform === "tiktok" ? "tik tok" : platform}
+      {platform}
     </span>
   );
 }

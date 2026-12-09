@@ -14,6 +14,7 @@ import { getAdminClientDetail, type AdminClient, type AdminClientDetail, type Ad
 import { getAdminTransactionsPage } from "../../lib/admin-recharges-api";
 import type { TransactionListItem } from "../../lib/recharges-api";
 import styles from "./client-detail-modal.module.css";
+import { platformLogo } from "../../lib/platform-logos";
 
 /* branches: las sucursales de su empresa, para saltar entre ellas sin cerrar
    la ficha. Cada una sigue siendo su propia cuenta. */
@@ -22,9 +23,9 @@ const platformOrder: AdminPlatform[] = ["META", "GOOGLE", "TIKTOK"];
 /* Logo de cada plataforma en su disco blanco, como en las pastillas de
    filtro: sobre el color pleno de marca se lee la marca, no solo el color. */
 const platformLogos: Record<AdminPlatform, { src: string; width: number; height: number }> = {
-  META: { src: "/figma/meta.svg", width: 16, height: 11 },
-  GOOGLE: { src: "/figma/google.svg", width: 13, height: 14 },
-  TIKTOK: { src: "/figma/tiktok.svg", width: 12, height: 14 },
+  META: { src: platformLogo("META"), width: 16, height: 11 },
+  GOOGLE: { src: platformLogo("GOOGLE"), width: 13, height: 14 },
+  TIKTOK: { src: platformLogo("TIKTOK"), width: 12, height: 14 },
 };
 
 /* Pagos que siguen abiertos: ni pagados ni rechazados. */

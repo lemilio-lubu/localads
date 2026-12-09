@@ -19,6 +19,7 @@ import styles from "./client-form-modal.module.css";
 import { TextInput, Select } from "../../components/atoms/text-field";
 import ToggleChip from "../../components/atoms/toggle-chip";
 import Button from "../../components/atoms/button";
+import { platformLogo } from "../../lib/platform-logos";
 
 /* Empresa a la que se añade una sucursal: el alta no crea acceso, y la nueva
    parte de los datos de la última sucursal (comparten RUC). */
@@ -43,9 +44,9 @@ type Props = {
 };
 
 const platformOptions: { value: AdminPlatform; label: string; logo: string; width: number; height: number }[] = [
-  { value: "META", label: "Meta", logo: "/figma/meta.svg", width: 28, height: 19 },
-  { value: "GOOGLE", label: "Google", logo: "/figma/google.svg", width: 22, height: 24 },
-  { value: "TIKTOK", label: "TikTok", logo: "/figma/tiktok.svg", width: 20, height: 22 },
+  { value: "META", label: "Meta", logo: platformLogo("META"), width: 28, height: 19 },
+  { value: "GOOGLE", label: "Google", logo: platformLogo("GOOGLE"), width: 22, height: 24 },
+  { value: "TIKTOK", label: "TikTok", logo: platformLogo("TIKTOK"), width: 20, height: 22 },
 ];
 
 /* Cada tipo dice qué implica, no solo cómo se llama: quien crea el cliente

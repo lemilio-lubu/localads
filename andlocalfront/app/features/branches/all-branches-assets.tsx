@@ -13,13 +13,14 @@ import { getMyPayablePayments, getMyWallet, getRechargeContext, type Branch, typ
 import { usePlatformUpdates } from "../../lib/use-platform-updates";
 import deck from "../../assets-dashboard.module.css";
 import styles from "./all-branches-assets.module.css";
+import { platformLogo } from "../../lib/platform-logos";
 
 type BranchSummary = { branch: Branch; wallet: WalletResponse; context: RechargeContext | null; payable: PayablePayment[] };
 
 const platformIcon: Record<RechargePlatform, { src: string; label: string }> = {
-  META: { src: "/figma/meta.svg", label: "Meta" },
-  GOOGLE: { src: "/figma/google.svg", label: "Google" },
-  TIKTOK: { src: "/figma/tiktok.svg", label: "TikTok" },
+  META: { src: platformLogo("META"), label: "Meta" },
+  GOOGLE: { src: platformLogo("GOOGLE"), label: "Google" },
+  TIKTOK: { src: platformLogo("TIKTOK"), label: "TikTok" },
 };
 /* Mismas medidas que el mazo de una sucursal (assets-dashboard). */
 /* El color va por posición, no por nombre: con cinco tonos dos nombres

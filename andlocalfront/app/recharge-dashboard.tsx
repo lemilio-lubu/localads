@@ -22,11 +22,12 @@ import Checkbox from "./components/molecules/checkbox";
 import { useBranch, useBranchHref } from "./lib/branch-selection";
 import BranchChooser from "./features/branches/branch-chooser";
 import type { Branch } from "./lib/recharges-api";
+import { platformLogo } from "./lib/platform-logos";
 
 const platforms: Array<{ id: RechargePlatform; label: string; icon: string }> = [
-  { id: "META", label: "Meta", icon: "/figma/meta.svg" },
-  { id: "GOOGLE", label: "Google", icon: "/figma/google.svg" },
-  { id: "TIKTOK", label: "TikTok", icon: "/figma/tiktok.svg" },
+  { id: "META", label: "Meta", icon: platformLogo("META", "oscuro") },
+  { id: "GOOGLE", label: "Google", icon: platformLogo("GOOGLE", "oscuro") },
+  { id: "TIKTOK", label: "TikTok", icon: platformLogo("TIKTOK", "oscuro") },
 ];
 
 
@@ -199,7 +200,7 @@ function RechargeForm({ accountType, branch, canChange }: { accountType: Account
               );
               return (
                 <label key={id} className={styles.platformField} htmlFor={`${id}-amount`}>
-                  <Image src={id === "TIKTOK" ? "/figma/tiktok-modal.svg" : icon} alt="" width={30} height={30} /><span className={styles.currency}>$</span>
+                  <Image src={platformLogo(id)} alt="" width={30} height={30} /><span className={styles.currency}>$</span>
                   <TextInput surface="bare" id={`${id}-amount`} type="number" inputMode="decimal" min="0" step="0.01" placeholder="500" value={amounts[id]} onChange={(event) => { setAmounts((current) => ({ ...current, [id]: event.target.value })); setMessage(""); setError(""); }} aria-label={`Monto para ${label}`} />
                   <span className={styles.currentBalance}>{label}<b>saldo {formatAmount(pauta.currentBalance)}</b></span>
                 </label>
@@ -240,7 +241,7 @@ function RechargeForm({ accountType, branch, canChange }: { accountType: Account
         <ModalShell open={Boolean(activationPlatform)} labelledBy="activation-title" className={`${styles.activationModal} ${activationPlatform ? styles[activationPlatform.toLowerCase()] : ""}`} onClose={closeActivation}>
           {selectedPlatform && <form className={styles.activationPanel} onSubmit={submitActivation} aria-busy={submitting}>
             <header className={styles.activationHeading}>
-              <Image src={activationPlatform === "TIKTOK" ? "/figma/tiktok-modal.svg" : selectedPlatform.icon} alt="" width={37} height={43} />
+              <Image src={platformLogo(selectedPlatform.id)} alt="" width={37} height={43} />
               <h2 id="activation-title">{reactivating ? "Reactiva" : "Solicita"} Local Ads para {selectedPlatform.label}</h2>
             </header>
             <p className={styles.activationDescription}>{reactivating ? <>Solicita volver a activar tu plataforma. Conservas tu saldo e historial.<br />Las recargas en stop deberán ser reanudadas manualmente por el administrador.</> : <>Una gran oportunidad para pautar en {selectedPlatform.label} con factura local en Ecuador.<br />Optimiza tu inversión publicitaria y aprovecha sus beneficios tributarios con Local Ads.</>}</p>

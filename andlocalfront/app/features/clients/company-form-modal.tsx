@@ -18,6 +18,7 @@ import { normalizeRuc, rucKind, validateClientFields, validateTeamEmail, type Cl
 import { getTeam, type TeamMember } from "../../lib/team-api";
 import clientStyles from "./client-form-modal.module.css";
 import styles from "./company-form-modal.module.css";
+import { platformLogo } from "../../lib/platform-logos";
 
 type Props = {
   /* Sin id, crea una empresa nueva con sus sucursales; con id, la edita. */
@@ -32,9 +33,9 @@ type Props = {
 type Branch = { name: string; ruc: string; email: string; accountType: AdminAccountType; platforms: AdminPlatform[]; creditDays: number; creditLimit: string };
 
 const platformOptions: { value: AdminPlatform; label: string; logo: string; width: number; height: number }[] = [
-  { value: "META", label: "Meta", logo: "/figma/meta.svg", width: 28, height: 19 },
-  { value: "GOOGLE", label: "Google", logo: "/figma/google.svg", width: 22, height: 24 },
-  { value: "TIKTOK", label: "TikTok", logo: "/figma/tiktok.svg", width: 20, height: 22 },
+  { value: "META", label: "Meta", logo: platformLogo("META"), width: 28, height: 19 },
+  { value: "GOOGLE", label: "Google", logo: platformLogo("GOOGLE"), width: 22, height: 24 },
+  { value: "TIKTOK", label: "TikTok", logo: platformLogo("TIKTOK"), width: 20, height: 22 },
 ];
 
 const MAX_BRANCHES = 20;

@@ -18,6 +18,7 @@ import FileViewer, { type ViewerFile } from "../../components/organisms/file-vie
 import { paymentStatusTone, rechargeStatusTone, verificationStatusTone } from "../../lib/status-tone";
 import { paymentVerificationMessage, pendingInvoiceLabel, platformList, rechargeMessage, rechargeSteps } from "../../lib/transaction-progress";
 import Button from "../../components/atoms/button";
+import { platformLogo } from "../../lib/platform-logos";
 
 /* El anillo dice si hay documento que abrir: verde si lo hay, gris si no.
    Antes cada documento tenía su color fijo -factura siempre gris, transferencia
@@ -41,7 +42,7 @@ function shortFileName(name: string, keep = 14): string {
 
 const documentRing = { ready: "/figma/document-transfer.svg", pending: "/figma/document-invoice.svg" };
 
-const icons: Record<AdvertisingPlatform, string> = { meta: "/figma/meta.svg", google: "/figma/google.svg", tiktok: "/figma/tiktok.svg" };
+const icons: Record<AdvertisingPlatform, string> = { meta: platformLogo("meta"), google: platformLogo("google"), tiktok: platformLogo("tiktok") };
 
 function DetailCard({ detail, actions }: { detail: TransactionDetail; actions?: ReactNode }) {
   const platform = detail.platform.toLowerCase() as AdvertisingPlatform;

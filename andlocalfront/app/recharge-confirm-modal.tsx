@@ -8,6 +8,7 @@ import ModalShell from "./components/organisms/modal-shell";
 import { formatAmount } from "./lib/format";
 import type { RechargePlatform } from "./lib/recharges-api";
 import styles from "./recharge-confirm-modal.module.css";
+import { platformLogo } from "./lib/platform-logos";
 
 export type RechargeLine = { platform: RechargePlatform; amount: number };
 
@@ -28,9 +29,9 @@ type Props = {
 };
 
 const logos: Record<RechargePlatform, { src: string; width: number; height: number }> = {
-  GOOGLE: { src: "/figma/google.svg", width: 24, height: 26 },
-  META: { src: "/figma/meta.svg", width: 30, height: 20 },
-  TIKTOK: { src: "/figma/tiktok-modal.svg", width: 22, height: 26 },
+  GOOGLE: { src: platformLogo("GOOGLE"), width: 24, height: 26 },
+  META: { src: platformLogo("META"), width: 30, height: 20 },
+  TIKTOK: { src: platformLogo("TIKTOK"), width: 22, height: 26 },
 };
 
 export default function RechargeConfirmModal({ step, lines, prepaid, destination, payHref, branchName, error, onConfirm, onClose }: Props) {
