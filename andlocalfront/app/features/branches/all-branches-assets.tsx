@@ -120,7 +120,10 @@ export default function AllBranchesAssets() {
           </span>}
         </motion.div>;
       })}
-      <article className={`${deck.assetCard} ${deck.totalCard}`}><span className={deck.cardContent}>
+      {/* El total va por encima de todas: su z-index fijo (4) es del mazo de
+          plataformas, que tiene como mucho 3; con 5 sucursales o más la última
+          lo tapaba. */}
+      <article className={`${deck.assetCard} ${deck.totalCard}`} style={{ zIndex: cards.length + 2 }}><span className={deck.cardContent}>
         <span className={deck.totalBalance}>
           <span>{error ? "balance no disponible" : summaries ? `saldo total · ${branches.length} sucursales` : "consultando balance…"}</span>
           <strong>{error ? "—" : formatAmount(total)}</strong>
