@@ -52,8 +52,11 @@
 .credit b { color: var(--color-text-on-fill); }
 /* Igual que «recarga ahora» del total: mismo ancho, alto y estados. */
 /* Enlace discreto en plata: la acción fuerte de la vista es «recarga ahora». */
-.go { justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-height: var(--space-4); border: 0; background: none; padding: 0; color: rgb(var(--color-branch-edge) / 92%); font: inherit; font-size: var(--font-size-caption); letter-spacing: .3px; text-decoration: underline; text-decoration-color: rgb(var(--color-branch-edge) / 40%); text-underline-offset: 4px; cursor: pointer; transition: color var(--duration-ui) ease, text-decoration-color var(--duration-ui) ease; }
-.go span { transition: transform var(--duration-ui) ease; }
+.go { justify-self: start; display: inline-flex; align-items: center; gap: 4px; min-height: var(--space-4); border: 0; background: none; padding: 0; color: rgb(var(--color-branch-edge) / 92%); font: inherit; font-size: var(--font-size-caption); letter-spacing: .3px; cursor: pointer; transition: color var(--duration-ui) ease; }
+/* Solo el texto va subrayado; la flecha, pegada y sin subrayar, se mueve al
+   pasar el ratón. */
+.goLabel { text-decoration: underline; text-decoration-color: rgb(var(--color-branch-edge) / 40%); text-underline-offset: 4px; transition: text-decoration-color var(--duration-ui) ease; }
+.goArrow { transition: transform var(--duration-ui) ease; }
 .go:active { color: var(--color-branch-text); }
 .go:focus-visible { border-radius: 4px; outline: 2px solid rgb(var(--color-branch-edge) / 80%); outline-offset: 4px; }
 /* Con una abierta, las demás quedan como franjas de 40: solo el nombre. */
@@ -65,7 +68,7 @@
 .late { color: var(--color-danger-on-fill); }
 /* Enlace de texto dentro del total: sin la píldora del botón «recarga ahora». */
 .deck .invoices { display: inline; width: auto; height: auto; margin: 0; background: none; color: var(--color-text-on-fill); font-size: inherit; font-weight: var(--font-weight-regular); text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
-@media (hover: hover) and (pointer: fine) { .card:not([data-selected="true"]):hover { box-shadow: var(--shadow-deck-card), inset 0 1px 0 rgb(var(--color-branch-edge) / 70%), inset 0 0 0 1px rgb(var(--color-branch-edge) / 60%); } .go:hover { color: var(--color-branch-text); text-decoration-color: currentColor; } .go:hover span { transform: translateX(3px); } }
+@media (hover: hover) and (pointer: fine) { .card:not([data-selected="true"]):hover { box-shadow: var(--shadow-deck-card), inset 0 1px 0 rgb(var(--color-branch-edge) / 70%), inset 0 0 0 1px rgb(var(--color-branch-edge) / 60%); } .go:hover { color: var(--color-branch-text); } .go:hover .goLabel { text-decoration-color: currentColor; } .go:hover .goArrow { transform: translateX(3px); } }
 
 @media (max-width: 560px) {
   .card { border-radius: var(--radius-control); }
@@ -102,7 +105,7 @@
   .go { font-size: var(--font-size-micro); }
 }
 
-@media (prefers-reduced-motion: reduce) { .go, .go span, .platforms > button { transition-duration: 0ms; } }
+@media (prefers-reduced-motion: reduce) { .go, .goLabel, .goArrow, .platforms > button { transition-duration: 0ms; } }
 
 /* Movimiento solo para quien no pidió reducirlo. */
 @media (prefers-reduced-motion: no-preference) {
