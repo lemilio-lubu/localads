@@ -210,7 +210,7 @@ export default function ClientFormModal({ client, company = null, onEditCompany,
                     {({ id, describedBy, invalid }) => <><TextInput id={id} type="number" min="0.01" step="0.01" inputMode="decimal" value={creditLimit} onChange={(event) => { setCreditLimit(event.target.value); setError(""); }} onBlur={touch("creditLimit")} aria-invalid={invalid} aria-describedby={describedBy} placeholder="1000.00" /><span className={styles.suffix}>USD</span></>}
                   </Field>
                   {creditTermDays ? (
-                    <Field label="Días de crédito" Icon={CalendarClock} error={shown("creditDays")} hint="Plazos de pago creados en Migo">
+                    <Field className={styles.creditDays} label="Días de crédito" Icon={CalendarClock} error={shown("creditDays")} hint="Plazos de pago creados en Migo">
                       {({ id, describedBy, invalid }) => (
                         <>
                           <Select id={id} value={creditDays} onChange={(event) => { setCreditDays(Number(event.target.value)); setError(""); }} onBlur={touch("creditDays")} aria-invalid={invalid} aria-describedby={describedBy}>
