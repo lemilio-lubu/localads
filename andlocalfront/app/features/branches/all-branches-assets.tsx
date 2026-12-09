@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
-import { useCallback, useEffect, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import Avatar from "../../components/atoms/avatar";
 import LoadError from "../../components/molecules/load-error";
 import { branchParam, useBranch } from "../../lib/branch-selection";
@@ -46,6 +46,28 @@ function amountReserve(amount: string) {
   return `${Math.ceil(amount.length * 10.5) + 36}px`;
 }
 
+/* El saldo total «cuenta» de 0 a su valor (0,6 s, frenando al final) la
+   primera vez que se carga en la sesión; después, y con «reducir
+   movimiento», sale directo. */
+const COUNTED_KEY = "activos-total-contado";
+function useCountUp(target: number, ready: boolean, still: boolean) {
+  const [shown, setShown] = useState<number | null>(null);
+  const played = useRef(false);
+  useEffect(() => {
+    if (!ready || still || played.current || sessionStorage.getItem(COUNTED_KEY)) return;
+    played.current = true;
+    sessionStorage.setItem(COUNTED_KEY, "1");
+    const start = performance.now();
+    let frame = requestAnimationFrame(function step(now) {
+      const progress = Math.min(1, (now - start) / 600);
+      setShown(progress < 1 ? target * (1 - Math.pow(1 - progress, 3)) : null);
+      if (progress < 1) frame = requestAnimationFrame(step);
+    });
+    return () => { cancelAnimationFrame(frame); setShown(null); };
+  }, [ready, still, target]);
+  return shown ?? target;
+}
+
 export default function AllBranchesAssets() {
   const { branches, select } = useBranch();
   const revision = usePlatformUpdates();
@@ -72,6 +94,7 @@ export default function AllBranchesAssets() {
 
   const total = cents(summaries?.map((item) => item.wallet.balanceTotal) ?? []);
   const pending = cents(summaries?.map((item) => item.wallet.pendingTotal) ?? []);
+  const shownTotal = useCountUp(total, summaries !== null, reduceMotion ?? false);
   const owed = summaries?.flatMap((item) => item.payable) ?? [];
   const owedTotal = cents(owed.map((payment) => payment.expectedAmount));
   const overdue = owed.filter((payment) => payment.status === "OVERDUE").length;
@@ -134,7 +157,7 @@ export default function AllBranchesAssets() {
       <article className={`${deck.assetCard} ${deck.totalCard}`} style={{ zIndex: cards.length + 2 }}><span className={deck.cardContent}>
         <span className={deck.totalBalance}>
           <span>{error ? "balance no disponible" : summaries ? `saldo total · ${branches.length} sucursales` : "consultando balance…"}</span>
-          <strong>{error ? "—" : formatAmount(total)}</strong>
+          <strong>{error ? "—" : formatAmount(shownTotal)}</strong>
           {!error && pending > 0 && <small className={deck.pendingTotal}>+ {formatAmount(pending)} en camino</small>}
         </span>
         <Link href={route}>recarga ahora</Link>
