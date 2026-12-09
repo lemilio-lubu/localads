@@ -27,6 +27,6 @@
    sucursal y la campana, el texto no cabía: queda el icono, como la campana.
    El nombre «Instalar» sigue para lectores de pantalla. */
 @media (max-width: 480px) {
-  .compact { width: var(--button-height); padding: 0; }
+  .compact { position: relative; width: var(--button-height); padding: 0; }
   .compact .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }

@@ -45,15 +45,15 @@
 .trigger > span[data-size], .trigger > .allIcon { --avatar-size: var(--space-4); width: var(--space-4); height: var(--space-4); font-size: var(--font-size-micro); }
 .trigger .label { line-height: 1.15; }
 
-/* Por debajo de 375 no caben el texto, la campana e
-   «Instalar»: queda el icono de lo que se ve (capas o iniciales) y la
-   flecha; al abrirlo, la lista lo dice entero. */
 /* En la fila propia del celular cabe el nombre entero («Todas las
    sucursales»); si una sucursal tiene uno más largo, acaba en «…». */
 @media (max-width: 480px) {
   .label strong { max-width: none; }
 }
 
+/* Por debajo de 375 no caben el texto, la campana e
+   «Instalar»: queda el icono de lo que se ve (capas o iniciales) y la
+   flecha; al abrirlo, la lista lo dice entero. */
 @media (max-width: 374px) {
   .trigger .label { display: none; }
   .trigger { padding-right: var(--space-1); }
