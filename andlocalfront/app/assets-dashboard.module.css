@@ -100,6 +100,17 @@
   .totalCard a { align-self: center; margin-bottom: 0; }
   .creditLine { margin-top: var(--space-2); text-align: left; }
 }
+
+/* Tablet (mazo estrecho, letra grande): junto al botón, un monto como
+   «US$ 34.466,00» no cabía y se partía en dos líneas. Ahí el monto ocupa
+   todo el ancho, bajo la etiqueta; el botón se queda junto a la etiqueta.
+   En el celular la letra ya es menor y cabe junto al botón. */
+@media (min-width: 561px) {
+  @container deck (max-width: 680px) {
+    .totalCard .cardContent { grid-template-areas: "label action" "amount amount" "pending pending" "credit credit"; }
+    .totalBalance strong { white-space: nowrap; }
+  }
+}
 /* Tres piezas apiladas: saldo arriba, crédito en medio, botón abajo. */
 @container deck (max-width: 390px) {
   .totalCard .cardContent { grid-template-columns: minmax(0, 1fr); grid-template-areas: "label" "amount" "pending" "credit" "action"; padding-top: var(--space-3); }
