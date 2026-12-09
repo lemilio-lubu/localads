@@ -8,6 +8,7 @@ import Avatar from "../../components/atoms/avatar";
 import LoadError from "../../components/molecules/load-error";
 import { branchParam, openOnArrival, useBranch } from "../../lib/branch-selection";
 import { formatAmount } from "../../lib/format";
+import { readSession, writeSession } from "../../lib/session-storage";
 import { getMyPayablePayments, getMyWallet, getRechargeContext, type Branch, type PayablePayment, type RechargeContext, type RechargePlatform, type WalletResponse } from "../../lib/recharges-api";
 import { usePlatformUpdates } from "../../lib/use-platform-updates";
 import deck from "../../assets-dashboard.module.css";
@@ -39,25 +40,18 @@ const cents = (values: number[]) => values.reduce((sum, value) => sum + Math.rou
    su crédito); cada plataforma lleva a su tarjeta en esa sucursal y «ver
    detalle» la elige en el filtro. El crédito no se
    suma: es de cada sucursal. */
-/* En el celular, el hueco que el nombre deja libre a la derecha para el
-   saldo: lo que ocupa el importe (unos 10,5px por carácter a ese tamaño),
-   el margen de la tarjeta (24) y 12 de aire. Así el nombre solo baja a una
-   segunda línea si de verdad no cabe junto a su importe. */
-function amountReserve(amount: string) {
-  return `${Math.ceil(amount.length * 10.5) + 36}px`;
-}
-
 /* El saldo total «cuenta» de 0 a su valor (0,6 s, frenando al final) la
    primera vez que se carga en la sesión; después, y con «reducir
-   movimiento», sale directo. */
+   movimiento», sale directo. En desarrollo (StrictMode) no se ve: el primer
+   efecto marca «played» y su limpieza la cancela; en producción va bien. */
 const COUNTED_KEY = "activos-total-contado";
 function useCountUp(target: number, ready: boolean, still: boolean) {
   const [shown, setShown] = useState<number | null>(null);
   const played = useRef(false);
   useEffect(() => {
-    if (!ready || still || played.current || sessionStorage.getItem(COUNTED_KEY)) return;
+    if (!ready || still || played.current || readSession(COUNTED_KEY)) return;
     played.current = true;
-    sessionStorage.setItem(COUNTED_KEY, "1");
+    writeSession(COUNTED_KEY, "1");
     const start = performance.now();
     let frame = requestAnimationFrame(function step(now) {
       const progress = Math.min(1, (now - start) / 600);
@@ -126,12 +120,13 @@ export default function AllBranchesAssets() {
           className={`${deck.deckSlot} ${styles.card}`}
           data-tone={(index % TONES) + 1}
           data-selected={open}
-          style={{ zIndex: layerFor(branch.clientId, index), "--amount-reserve": amountReserve(wallet ? formatAmount(wallet.balanceTotal) : "…") } as CSSProperties}
+          style={{ zIndex: layerFor(branch.clientId, index) }}
           initial={false}
           animate={{ transform: `translate3d(0, ${positionFor(branch.clientId, index)}px, 0)` }}
           transition={reduceMotion ? { duration: 0 } : { duration: .22, ease: [.23, 1, .32, 1] }}
         >
           <button type="button" className={styles.toggle} aria-expanded={open} aria-label={open ? `Cerrar ${branch.name}` : `Abrir ${branch.name}`} onClick={() => setSelected((current) => current === branch.clientId ? null : branch.clientId)} />
+          <span className={styles.head}>
           <span className={styles.who}>
             <Avatar name={branch.name} />
             <span><strong>{branch.name}</strong><span className={styles.chip} data-late={late || undefined}>{late ? "pago vencido" : branch.accountType === "POSTPAGO" ? "pospago" : "prepago"}</span></span>
@@ -141,10 +136,11 @@ export default function AllBranchesAssets() {
             <strong>{wallet ? formatAmount(wallet.balanceTotal) : "…"}</strong>
             {wallet && wallet.pendingTotal > 0 && <small className={styles.pending}>+ {formatAmount(wallet.pendingTotal)} en camino</small>}
           </span>
+          </span>
           {open && <span className={styles.more}>
             <span className={styles.platforms}>
               {active.length
-                ? active.map((pauta) => <button type="button" key={pauta.id} aria-label={`Ver ${platformIcon[pauta.platform].label} de ${branch.name}`} onClick={() => { openOnArrival(pauta.id); select(branch.clientId); }}><i><Image src={platformIcon[pauta.platform].src} alt="" width={14} height={14} /></i>{platformIcon[pauta.platform].label} {formatAmount(pauta.currentBalance)}</button>)
+                ? active.map((pauta) => <button type="button" key={pauta.id} aria-label={`${platformIcon[pauta.platform].label} ${formatAmount(pauta.currentBalance)}, ver en ${branch.name}`} onClick={() => { openOnArrival(branch.clientId, pauta.id); select(branch.clientId); }}><i><Image src={platformIcon[pauta.platform].src} alt="" width={14} height={14} /></i>{platformIcon[pauta.platform].label} {formatAmount(pauta.currentBalance)}</button>)
                 : <span>sin pautas activas</span>}
             </span>
             <p className={styles.credit}>{credit ? <>crédito disponible <b>{formatAmount(credit.creditAvailable)}</b><span className={styles.limit}> de {formatAmount(credit.creditLimit)}</span> · {credit.creditDays} días</> : "pagas antes de cada recarga"}</p>

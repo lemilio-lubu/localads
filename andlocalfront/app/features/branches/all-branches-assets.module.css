@@ -1,12 +1,12 @@
 /* La tarjeta de una sucursal en el mazo (maqueta aprobada): un tono oscuro
    según su posición, con su nombre, tipo y saldo. Abierta enseña sus
-   plataformas, su crédito y «ver sus tarjetas». La posición la pone el mazo. */
+   plataformas (cada una lleva a su tarjeta), su crédito y «ver detalle».
+   La posición la pone el mazo. */
 .card { height: var(--card-height, 304px); overflow: hidden; border-radius: var(--radius-card); color: var(--color-branch-text); box-shadow: var(--shadow-deck-card), inset 0 1px 0 rgb(var(--color-branch-edge) / 55%), inset 0 0 0 1px rgb(var(--color-branch-edge) / 28%); isolation: isolate; will-change: transform; }
-/* Estilo «joya»: tono de piedra según la posición, con un brillo diagonal
-   muy suave (como metal pulido) y el filo plateado del borde. */
-/* Grano mate (como titanio arenado): un grano finísimo y sin dirección,
-   casi invisible de lejos, bajo el brillo diagonal; la tarjeta parece un
-   material, no un color plano. */
+/* Estilo «joya»: tono de piedra según la posición (abajo) y el filo
+   plateado del borde (arriba). Encima del tono, un brillo diagonal muy suave
+   (como metal pulido) y un grano mate finísimo y sin dirección (como titanio
+   arenado), casi invisible de lejos: la tarjeta parece un material. */
 .card::before { position: absolute; z-index: -1; inset: 0; background: linear-gradient(125deg, rgb(255 255 255 / 9%) 0%, rgb(255 255 255 / 0%) 38%, rgb(255 255 255 / 0%) 62%, rgb(var(--color-branch-edge) / 8%) 100%), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0.11 0 0 0 -0.04'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E") 0 0 / 240px 240px; pointer-events: none; content: ""; }
 /* Reflejo: una franja de luz plateada que cruza la tarjeta una vez al
    pasar el ratón (como una tarjeta metálica al inclinarla). */
@@ -25,9 +25,12 @@
 /* El total del mazo de «Todas» lleva el mismo filo plateado arriba. */
 .deck > article { box-shadow: var(--shadow-deck-total), inset 0 1px 0 rgb(var(--color-branch-edge) / 55%); }
 /* Toda la tarjeta abre y cierra; lo de dentro queda por encima solo donde
-   hay un botón propio («ver sus tarjetas»). */
+   hay un botón propio (las plataformas y «ver detalle»). */
 .toggle { position: absolute; z-index: 0; inset: 0; border: 0; border-radius: inherit; background: transparent; cursor: pointer; }
 .toggle:focus-visible { outline: 4px solid rgb(255 255 255 / 72%); outline-offset: -6px; }
+/* Nombre y saldo van juntos en .head: en escritorio cada uno en su sitio;
+   en el celular, en una fila donde el navegador reparte el ancho. */
+.head { position: absolute; z-index: 1; inset: 0; pointer-events: none; }
 .who, .balance, .more { position: absolute; z-index: 1; pointer-events: none; }
 .who { top: var(--space-5); left: var(--space-6); display: flex; align-items: center; gap: var(--space-2); }
 .who > span:last-child { display: grid; justify-items: start; gap: var(--space-half); }
@@ -44,8 +47,23 @@
 /* Una sola fila siempre: con tres plataformas o más se desliza de lado (con
    un desvanecido al final) en vez de saltar a otra fila y empujar «ver
    detalle» debajo de la tarjeta siguiente. */
-.platforms { display: flex; flex-wrap: nowrap; gap: var(--space-1); overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
+.platforms { display: flex; flex-wrap: nowrap; gap: var(--space-1); overflow-x: auto; scrollbar-width: none; }
 .platforms::-webkit-scrollbar { display: none; }
+/* El desvanecido del final solo cuando de verdad hay más a la derecha: sin
+   desbordamiento la línea de tiempo del desplazamiento está inactiva y no se
+   aplica; al llegar al final, desaparece. */
+@supports (animation-timeline: scroll()) {
+  .platforms { animation: platforms-fade linear both; animation-timeline: scroll(self inline); }
+}
+@supports not (animation-timeline: scroll()) {
+  .platforms { mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
+}
+@keyframes platforms-fade {
+  0%, 96% { mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
+  100% { mask-image: none; }
+}
+/* Con ratón, una barra fina: la rueda vertical no desliza de lado. */
+@media (pointer: fine) { .platforms { padding-bottom: 4px; scrollbar-width: thin; scrollbar-color: rgb(var(--color-branch-edge) / 35%) transparent; } }
 .platforms > span { flex: none; }
 .platforms > span, .platforms > button { display: inline-flex; border: 0; color: inherit; font: inherit; height: var(--space-4); align-items: center; gap: 6px; border-radius: var(--radius-pill); background: rgb(255 255 255 / 16%); padding: 0 12px 0 var(--space-half); font-size: var(--font-size-caption); }
 /* Cada plataforma se puede pulsar: lleva a su tarjeta en esa sucursal. */
@@ -55,7 +73,6 @@
 .platforms i { display: grid; width: 24px; height: 24px; place-items: center; border-radius: 50%; background: var(--color-surface-raised); }
 .credit { margin: 0; color: rgb(255 255 255 / 82%); font-size: var(--font-size-caption); }
 .credit b { color: var(--color-text-on-fill); }
-/* Igual que «recarga ahora» del total: mismo ancho, alto y estados. */
 /* Enlace discreto en plata: la acción fuerte de la vista es «recarga ahora». */
 .go { justify-self: start; display: inline-flex; align-items: center; gap: 4px; min-height: var(--space-4); border: 0; background: none; padding: 0; color: rgb(var(--color-branch-edge) / 92%); font: inherit; font-size: var(--font-size-caption); letter-spacing: .3px; cursor: pointer; transition: color var(--duration-ui) ease; }
 /* Solo el texto va subrayado; la flecha, pegada y sin subrayar, se mueve al
@@ -80,29 +97,28 @@
   .who { top: var(--space-2); left: var(--space-2); gap: 10px; }
   .who > span:first-child { --avatar-size: 40px; font-size: 13px; }
   .who strong { font-size: var(--font-size-body); }
-  /* El nombre no llega al saldo: le deja el hueco de su importe
-     (--amount-reserve) y, si no cabe, baja a una segunda línea (como mucho
-     dos, con «…»). Antes un nombre largo como «Siete Samborondón» quedaba
-     pegado al importe. Las franjas, sin saldo, no lo necesitan. */
-  .deck:not([data-has-selection="true"]) .who,
-  .card[data-selected="true"] .who { right: var(--amount-reserve, 152px); }
+  /* Nombre y saldo en una fila: el saldo (importe y «en camino») toma lo
+     que necesita y el nombre el resto; si no cabe, baja a una segunda línea
+     (como mucho dos, con «…»). Así nunca se pisan, mida lo que mida cada
+     uno. */
+  .head { inset: var(--space-2) var(--space-3) auto var(--space-2); display: flex; align-items: flex-start; gap: var(--space-2); }
+  .head > .who, .head > .balance { position: static; }
+  .head > .who { flex: 1; min-width: 0; }
+  .head > .balance { flex: none; margin-top: 6px; }
+  .deck[data-has-selection="true"] .card:not([data-selected="true"]) .head { top: 6px; }
   .who > span:last-child { min-width: 0; }
   .deck:not([data-has-selection="true"]) .who strong,
   .card[data-selected="true"] .who strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }
-  .balance { top: 22px; right: var(--space-3); }
   .balance small:first-child { display: none; }
   .balance strong { font-size: var(--font-size-card-title); line-height: var(--space-3); }
-  /* Abierta mide 192 a la vista (208 menos lo que tapa la franja): el
-     botón termina a 16 de ella, el mismo aire que hay sobre la tarjeta. */
-  /* Deja sitio a un nombre de dos líneas y su tipo encima. */
+  /* Deja sitio a un nombre de dos líneas y su tipo encima; «ver detalle»
+     termina antes de la franja de la sucursal siguiente. */
   .more { top: 88px; right: var(--space-2); left: var(--space-2); gap: var(--space-1); }
   .go { margin-top: var(--space-half); }
-  /* Una sola línea: en dos, «ver sus tarjetas» bajaba bajo la franja de
-     la sucursal siguiente. El total de la línea se ve en «ver sus tarjetas». */
+  /* Una sola línea: en dos, «ver detalle» bajaba bajo la franja de la
+     sucursal siguiente. La línea completa se ve en «ver detalle». */
   .credit { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .limit { display: none; }
-  /* Una sola línea, deslizable: si saltan a una segunda, la franja de la
-     siguiente sucursal tapa «ver sus tarjetas». */
   .platforms > span, .platforms > button { flex: none; height: 26px; }
   .platforms i { width: 20px; height: 20px; }
   .go { font-size: var(--font-size-micro); }
@@ -123,6 +139,9 @@
   from { transform: translateX(-110%); }
   to { transform: translateX(110%); }
 }
+/* Ojo: mientras dura, el filter hace de .card el bloque contenedor de lo
+   «fixed» que lleve dentro. Hoy no lleva nada; un menú o modal que se monte
+   ahí debe ir en un portal. */
 @keyframes branch-lift {
   35% { box-shadow: 0 22px 44px -14px rgb(0 0 0 / 55%), inset 0 1px 0 rgb(var(--color-branch-edge) / 75%), inset 0 0 0 1px rgb(var(--color-branch-edge) / 40%); filter: brightness(1.08); }
 }
@@ -133,8 +152,5 @@
 @media (max-width: 374px) {
   .deck:not([data-has-selection="true"]) .who > span:first-child,
   .card[data-selected="true"] .who > span:first-child { display: none; }
-  .deck:not([data-has-selection="true"]) .who,
-  .card[data-selected="true"] .who { right: 152px; }
-  .who > span:last-child { min-width: 0; }
   .who strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }

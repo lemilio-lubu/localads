@@ -43,12 +43,14 @@ export function useBranchHref() {
 }
 
 /* Desde «Todas las sucursales», pulsar una plataforma de una sucursal lleva
-   a esa sucursal con la tarjeta de esa plataforma ya abierta. El mazo de la
-   sucursal lo recoge una sola vez al cargar. */
-const OPEN_ON_ARRIVAL = "activos-abrir-pauta";
-export function openOnArrival(pautaId: string) { sessionStorage.setItem(OPEN_ON_ARRIVAL, pautaId); }
-export function takeOpenOnArrival(): string | null {
-  const pautaId = sessionStorage.getItem(OPEN_ON_ARRIVAL);
-  sessionStorage.removeItem(OPEN_ON_ARRIVAL);
-  return pautaId;
+   a esa sucursal con la tarjeta de esa plataforma ya abierta. Vive en
+   memoria (select() navega en el cliente): no sobrevive a una recarga ni a
+   «Atrás», y solo lo recoge la sucursal para la que se pidió. */
+let openOnArrivalTarget: { clientId: string; pautaId: string } | null = null;
+export function openOnArrival(clientId: string, pautaId: string) { openOnArrivalTarget = { clientId, pautaId }; }
+export function takeOpenOnArrival(clientId: string): string | null {
+  const target = openOnArrivalTarget;
+  if (!target || target.clientId !== clientId) return null;
+  openOnArrivalTarget = null;
+  return target.pautaId;
 }
