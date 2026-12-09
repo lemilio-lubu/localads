@@ -58,6 +58,9 @@ export default function CompanyFormModal({ companyId, isAdmin = false, onClose, 
   const [error, setError] = useState("");
   /* Un RUC o correo que ya usa otro cliente: se marca en su sucursal. */
   const [serverError, setServerError] = useState<{ branch: number; field: "ruc" | "email"; message: string } | null>(null);
+  /* Las sucursales añadidas después del último envío: no enseñan errores
+     hasta el siguiente, sin esconder los del resto. */
+  const [fresh, setFresh] = useState<ReadonlySet<number>>(new Set());
   const [resetStep, setResetStep] = useState<"idle" | "confirm" | "pending">("idle");
   const [resetError, setResetError] = useState("");
 
@@ -99,11 +102,14 @@ export default function CompanyFormModal({ companyId, isAdmin = false, onClose, 
     if (Object.keys(branchErrors(previous)).length) { setSubmitted(true); return; }
     setBranches((current) => [...current, { ...previous, name: "" }]);
     setOpenBranch(branches.length);
-    /* La nueva empieza limpia: sus errores salen al volver a enviar. */
-    setSubmitted(false);
+    setFresh((current) => new Set(current).add(branches.length));
   }
 
   function removeBranch(index: number) {
+    /* Los índices de detrás bajan uno: el error y las nuevas los siguen. */
+    const shift = (position: number) => position > index ? position - 1 : position;
+    setServerError((current) => !current || current.branch === index ? null : { ...current, branch: shift(current.branch) });
+    setFresh((current) => new Set([...current].filter((position) => position !== index).map(shift)));
     setBranches((current) => current.filter((_, position) => position !== index));
     setOpenBranch((current) => Math.max(0, current > index ? current - 1 : current === index ? Math.min(index, branches.length - 2) : current));
   }
@@ -111,6 +117,7 @@ export default function CompanyFormModal({ companyId, isAdmin = false, onClose, 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSubmitted(true);
+    setFresh(new Set());
     const invalidBranch = editing ? -1 : allBranchErrors.findIndex((errors) => Object.keys(errors).length > 0);
     if (nameError || emailError || invalidBranch >= 0) {
       if (invalidBranch >= 0) setOpenBranch(invalidBranch);
@@ -157,7 +164,7 @@ export default function CompanyFormModal({ companyId, isAdmin = false, onClose, 
   const count = editing ? company?.branches.length ?? 0 : branches.length;
   /* Un gestor con solo algunas sucursales la ve, pero no la cambia. */
   const locked = editing && company !== null && !company.manageable;
-  const errorsOf = (index: number) => ({ ...(submitted ? allBranchErrors[index] : {}), ...(serverError?.branch === index && { [serverError.field]: serverError.message }) });
+  const errorsOf = (index: number) => ({ ...(submitted && !fresh.has(index) ? allBranchErrors[index] : {}), ...(serverError?.branch === index && { [serverError.field]: serverError.message }) });
   const accessChanged = editing && company && accessEmail.trim().toLowerCase() !== company.accessUsername;
 
   return (

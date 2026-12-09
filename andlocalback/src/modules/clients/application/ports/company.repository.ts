@@ -13,7 +13,9 @@ export type CompanyView = {
   accessUsername: string | null;
   /* Si quien consulta alcanza todas sus sucursales. Un gestor con solo
      algunas la ve, pero no cambia su nombre, su acceso ni su contraseña:
-     eso afecta también a las sucursales de otra cartera. */
+     eso afecta también a las sucursales de otra cartera. Se cuenta con el
+     alcance de la autoridad (scopeFor): un filtro como «sin asignar» no debe
+     llegar aquí, o un admin quedaría sin poder cambiarla. */
   manageable: boolean;
   createdAt: string;
   /* Las que alcanza quien consulta, la más antigua primero. */

@@ -44,7 +44,8 @@ export default function BranchPicker() {
   function moveFocus(event: ReactKeyboardEvent<HTMLDivElement>) {
     const options = [...(menu.current?.querySelectorAll<HTMLElement>("[role='option']") ?? [])];
     const current = options.indexOf(document.activeElement as HTMLElement);
-    const next = { ArrowDown: current + 1, ArrowUp: current - 1, Home: 0, End: options.length - 1 }[event.key];
+    /* Sin foco en una opción, hacia abajo va a la primera y hacia arriba a la última. */
+    const next = { ArrowDown: current < 0 ? 0 : current + 1, ArrowUp: current < 0 ? -1 : current - 1, Home: 0, End: options.length - 1 }[event.key];
     if (next === undefined || !options.length) return;
     event.preventDefault();
     options[(next + options.length) % options.length]?.focus();
@@ -62,7 +63,7 @@ export default function BranchPicker() {
     </button>
     <AnimatePresence initial={false}>
       {open && <>
-        <motion.div key="dim" className={styles.dim} aria-hidden="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setOpen(false)} />
+        <motion.div key="dim" className={styles.dim} aria-hidden="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => { setOpen(false); trigger.current?.focus(); }} />
         <motion.div
           key="menu"
           ref={menu}

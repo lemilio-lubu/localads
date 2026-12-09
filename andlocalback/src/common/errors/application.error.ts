@@ -7,7 +7,10 @@ export class ApplicationError extends Error {
        alli el 403 confirmaria que el registro existe y de quien es. */
     public readonly status: 400 | 403 | 404 | 409 = 400,
     /* Dónde está el problema, para que la pantalla lo marque en su campo:
-       p. ej. { branch: 1, field: "ruc" } en el alta de una empresa. */
+       p. ej. { branch: 1, field: "ruc" } en el alta de una empresa. Los dos
+       filtros lo devuelven tal cual: nunca datos de otro cliente (quién
+       tiene ese RUC o ese correo), solo posiciones de la petición y nombres
+       de campo. */
     public readonly details?: Readonly<Record<string, string | number>>,
   ) {
     super(message);
