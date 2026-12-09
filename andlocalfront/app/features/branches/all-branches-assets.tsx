@@ -127,15 +127,15 @@ export default function AllBranchesAssets() {
         >
           <button type="button" className={styles.toggle} aria-expanded={open} aria-label={open ? `Cerrar ${branch.name}` : `Abrir ${branch.name}`} onClick={() => setSelected((current) => current === branch.clientId ? null : branch.clientId)} />
           <span className={styles.head}>
-          <span className={styles.who}>
-            <Avatar name={branch.name} />
-            <span><strong>{branch.name}</strong><span className={styles.chip} data-late={late || undefined}>{late ? "pago vencido" : branch.accountType === "POSTPAGO" ? "pospago" : "prepago"}</span></span>
-          </span>
-          <span className={styles.balance}>
-            <small>saldo en plataformas</small>
-            <strong>{wallet ? formatAmount(wallet.balanceTotal) : "…"}</strong>
-            {wallet && wallet.pendingTotal > 0 && <small className={styles.pending}>+ {formatAmount(wallet.pendingTotal)} en camino</small>}
-          </span>
+            <span className={styles.who}>
+              <Avatar name={branch.name} />
+              <span><strong>{branch.name}</strong><span className={styles.chip} data-late={late || undefined}>{late ? "pago vencido" : branch.accountType === "POSTPAGO" ? "pospago" : "prepago"}</span></span>
+            </span>
+            <span className={styles.balance}>
+              <small>saldo en plataformas</small>
+              <strong>{wallet ? formatAmount(wallet.balanceTotal) : "…"}</strong>
+              {wallet && wallet.pendingTotal > 0 && <small className={styles.pending}>+ {formatAmount(wallet.pendingTotal)} en camino</small>}
+            </span>
           </span>
           {open && <span className={styles.more}>
             <span className={styles.platforms}>

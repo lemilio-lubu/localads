@@ -63,7 +63,7 @@
   100% { mask-image: none; }
 }
 /* Con ratón, una barra fina: la rueda vertical no desliza de lado. */
-@media (pointer: fine) { .platforms { padding-bottom: 4px; scrollbar-width: thin; scrollbar-color: rgb(var(--color-branch-edge) / 35%) transparent; } }
+@media (pointer: fine) { .platforms { scrollbar-width: thin; scrollbar-color: rgb(var(--color-branch-edge) / 35%) transparent; } }
 .platforms > span { flex: none; }
 .platforms > span, .platforms > button { display: inline-flex; border: 0; color: inherit; font: inherit; height: var(--space-4); align-items: center; gap: 6px; border-radius: var(--radius-pill); background: rgb(255 255 255 / 16%); padding: 0 12px 0 var(--space-half); font-size: var(--font-size-caption); }
 /* Cada plataforma se puede pulsar: lleva a su tarjeta en esa sucursal. */
