@@ -11,14 +11,10 @@ import styles from "./branch-picker.module.css";
 
 const typeLabel = (branch: Branch) => branch.accountType === "POSTPAGO" ? "pospago" : "prepago";
 
-/* El filtro de sucursal de la cabecera: dice siempre qué se está viendo.
-   «Todas las sucursales» va primero. En escritorio abre un menú bajo el
-   botón; en el móvil, una lista que sube desde abajo (lo decide el CSS).
-   Quien tiene una sola sucursal no lo ve. */
 /* Enfoca una opción sin mover la página: el selector vive en la cabecera
-   fija y, con su scroll-padding, el navegador desplazaba la página para
-   «dejarla debajo». Si la lista tiene scroll propio (la hoja del celular),
-   es ella la que se desplaza hasta la opción. */
+   fija, y un focus() normal puede hacer que el navegador desplace la página
+   para enseñarla. Si la lista tiene scroll propio (la hoja del celular), es
+   ella la que se desplaza hasta la opción. */
 function reveal(list: HTMLElement | null, option: HTMLElement | null | undefined) {
   if (!option) return;
   option.focus({ preventScroll: true });
@@ -28,6 +24,10 @@ function reveal(list: HTMLElement | null, option: HTMLElement | null | undefined
   else if (top + option.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = top + option.offsetHeight - list.clientHeight;
 }
 
+/* El filtro de sucursal de la cabecera: dice siempre qué se está viendo.
+   «Todas las sucursales» va primero. En escritorio abre un menú bajo el
+   botón; en el móvil, una lista que sube desde abajo (lo decide el CSS).
+   Quien tiene una sola sucursal no lo ve. */
 export default function BranchPicker() {
   const { branches, branch, select } = useBranch();
   const [open, setOpen] = useState(false);

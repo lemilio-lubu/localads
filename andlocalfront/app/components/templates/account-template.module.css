@@ -19,8 +19,10 @@
      ellos; se descuentan del hueco de debajo y sin desplazar nada se mueve. */
   .header { position: sticky; z-index: 40; top: 0; height: calc(var(--layout-page-top) + var(--layout-header-height) + var(--space-2)); padding-block: var(--layout-page-top) var(--space-2); }
   .workspace { margin-top: calc(var(--layout-section-gap) - var(--space-2)); }
-  /* Al moverse con el teclado, lo enfocado no queda escondido bajo ella. */
-  :global(html):has(.pageShell) { scroll-padding-top: calc(var(--layout-page-top) + var(--layout-header-height) + var(--space-4)); }
+  /* Al moverse con el teclado, lo enfocado no queda escondido bajo ella. Va
+     solo en lo que pasa por debajo: como scroll-padding de html, enfocar la
+     propia cabecera (selector, campana, instalar) desplazaba la página. */
+  .workspace :focus { scroll-margin-top: calc(var(--layout-page-top) + var(--layout-header-height) + var(--space-4)); }
   .header::before, .header::after { position: absolute; z-index: -1; right: calc(50% - 50vw); left: calc(50% - 50vw); pointer-events: none; content: ""; }
   .header::before { top: 0; bottom: 0; background: rgb(255 255 255 / 82%); backdrop-filter: blur(16px) saturate(1.4); -webkit-backdrop-filter: blur(16px) saturate(1.4); }
   .header::after { top: 100%; height: var(--space-3); background: linear-gradient(rgb(255 255 255 / 82%), rgb(255 255 255 / 0%)); }
