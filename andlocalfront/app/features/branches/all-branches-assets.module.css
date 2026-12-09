@@ -4,9 +4,11 @@
 .card { height: var(--card-height, 304px); overflow: hidden; border-radius: var(--radius-card); color: var(--color-branch-text); box-shadow: var(--shadow-deck-card), inset 0 1px 0 rgb(var(--color-branch-edge) / 55%), inset 0 0 0 1px rgb(var(--color-branch-edge) / 28%); isolation: isolate; will-change: transform; }
 /* Estilo «joya»: tono de piedra según la posición, con un brillo diagonal
    muy suave (como metal pulido) y el filo plateado del borde. */
-/* Metal cepillado: un grano vertical finísimo (casi invisible de lejos)
-   bajo el brillo diagonal; la tarjeta parece un material, no un color. */
-.card::before { position: absolute; z-index: -1; inset: 0; background: linear-gradient(125deg, rgb(255 255 255 / 9%) 0%, rgb(255 255 255 / 0%) 38%, rgb(255 255 255 / 0%) 62%, rgb(var(--color-branch-edge) / 8%) 100%), repeating-linear-gradient(90deg, rgb(255 255 255 / 1.5%) 0 1px, rgb(255 255 255 / 0%) 1px 2px, rgb(0 0 0 / 2%) 2px 3px, rgb(255 255 255 / 0%) 3px 5px); pointer-events: none; content: ""; }
+/* Metal cepillado: vetas horizontales de largo y brillo irregular (ruido
+   estirado, como el cepillado real de una tarjeta metálica), casi
+   invisibles de lejos, bajo el brillo diagonal. Las rayas regulares se
+   veían como tela. */
+.card::before { position: absolute; z-index: -1; inset: 0; background: linear-gradient(125deg, rgb(255 255 255 / 9%) 0%, rgb(255 255 255 / 0%) 38%, rgb(255 255 255 / 0%) 62%, rgb(var(--color-branch-edge) / 8%) 100%), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='320'%3E%3Cfilter id='b'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.004 0.85' numOctaves='3' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0.2 0 0 0 -0.075'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23b)'/%3E%3C/svg%3E") 0 0 / 640px 320px; pointer-events: none; content: ""; }
 /* Reflejo: una franja de luz plateada que cruza la tarjeta una vez al
    pasar el ratón (como una tarjeta metálica al inclinarla). */
 .card::after { position: absolute; z-index: -1; inset: 0; background: linear-gradient(105deg, rgb(255 255 255 / 0%) 35%, rgb(var(--color-branch-edge) / 18%) 50%, rgb(255 255 255 / 0%) 65%); transform: translateX(-110%); pointer-events: none; content: ""; }
