@@ -15,6 +15,19 @@ const typeLabel = (branch: Branch) => branch.accountType === "POSTPAGO" ? "pospa
    «Todas las sucursales» va primero. En escritorio abre un menú bajo el
    botón; en el móvil, una lista que sube desde abajo (lo decide el CSS).
    Quien tiene una sola sucursal no lo ve. */
+/* Enfoca una opción sin mover la página: el selector vive en la cabecera
+   fija y, con su scroll-padding, el navegador desplazaba la página para
+   «dejarla debajo». Si la lista tiene scroll propio (la hoja del celular),
+   es ella la que se desplaza hasta la opción. */
+function reveal(list: HTMLElement | null, option: HTMLElement | null | undefined) {
+  if (!option) return;
+  option.focus({ preventScroll: true });
+  if (!list || list.scrollHeight <= list.clientHeight) return;
+  const top = option.getBoundingClientRect().top - list.getBoundingClientRect().top - list.clientTop + list.scrollTop;
+  if (top < list.scrollTop) list.scrollTop = top;
+  else if (top + option.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = top + option.offsetHeight - list.clientHeight;
+}
+
 export default function BranchPicker() {
   const { branches, branch, select } = useBranch();
   const [open, setOpen] = useState(false);
@@ -28,12 +41,12 @@ export default function BranchPicker() {
     if (!open) return;
     /* Al abrir, el foco entra en la opción elegida: desde ahí se mueve con
        las flechas. */
-    const frame = requestAnimationFrame(() => menu.current?.querySelector<HTMLElement>("[aria-selected='true']")?.focus());
+    const frame = requestAnimationFrame(() => reveal(menu.current, menu.current?.querySelector<HTMLElement>("[aria-selected='true']")));
     const close = (event: PointerEvent) => { if (!area.current?.contains(event.target as Node)) setOpen(false); };
     const escape = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       setOpen(false);
-      if (area.current?.contains(document.activeElement)) trigger.current?.focus();
+      if (area.current?.contains(document.activeElement)) trigger.current?.focus({ preventScroll: true });
     };
     document.addEventListener("pointerdown", close);
     document.addEventListener("keydown", escape);
@@ -48,12 +61,12 @@ export default function BranchPicker() {
     const next = { ArrowDown: current < 0 ? 0 : current + 1, ArrowUp: current < 0 ? -1 : current - 1, Home: 0, End: options.length - 1 }[event.key];
     if (next === undefined || !options.length) return;
     event.preventDefault();
-    options[(next + options.length) % options.length]?.focus();
+    reveal(menu.current, options[(next + options.length) % options.length]);
   }
 
   if (branches.length < 2) return null;
   const company = branches.find((item) => item.company)?.company ?? null;
-  const choose = (clientId: string | null) => { setOpen(false); trigger.current?.focus(); select(clientId); };
+  const choose = (clientId: string | null) => { setOpen(false); trigger.current?.focus({ preventScroll: true }); select(clientId); };
 
   return <div className={styles.area} ref={area}>
     <button ref={trigger} type="button" className={styles.trigger} aria-expanded={open} aria-haspopup="listbox" aria-controls={listId} onClick={() => setOpen((value) => !value)}>
@@ -63,7 +76,7 @@ export default function BranchPicker() {
     </button>
     <AnimatePresence initial={false}>
       {open && <>
-        <motion.div key="dim" className={styles.dim} aria-hidden="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => { setOpen(false); trigger.current?.focus(); }} />
+        <motion.div key="dim" className={styles.dim} aria-hidden="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => { setOpen(false); trigger.current?.focus({ preventScroll: true }); }} />
         <motion.div
           key="menu"
           ref={menu}
