@@ -53,7 +53,8 @@ function getInstallStatus() {
     || ("standalone" in navigator && Boolean((navigator as Navigator & { standalone?: boolean }).standalone));
 }
 
-export default function PwaInstallButton({ className = "" }: { className?: string }) {
+/* compact: en la cabecera del portal, en el celular queda solo el icono. */
+export default function PwaInstallButton({ className = "", compact = false }: { className?: string; compact?: boolean }) {
   const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
   const installed = useSyncExternalStore(subscribeInstallStatus, getInstallStatus, () => false);
   const [showHelp, setShowHelp] = useState(false);
@@ -113,9 +114,9 @@ export default function PwaInstallButton({ className = "" }: { className?: strin
   if (installed) return null;
 
   return <>
-    <button type="button" className={`${styles.trigger} ${className}`} onClick={() => void install()}>
+    <button type="button" className={`${styles.trigger} ${compact ? styles.compact : ""} ${className}`} onClick={() => void install()}>
       <Download size={16} aria-hidden="true" />
-      <span>Instalar</span>
+      <span className={styles.label}>Instalar</span>
     </button>
     {showHelp && <dialog ref={dialogRef} className={styles.dialog} aria-labelledby="pwa-install-title" onCancel={() => setShowHelp(false)}>
       <header className={styles.dialogHeader}>

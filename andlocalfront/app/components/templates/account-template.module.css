@@ -53,3 +53,11 @@
   .navFooter { right: var(--space-2); }
 }
 .headerActions { display: flex; flex: none; align-items: center; gap: var(--space-1); }
+
+/* Va después de la regla base, que si no la pisa. Hasta 480 las acciones
+   siempre bajan a su fila, ya debajo del avatar: usan todo el ancho, también
+   el hueco que la cabecera le guarda a él. Antes se salían por la derecha y
+   el selector cortaba «Todas las sucursales». */
+@media (max-width: 480px) {
+  .headerActions { flex: 1 1 100%; min-width: 0; margin-right: calc(-1 * (var(--space-6) + var(--space-2))); }
+}
