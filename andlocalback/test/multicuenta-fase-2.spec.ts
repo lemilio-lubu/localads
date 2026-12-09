@@ -112,7 +112,7 @@ describe("Multicuenta fase 2 - empresas contra la base", () => {
     const added = await companies.addBranch(company.id, branch({ name: "Nueva", ruc }), {});
 
     expect(await prisma.authUser.count()).toBe(users);
-    expect(added.company).toEqual({ id: company.id, name: "Con dos" });
+    expect(added.company).toEqual({ id: company.id, name: "Con dos", branches: 2 });
     const user = await userOf(accessEmail);
     expect((await clientAccessesOf(prisma as PrismaService, user.id)).map((access) => access.clientId)).toEqual([company.branches[0]!.id, added.id]);
   });
@@ -183,6 +183,9 @@ describe("Multicuenta fase 2 - empresas contra la base", () => {
     await companies.addBranch(company.id, branch({ ruc }), {});
     const before = await prisma.authUser.findFirstOrThrow({ where: { memberships: { some: { clientId: company.branches[0]!.id } } }, select: { passwordHash: true } });
     expect((await companies.get(company.id, { managerId: gestorId })).manageable).toBe(false);
+    /* En la lista, su sucursal dice cuántas tiene la empresa en total. */
+    const own = (await clientsRepository.list({ managerId: gestorId })).filter((client) => client.company?.id === company.id);
+    expect(own.map((client) => client.company?.branches)).toEqual([2]);
     await expect(companies.update(company.id, { name: "Renombrada" }, { managerId: gestorId })).rejects.toMatchObject({ code: "COMPANY_NOT_IN_PORTFOLIO", status: 403 });
     await expect(companies.update(company.id, { accessEmail: `${randomUUID()}@example.test` }, { managerId: gestorId })).rejects.toMatchObject({ code: "COMPANY_NOT_IN_PORTFOLIO" });
     await expect(companies.resetPassword(company.id, { managerId: gestorId })).rejects.toMatchObject({ code: "COMPANY_NOT_IN_PORTFOLIO" });

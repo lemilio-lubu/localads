@@ -20,7 +20,7 @@ export const clientInclude = {
   // El gestor responsable se muestra en la fila de Clientes; solo hace falta
   // como quien lo lee, no el registro entero.
   manager: { select: { id: true, username: true } },
-  group: { select: { id: true, name: true } },
+  group: { select: { id: true, name: true, _count: { select: { clients: true } } } },
   // "Recargado" = lo que efectivamente llegó a las pautas: monto de pauta de
   // las transacciones completadas, sin comisiones ni impuestos. El pago abierto
   // de las no rechazadas da el vencimiento que alimenta la cuenta atrás del plazo.
@@ -293,7 +293,7 @@ export function toClientView(record: ClientRecord): AdminClientView {
     address: record.address,
     phone: record.phone,
     manager: record.manager ? { id: record.manager.id, username: record.manager.username } : null,
-    company: record.group ? { id: record.group.id, name: record.group.name } : null,
+    company: record.group ? { id: record.group.id, name: record.group.name, branches: record.group._count.clients } : null,
     status: record.status as "ACTIVE" | "INACTIVE",
     createdAt: record.createdAt.toISOString(),
     platformsVersion: record.platformsVersion,

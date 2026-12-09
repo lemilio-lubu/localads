@@ -48,7 +48,17 @@ function compareClients(a: AdminClient, b: AdminClient) {
 /* Lo que pinta la lista: un cliente suelto, o una empresa con las
    sucursales que pasan los filtros. La empresa ocupa el sitio de su
    primera sucursal en el orden de la lista. */
-type ListEntry = { kind: "client"; client: AdminClient } | { kind: "company"; id: string; name: string; branches: AdminClient[] };
+/* Cuántas sucursales se ven. Un gestor puede tener solo algunas de una
+   empresa: lo dice («1 de 2 en tu cartera») para que no crea que la empresa
+   acaba ahí. Con filtros, el número es el de las que los cumplen. */
+function companyCount(shown: number, total: number, filtered: boolean) {
+  const noun = (count: number) => count === 1 ? "sucursal" : "sucursales";
+  if (filtered) return `empresa · ${shown} ${noun(shown)} con estos filtros`;
+  if (shown < total) return `empresa · ${shown} de ${total} ${noun(total)} en tu cartera`;
+  return `empresa · ${shown} ${noun(shown)}`;
+}
+
+type ListEntry = { kind: "client"; client: AdminClient } | { kind: "company"; id: string; name: string; total: number; branches: AdminClient[] };
 
 function groupByCompany(clients: AdminClient[]): ListEntry[] {
   const entries: ListEntry[] = [];
@@ -57,7 +67,7 @@ function groupByCompany(clients: AdminClient[]): ListEntry[] {
     if (!client.company) { entries.push({ kind: "client", client }); continue; }
     const existing = companies.get(client.company.id);
     if (existing) { existing.branches.push(client); continue; }
-    const entry = { kind: "company" as const, id: client.company.id, name: client.company.name, branches: [client] };
+    const entry = { kind: "company" as const, id: client.company.id, name: client.company.name, total: client.company.branches, branches: [client] };
     companies.set(client.company.id, entry);
     entries.push(entry);
   }
@@ -213,7 +223,7 @@ export default function ClientsDashboard() {
         {entries.map((entry) => entry.kind === "client" ? renderRow(entry.client, false) : (
           <section key={entry.id} className={styles.company} aria-label={`Empresa ${entry.name}`}>
             <header className={styles.companyHead}>
-              <div><small>empresa · {entry.branches.length} {entry.branches.length === 1 ? "sucursal" : "sucursales"}{hasFilters ? " con estos filtros" : ""}</small><h3>{entry.name}</h3></div>
+              <div><small>{companyCount(entry.branches.length, entry.total, hasFilters)}</small><h3>{entry.name}</h3></div>
               <div className={styles.companyActions}>
                 <RowActionButton disabled={branchTargetLoading === entry.id} onClick={() => void openAddBranch(entry.id)}><PlusCircle size={16} aria-hidden="true" />{branchTargetLoading === entry.id ? "abriendo…" : "añadir sucursal"}</RowActionButton>
                 <RowActionButton onClick={() => setCompanyForm(entry.id)}><Pencil size={16} aria-hidden="true" />editar empresa</RowActionButton>

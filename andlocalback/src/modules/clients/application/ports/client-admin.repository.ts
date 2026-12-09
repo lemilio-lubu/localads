@@ -11,8 +11,10 @@ export type AdminClientView = {
   address: string | null;
   phone: string | null;
   manager: { id: string; username: string } | null;
-  /* La empresa de la que es sucursal; null en un cliente suelto. */
-  company: { id: string; name: string } | null;
+  /* La empresa de la que es sucursal; null en un cliente suelto. branches
+     cuenta todas sus sucursales, también las de otra cartera: el gestor ve
+     así que la empresa tiene más de las que le llegan. */
+  company: { id: string; name: string; branches: number } | null;
   status: "ACTIVE" | "INACTIVE";
   createdAt: string;
   platformsVersion?: number;

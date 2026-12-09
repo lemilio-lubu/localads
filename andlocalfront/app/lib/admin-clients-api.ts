@@ -18,7 +18,8 @@ export type AdminClient = {
      admin desde la pantalla de equipo. */
   manager: { id: string; username: string } | null;
   /* La empresa de la que es sucursal; null en un cliente suelto. */
-  company: { id: string; name: string } | null;
+  /* branches: todas las sucursales de la empresa, también las de otra cartera. */
+  company: { id: string; name: string; branches: number } | null;
   platformsVersion: number;
   account: {
     id: string;
