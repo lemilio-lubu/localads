@@ -1,18 +1,21 @@
 /* La tarjeta de una sucursal en el mazo (maqueta aprobada): un tono oscuro
    según su posición, con su nombre, tipo y saldo. Abierta enseña sus
    plataformas, su crédito y «ver sus tarjetas». La posición la pone el mazo. */
-.card { height: var(--card-height, 304px); overflow: hidden; border-radius: var(--radius-card); color: var(--color-text-on-fill); box-shadow: var(--shadow-deck-card); isolation: isolate; will-change: transform; }
-/* Tonos sobrios, oscuros y apagados. Distinguen una sucursal de la de al
-   lado sin competir con el total. */
-.card[data-tone="1"] { background: var(--color-branch-green); }
-.card[data-tone="2"] { background: var(--color-branch-teal); }
-.card[data-tone="3"] { background: var(--color-branch-violet); }
-.card[data-tone="4"] { background: var(--color-branch-coral); }
-.card[data-tone="5"] { background: var(--color-branch-pink); }
-.card[data-tone="6"] { background: var(--color-branch-blue); }
-.card[data-tone="7"] { background: var(--color-branch-ochre); }
-.card[data-tone="8"] { background: var(--color-branch-slate); }
-.card[data-selected="true"] { box-shadow: none; }
+.card { height: var(--card-height, 304px); overflow: hidden; border-radius: var(--radius-card); color: var(--color-branch-text); box-shadow: var(--shadow-deck-card), inset 0 1px 0 rgb(var(--color-branch-edge) / 55%), inset 0 0 0 1px rgb(var(--color-branch-edge) / 28%); isolation: isolate; will-change: transform; }
+/* Estilo «joya»: tono de piedra según la posición, con un brillo diagonal
+   muy suave (como metal pulido) y el filo plateado del borde. */
+.card::before { position: absolute; z-index: -1; inset: 0; background: linear-gradient(125deg, rgb(255 255 255 / 9%) 0%, rgb(255 255 255 / 0%) 38%, rgb(255 255 255 / 0%) 62%, rgb(var(--color-branch-edge) / 8%) 100%); pointer-events: none; content: ""; }
+.card[data-tone="1"] { background-color: var(--color-branch-emerald); }
+.card[data-tone="2"] { background-color: var(--color-branch-sapphire); }
+.card[data-tone="3"] { background-color: var(--color-branch-garnet); }
+.card[data-tone="4"] { background-color: var(--color-branch-topaz); }
+.card[data-tone="5"] { background-color: var(--color-branch-amethyst); }
+.card[data-tone="6"] { background-color: var(--color-branch-peacock); }
+.card[data-tone="7"] { background-color: var(--color-branch-copper); }
+.card[data-tone="8"] { background-color: var(--color-branch-jade); }
+.card[data-selected="true"] { box-shadow: inset 0 1px 0 rgb(var(--color-branch-edge) / 55%), inset 0 0 0 1px rgb(var(--color-branch-edge) / 28%); }
+/* El total del mazo de «Todas» lleva el mismo filo plateado arriba. */
+.deck > article { box-shadow: var(--shadow-deck-total), inset 0 1px 0 rgb(var(--color-branch-edge) / 55%); }
 /* Toda la tarjeta abre y cierra; lo de dentro queda por encima solo donde
    hay un botón propio («ver sus tarjetas»). */
 .toggle { position: absolute; z-index: 0; inset: 0; border: 0; border-radius: inherit; background: transparent; cursor: pointer; }
@@ -20,7 +23,7 @@
 .who, .balance, .more { position: absolute; z-index: 1; pointer-events: none; }
 .who { top: var(--space-5); left: var(--space-6); display: flex; align-items: center; gap: var(--space-2); }
 .who > span:last-child { display: grid; justify-items: start; gap: var(--space-half); }
-.who strong { font-size: var(--font-size-title); line-height: 1.15; }
+.who strong { font-size: var(--font-size-title); line-height: 1.15; letter-spacing: .2px; }
 .chip { color: rgb(255 255 255 / 72%); font-size: var(--font-size-caption); }
 .chip[data-late] { color: var(--color-danger-on-fill); }
 .balance { top: var(--space-6); right: var(--space-9); display: flex; flex-direction: column; align-items: flex-end; }
@@ -46,7 +49,7 @@
 .late { color: var(--color-danger-on-fill); }
 /* Enlace de texto dentro del total: sin la píldora del botón «recarga ahora». */
 .deck .invoices { display: inline; width: auto; height: auto; margin: 0; background: none; color: var(--color-text-on-fill); font-size: inherit; font-weight: var(--font-weight-regular); text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
-@media (hover: hover) and (pointer: fine) { .card:not([data-selected="true"]):hover { box-shadow: var(--shadow-deck-card), inset 0 0 0 2px rgb(255 255 255 / 30%); } .go:hover { background: var(--color-surface-hover); } }
+@media (hover: hover) and (pointer: fine) { .card:not([data-selected="true"]):hover { box-shadow: var(--shadow-deck-card), inset 0 1px 0 rgb(var(--color-branch-edge) / 70%), inset 0 0 0 1px rgb(var(--color-branch-edge) / 60%); } .go:hover { background: var(--color-surface-hover); } }
 
 @media (max-width: 560px) {
   .card { border-radius: var(--radius-control); }
