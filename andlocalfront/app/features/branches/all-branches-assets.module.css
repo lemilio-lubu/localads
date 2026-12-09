@@ -41,11 +41,16 @@
 .balance strong { font-size: var(--font-size-title); line-height: 28px; font-variant-numeric: tabular-nums; }
 .balance .pending { font-size: var(--font-size-caption); line-height: 16px; opacity: .88; }
 .more { top: 136px; right: var(--space-6); left: var(--space-6); display: grid; gap: 14px; pointer-events: auto; }
-.platforms { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+/* Una sola fila siempre: con tres plataformas o más se desliza de lado (con
+   un desvanecido al final) en vez de saltar a otra fila y empujar «ver
+   detalle» debajo de la tarjeta siguiente. */
+.platforms { display: flex; flex-wrap: nowrap; gap: var(--space-1); overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
+.platforms::-webkit-scrollbar { display: none; }
+.platforms > span { flex: none; }
 .platforms > span, .platforms > button { display: inline-flex; border: 0; color: inherit; font: inherit; height: var(--space-4); align-items: center; gap: 6px; border-radius: var(--radius-pill); background: rgb(255 255 255 / 16%); padding: 0 12px 0 var(--space-half); font-size: var(--font-size-caption); }
 /* Cada plataforma se puede pulsar: lleva a su tarjeta en esa sucursal. */
 .platforms > button { flex: none; white-space: nowrap; text-align: start; cursor: pointer; transition: background-color var(--duration-ui) ease, box-shadow var(--duration-ui) ease; }
-.platforms > button:focus-visible { outline: 2px solid rgb(var(--color-branch-edge) / 80%); outline-offset: 2px; }
+.platforms > button:focus-visible { outline: 2px solid rgb(var(--color-branch-edge) / 80%); outline-offset: -2px; }
 @media (hover: hover) and (pointer: fine) { .platforms > button:hover { background: rgb(255 255 255 / 24%); box-shadow: inset 0 0 0 1px rgb(var(--color-branch-edge) / 45%); } }
 .platforms i { display: grid; width: 24px; height: 24px; place-items: center; border-radius: 50%; background: var(--color-surface-raised); }
 .credit { margin: 0; color: rgb(255 255 255 / 82%); font-size: var(--font-size-caption); }
@@ -98,8 +103,6 @@
   .limit { display: none; }
   /* Una sola línea, deslizable: si saltan a una segunda, la franja de la
      siguiente sucursal tapa «ver sus tarjetas». */
-  .platforms { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
-  .platforms::-webkit-scrollbar { display: none; }
   .platforms > span, .platforms > button { flex: none; height: 26px; }
   .platforms i { width: 20px; height: 20px; }
   .go { font-size: var(--font-size-micro); }
