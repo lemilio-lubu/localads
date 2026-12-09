@@ -13,7 +13,7 @@ import form from "../../components/molecules/form-layout.module.css";
 import Section from "../../components/molecules/form-section";
 import ModalShell from "../../components/organisms/modal-shell";
 import { getCreditTermOptions, type AdminAccountType, type AdminPlatform } from "../../lib/admin-clients-api";
-import { createAdminCompany, getAdminCompany, resetAdminCompanyPassword, updateAdminCompany, type AdminCompany, type AdminCompanyWithCredentials } from "../../lib/admin-companies-api";
+import { CompanyRequestError, createAdminCompany, getAdminCompany, resetAdminCompanyPassword, updateAdminCompany, type AdminCompany, type AdminCompanyWithCredentials } from "../../lib/admin-companies-api";
 import { normalizeRuc, rucKind, validateClientFields, validateTeamEmail, type ClientProfileField } from "../../lib/form-validation";
 import { getTeam, type TeamMember } from "../../lib/team-api";
 import clientStyles from "./client-form-modal.module.css";
@@ -56,6 +56,8 @@ export default function CompanyFormModal({ companyId, isAdmin = false, onClose, 
   const [pending, setPending] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
+  /* Un RUC o correo que ya usa otro cliente: se marca en su sucursal. */
+  const [serverError, setServerError] = useState<{ branch: number; field: "ruc" | "email"; message: string } | null>(null);
   const [resetStep, setResetStep] = useState<"idle" | "confirm" | "pending">("idle");
   const [resetError, setResetError] = useState("");
 
@@ -86,6 +88,7 @@ export default function CompanyFormModal({ companyId, isAdmin = false, onClose, 
 
   function updateBranch(index: number, changes: Partial<Branch>) {
     setError("");
+    if (serverError?.branch === index && serverError.field in changes) setServerError(null);
     setBranches((current) => current.map((branch, position) => position === index ? { ...branch, ...changes } : branch));
   }
 
@@ -96,6 +99,8 @@ export default function CompanyFormModal({ companyId, isAdmin = false, onClose, 
     if (Object.keys(branchErrors(previous)).length) { setSubmitted(true); return; }
     setBranches((current) => [...current, { ...previous, name: "" }]);
     setOpenBranch(branches.length);
+    /* La nueva empieza limpia: sus errores salen al volver a enviar. */
+    setSubmitted(false);
   }
 
   function removeBranch(index: number) {
@@ -133,7 +138,12 @@ export default function CompanyFormModal({ companyId, isAdmin = false, onClose, 
       }
       onClose();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "No fue posible guardar la empresa");
+      const where = reason instanceof CompanyRequestError ? reason.details : null;
+      if (!editing && typeof where?.branch === "number" && (where.field === "ruc" || where.field === "email") && where.branch < branches.length) {
+        setServerError({ branch: where.branch, field: where.field, message: (reason as Error).message });
+        setOpenBranch(where.branch);
+        requestAnimationFrame(() => (document.querySelector("#company-form-title")?.closest("[role='dialog']")?.querySelector("[aria-invalid='true']") as HTMLElement | null)?.focus());
+      } else setError(reason instanceof Error ? reason.message : "No fue posible guardar la empresa");
     } finally { setPending(false); }
   }
 
@@ -145,6 +155,9 @@ export default function CompanyFormModal({ companyId, isAdmin = false, onClose, 
   }
 
   const count = editing ? company?.branches.length ?? 0 : branches.length;
+  /* Un gestor con solo algunas sucursales la ve, pero no la cambia. */
+  const locked = editing && company !== null && !company.manageable;
+  const errorsOf = (index: number) => ({ ...(submitted ? allBranchErrors[index] : {}), ...(serverError?.branch === index && { [serverError.field]: serverError.message }) });
   const accessChanged = editing && company && accessEmail.trim().toLowerCase() !== company.accessUsername;
 
   return (
@@ -154,12 +167,13 @@ export default function CompanyFormModal({ companyId, isAdmin = false, onClose, 
       {loadError ? <FormError message={loadError} /> : (
         <form className={`${form.form} ${styles.layout}`} onSubmit={submit} noValidate>
           <Section title="Empresa">
+            {locked && <p className={form.sectionNote} role="note">Tiene sucursales de otra cartera: solo un admin puede cambiar su nombre, su correo de acceso o su contraseña.</p>}
             <div className={form.grid}>
               <Field label="Nombre de la empresa" Icon={Building2} error={submitted ? nameError : undefined}>
-                {({ id, describedBy, invalid }) => <TextInput id={id} value={name} onChange={(event) => { setName(event.target.value); setError(""); }} maxLength={80} autoComplete="organization" placeholder="Ej. Bogati" aria-invalid={invalid} aria-describedby={describedBy} />}
+                {({ id, describedBy, invalid }) => <TextInput id={id} value={name} readOnly={locked} onChange={(event) => { setName(event.target.value); setError(""); }} maxLength={80} autoComplete="organization" placeholder="Ej. Bogati" aria-invalid={invalid} aria-describedby={describedBy} />}
               </Field>
               <Field label="Correo de acceso" Icon={Mail} error={submitted ? emailError : undefined} hint={accessChanged ? "Se cerrarán las sesiones abiertas: entrará con el correo nuevo y su misma contraseña" : count > 1 ? `Con este correo se entra a las ${count} sucursales` : "Con este correo se entra a todas sus sucursales"}>
-                {({ id, describedBy, invalid }) => <TextInput id={id} type="email" value={accessEmail} onChange={(event) => { setAccessEmail(event.target.value); setError(""); }} autoComplete="email" placeholder="dueno@empresa.ec" aria-invalid={invalid} aria-describedby={describedBy} />}
+                {({ id, describedBy, invalid }) => <TextInput id={id} type="email" value={accessEmail} readOnly={locked} onChange={(event) => { setAccessEmail(event.target.value); setError(""); }} autoComplete="email" placeholder="dueno@empresa.ec" aria-invalid={invalid} aria-describedby={describedBy} />}
               </Field>
               {!editing && isAdmin && (
                 <Field label="Gestor responsable" Icon={UserCog} hint="De todas las sucursales; luego puedes cambiarlo en cada una">
@@ -172,15 +186,15 @@ export default function CompanyFormModal({ companyId, isAdmin = false, onClose, 
           {!editing && (
             <Section title={`Sucursales · ${branches.length}`}>
               {branches.map((branch, index) => index === openBranch
-                ? <BranchEditor key={index} index={index} companyName={name} branch={branch} errors={submitted ? allBranchErrors[index] : {}} copied={index > 0} canRemove={branches.length > 1} creditTermDays={creditTermDays} onChange={(changes) => updateBranch(index, changes)} onRemove={() => removeBranch(index)} />
-                : <BranchSummary key={index} index={index} branch={branch} invalid={submitted && Object.keys(allBranchErrors[index]).length > 0} canRemove={branches.length > 1} onOpen={() => setOpenBranch(index)} onRemove={() => removeBranch(index)} />)}
+                ? <BranchEditor key={index} index={index} companyName={name} branch={branch} errors={errorsOf(index)} copied={index > 0} canRemove={branches.length > 1} creditTermDays={creditTermDays} onChange={(changes) => updateBranch(index, changes)} onRemove={() => removeBranch(index)} />
+                : <BranchSummary key={index} index={index} branch={branch} invalid={Object.keys(errorsOf(index)).length > 0} canRemove={branches.length > 1} onOpen={() => setOpenBranch(index)} onRemove={() => removeBranch(index)} />)}
               {branches.length < MAX_BRANCHES
                 ? <button type="button" className={styles.addBranch} onClick={addBranch}><PlusCircle size={17} aria-hidden="true" />añadir otra sucursal</button>
                 : <p className={form.sectionNote}>Hasta {MAX_BRANCHES} a la vez. Añade el resto después desde la empresa.</p>}
             </Section>
           )}
 
-          {editing && company && (
+          {editing && company && !locked && (
             <Section title="Acceso al portal">
               {resetStep === "idle"
                 ? <div className={clientStyles.accessRow}><p><KeyRound size={16} strokeWidth={1.75} aria-hidden="true" />Genera una contraseña temporal nueva.</p><Button variant="secondary" onClick={() => setResetStep("confirm")}>Restablecer contraseña</Button></div>
@@ -201,7 +215,7 @@ export default function CompanyFormModal({ companyId, isAdmin = false, onClose, 
             {!editing && <p><KeyRound size={16} strokeWidth={1.75} aria-hidden="true" />Se generará una contraseña temporal para el correo de acceso. La verás una sola vez.</p>}
             <div>
               <Button variant="ghost" onClick={onClose}>Cancelar</Button>
-              <Button variant="elevated" size="cta" type="submit" disabled={pending || (editing && !company)}>{pending ? "Guardando…" : editing ? "Guardar cambios" : "Crear empresa"}</Button>
+              {!locked && <Button variant="elevated" size="cta" type="submit" disabled={pending || (editing && !company)}>{pending ? "Guardando…" : editing ? "Guardar cambios" : "Crear empresa"}</Button>}
             </div>
           </footer>
         </form>
@@ -211,14 +225,15 @@ export default function CompanyFormModal({ companyId, isAdmin = false, onClose, 
 }
 
 function BranchSummary({ index, branch, invalid, canRemove, onOpen, onRemove }: { index: number; branch: Branch; invalid: boolean; canRemove: boolean; onOpen: () => void; onRemove: () => void }) {
+  const label = branch.name.trim() || `sucursal ${index + 1}`;
   const platforms = branch.platforms.map((platform) => platformOptions.find((option) => option.value === platform)?.label).join(", ") || "sin plataformas";
   return (
     <div className={styles.branch} data-collapsed data-invalid={invalid || undefined}>
       <div className={styles.branchHead}>
         <span className={styles.number}>{index + 1}</span>
         <span className={styles.branchTitle}><strong>{branch.name.trim() || `Sucursal ${index + 1}`}</strong><small>{invalid ? "Le faltan datos" : `RUC ${normalizeRuc(branch.ruc)} · ${branch.accountType === "POSTPAGO" ? "pospago" : "prepago"} · ${platforms}`}</small></span>
-        <Button variant="ghost" size="compact" onClick={onOpen}>editar</Button>
-        {canRemove && <Button variant="ghost" size="compact" onClick={onRemove}>quitar</Button>}
+        <Button variant="ghost" size="compact" onClick={onOpen} aria-label={`Editar ${label}`}>editar</Button>
+        {canRemove && <Button variant="ghost" size="compact" onClick={onRemove} aria-label={`Quitar ${label}`}>quitar</Button>}
       </div>
     </div>
   );
@@ -234,7 +249,7 @@ function BranchEditor({ index, companyName, branch, errors, copied, canRemove, c
       <div className={styles.branchHead}>
         <span className={styles.number}>{index + 1}</span>
         <span className={styles.branchTitle}><strong>{index === 0 ? "Primera sucursal" : `Sucursal ${index + 1}`}</strong>{copied && <small>RUC, correo, cuenta y plataformas copiados de la anterior: cámbialos si hace falta</small>}</span>
-        {canRemove && <Button variant="ghost" size="compact" onClick={onRemove}>quitar</Button>}
+        {canRemove && <Button variant="ghost" size="compact" onClick={onRemove} aria-label={`Quitar ${branch.name.trim() || `sucursal ${index + 1}`}`}>quitar</Button>}
       </div>
       <div className={styles.fields}>
         <Field label="Nombre de la sucursal" Icon={UserRound} error={errors.name}>

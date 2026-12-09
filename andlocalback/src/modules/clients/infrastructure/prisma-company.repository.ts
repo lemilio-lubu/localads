@@ -38,7 +38,7 @@ export class PrismaCompanyRepository implements CompanyRepository {
       const companyId = await this.prisma.$transaction(async (database) => {
         const company = await database.clientGroup.create({ data: { id: randomUUID(), name: name.trim() } });
         const created = [];
-        for (const branch of branches) created.push(await createClientRecord(database, branch, managerId, company.id));
+        for (const [index, branch] of branches.entries()) created.push(await createBranchRecord(database, branch, managerId, company.id, index));
         const first = created[0]!;
         /* clientId y accountId del usuario son la copia antigua (fase 6): se
            quedan con la primera sucursal. Lo que vale son las membresías. */
@@ -100,7 +100,7 @@ export class PrismaCompanyRepository implements CompanyRepository {
     const ownership = clientOwnershipWhere(scope) as Prisma.ClientWhereInput;
     const company = await this.prisma.clientGroup.findFirst({
       where: { id: companyId, clients: { some: ownership } },
-      include: { clients: { where: ownership, include: clientInclude, orderBy: [{ createdAt: "asc" }, { id: "asc" }] } },
+      include: { clients: { where: ownership, include: clientInclude, orderBy: [{ createdAt: "asc" }, { id: "asc" }] }, _count: { select: { clients: true } } },
     });
     if (!company) return null;
     const [access] = await accessUsers(this.prisma, companyId);
@@ -108,6 +108,8 @@ export class PrismaCompanyRepository implements CompanyRepository {
       id: company.id,
       name: company.name,
       accessUsername: access?.username ?? null,
+      /* Todas sus sucursales están en el alcance de quien consulta. */
+      manageable: company.clients.length === company._count.clients,
       createdAt: company.createdAt.toISOString(),
       branches: company.clients.map(toClientView),
     };
@@ -145,5 +147,17 @@ export class PrismaCompanyRepository implements CompanyRepository {
       await database.refreshSession.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } });
       return true;
     });
+  }
+}
+
+/* Un RUC o correo ya usado por otro dueño dice en qué sucursal del alta está,
+   para que la pantalla abra esa y marque su campo. */
+async function createBranchRecord(database: Prisma.TransactionClient, profile: ClientProfileInput, managerId: string | null, companyId: string, index: number) {
+  try {
+    return await createClientRecord(database, profile, managerId, companyId);
+  } catch (error) {
+    const field = error instanceof ApplicationError && ({ CLIENT_RUC_EXISTS: "ruc", CLIENT_EMAIL_EXISTS: "email" } as Record<string, string>)[error.code];
+    if (!field) throw error;
+    throw new ApplicationError(error.code, error.message, error.status, { branch: index, field });
   }
 }

@@ -15,8 +15,10 @@ export const MAX_BRANCHES_PER_COMPANY_FORM = 20;
 export type NewCompany = Readonly<{ name: string; accessEmail: string; branches: readonly ClientProfileInput[] }>;
 
 /* Empresas: varias sucursales con un mismo acceso (multicuenta, fase 2).
-   Mismo alcance que los clientes: el admin sobre todas, el gestor sobre las
-   que tienen alguna sucursal suya. */
+   Mismo alcance que los clientes: el admin sobre todas, el gestor ve las que
+   tienen alguna sucursal suya. Lo que es de la empresa entera (nombre,
+   correo de acceso, contraseña) solo lo cambia si todas son suyas: la misma
+   regla que las transferencias de varias sucursales. */
 export class ManageCompanies {
   private readonly newProfiles: NewClientProfiles;
 
@@ -77,9 +79,16 @@ export class ManageCompanies {
     return branch;
   }
 
+  /* Lo que afecta a toda la empresa: sin todas sus sucursales, solo un admin. */
+  private async manage(id: string, scope: ManagerScope) {
+    const company = await this.get(id, scope);
+    if (!company.manageable) throw new ApplicationError("COMPANY_NOT_IN_PORTFOLIO", "Esta empresa tiene sucursales de otra cartera: solo un admin puede cambiar su nombre, su acceso o su contraseña", 403);
+    return company;
+  }
+
   /* Nombre de la empresa y correo con el que entra su persona. */
   async update(companyId: string, changes: Readonly<{ name?: string; accessEmail?: string }>, scope: ManagerScope) {
-    await this.get(companyId, scope);
+    await this.manage(companyId, scope);
     const found = await this.companies.update(companyId, {
       ...(changes.name !== undefined && { name: companyName(changes.name) }),
       ...(changes.accessEmail !== undefined && { accessUsername: changes.accessEmail }),
@@ -91,7 +100,7 @@ export class ManageCompanies {
   }
 
   async resetPassword(companyId: string, scope: ManagerScope) {
-    const company = await this.get(companyId, scope);
+    const company = await this.manage(companyId, scope);
     if (!company.accessUsername) throw new ApplicationError("COMPANY_LOGIN_NOT_FOUND", "La empresa no tiene acceso al portal", 409);
     const { username, temporaryPassword, passwordHash } = await this.credentials.issue(company.accessUsername);
     if (!(await this.companies.resetPassword(companyId, username, passwordHash))) throw new ApplicationError("COMPANY_LOGIN_NOT_FOUND", "La empresa no tiene acceso al portal", 409);

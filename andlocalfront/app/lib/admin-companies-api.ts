@@ -9,6 +9,9 @@ export type AdminCompany = {
   name: string;
   /* El correo con el que entra la persona de la empresa. */
   accessUsername: string | null;
+  /* Si quien la ve alcanza todas sus sucursales; si no, no puede cambiar su
+     nombre, su acceso ni su contraseña (solo un admin). */
+  manageable: boolean;
   createdAt: string;
   branches: AdminClient[];
 };
@@ -22,10 +25,19 @@ export type AdminCompanyWithCredentials = AdminCompany & { credentials: { userna
 const apiUrl = "/api/v1";
 const json = { "Content-Type": "application/json" };
 
+/* Un error que dice dónde está: en el alta, la sucursal y el campo que
+   chocan con otro cliente ({ branch: 1, field: "ruc" }). */
+export class CompanyRequestError extends Error {
+  constructor(message: string, readonly details: Readonly<{ branch?: number; field?: string }> | null) { super(message); }
+}
+
 async function request<T>(path: string, init?: RequestInit) {
   const response = await authenticatedFetch(`${apiUrl}${path}`, init);
-  const payload = await response.json().catch(() => null) as T | { message?: string } | null;
-  if (!response.ok) throw new Error(apiErrorMessage(response, payload, "No fue posible completar la operación"));
+  const payload = await response.json().catch(() => null) as T | { message?: string; details?: { branch?: number; field?: string } } | null;
+  if (!response.ok) {
+    const details = payload && typeof payload === "object" && "details" in payload ? payload.details ?? null : null;
+    throw new CompanyRequestError(apiErrorMessage(response, payload, "No fue posible completar la operación"), details);
+  }
   return payload as T;
 }
 

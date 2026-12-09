@@ -87,7 +87,7 @@ describe("Multicuenta fase 2 - empresas contra la base", () => {
     const accessEmail = `${randomUUID()}@example.test`;
     const before = await prisma.clientGroup.count();
 
-    await expect(companies.create({ name: "A medias", accessEmail, branches: [branch(), branch({ ruc: taken.ruc! })] }, {})).rejects.toMatchObject({ code: "CLIENT_RUC_EXISTS" });
+    await expect(companies.create({ name: "A medias", accessEmail, branches: [branch(), branch({ ruc: taken.ruc! })] }, {})).rejects.toMatchObject({ code: "CLIENT_RUC_EXISTS", details: { branch: 1, field: "ruc" } });
 
     expect(await prisma.clientGroup.count()).toBe(before);
     expect(await prisma.authUser.findUnique({ where: { username: accessEmail } })).toBeNull();
@@ -170,6 +170,28 @@ describe("Multicuenta fase 2 - empresas contra la base", () => {
     expect(seen.branches.map((item) => item.id)).toEqual([company.branches[0]!.id]);
     await expect(companies.get(company.id, { managerId: randomUUID() })).rejects.toMatchObject({ code: "COMPANY_NOT_FOUND", status: 404 });
     await expect(companies.addBranch(company.id, branch({ ruc }), { managerId: randomUUID() })).rejects.toMatchObject({ code: "COMPANY_NOT_FOUND" });
+  });
+
+  /* Nombre, acceso y contraseña son de toda la empresa: un gestor con solo
+     una sucursal no los toca, porque la clave nueva también abre las ajenas. */
+  it("un gestor con solo algunas sucursales no cambia la empresa; con todas, sí", async () => {
+    const ruc = validRuc();
+    const company = await companies.create({ name: "Compartida", accessEmail: `${randomUUID()}@example.test`, branches: [branch({ ruc })] }, { managerId: gestorId });
+    expect((await companies.get(company.id, { managerId: gestorId })).manageable).toBe(true);
+    await companies.update(company.id, { name: "Toda mía" }, { managerId: gestorId });
+
+    await companies.addBranch(company.id, branch({ ruc }), {});
+    const before = await prisma.authUser.findFirstOrThrow({ where: { memberships: { some: { clientId: company.branches[0]!.id } } }, select: { passwordHash: true } });
+    expect((await companies.get(company.id, { managerId: gestorId })).manageable).toBe(false);
+    await expect(companies.update(company.id, { name: "Renombrada" }, { managerId: gestorId })).rejects.toMatchObject({ code: "COMPANY_NOT_IN_PORTFOLIO", status: 403 });
+    await expect(companies.update(company.id, { accessEmail: `${randomUUID()}@example.test` }, { managerId: gestorId })).rejects.toMatchObject({ code: "COMPANY_NOT_IN_PORTFOLIO" });
+    await expect(companies.resetPassword(company.id, { managerId: gestorId })).rejects.toMatchObject({ code: "COMPANY_NOT_IN_PORTFOLIO" });
+    expect((await prisma.clientGroup.findUniqueOrThrow({ where: { id: company.id } })).name).toBe("Toda mía");
+    expect((await prisma.authUser.findFirstOrThrow({ where: { memberships: { some: { clientId: company.branches[0]!.id } } }, select: { passwordHash: true } })).passwordHash).toBe(before.passwordHash);
+
+    /* El admin sí, y la empresa sigue siendo visible para el gestor. */
+    expect((await companies.get(company.id, {})).manageable).toBe(true);
+    await expect(companies.update(company.id, { name: "Por el admin" }, {})).resolves.toMatchObject({ name: "Por el admin" });
   });
 
   it("una empresa sin sucursales o con demasiadas no llega a crear nada", async () => {

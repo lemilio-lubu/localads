@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Check, ChevronDown, Layers } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import Avatar from "../../components/atoms/avatar";
 import { popoverExitTransition, popoverTransition } from "../../design-system/motion";
 import { useBranch } from "../../lib/branch-selection";
@@ -20,23 +20,42 @@ export default function BranchPicker() {
   const [open, setOpen] = useState(false);
   const reduceMotion = useReducedMotion();
   const area = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
   const listId = useId();
 
   useEffect(() => {
     if (!open) return;
+    /* Al abrir, el foco entra en la opción elegida: desde ahí se mueve con
+       las flechas. */
+    const frame = requestAnimationFrame(() => menu.current?.querySelector<HTMLElement>("[aria-selected='true']")?.focus());
     const close = (event: PointerEvent) => { if (!area.current?.contains(event.target as Node)) setOpen(false); };
-    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      if (area.current?.contains(document.activeElement)) trigger.current?.focus();
+    };
     document.addEventListener("pointerdown", close);
     document.addEventListener("keydown", escape);
-    return () => { document.removeEventListener("pointerdown", close); document.removeEventListener("keydown", escape); };
+    return () => { cancelAnimationFrame(frame); document.removeEventListener("pointerdown", close); document.removeEventListener("keydown", escape); };
   }, [open]);
+
+  /* Flechas, Inicio y Fin recorren las opciones, como en cualquier lista. */
+  function moveFocus(event: ReactKeyboardEvent<HTMLDivElement>) {
+    const options = [...(menu.current?.querySelectorAll<HTMLElement>("[role='option']") ?? [])];
+    const current = options.indexOf(document.activeElement as HTMLElement);
+    const next = { ArrowDown: current + 1, ArrowUp: current - 1, Home: 0, End: options.length - 1 }[event.key];
+    if (next === undefined || !options.length) return;
+    event.preventDefault();
+    options[(next + options.length) % options.length]?.focus();
+  }
 
   if (branches.length < 2) return null;
   const company = branches.find((item) => item.company)?.company ?? null;
-  const choose = (clientId: string | null) => { setOpen(false); select(clientId); };
+  const choose = (clientId: string | null) => { setOpen(false); trigger.current?.focus(); select(clientId); };
 
   return <div className={styles.area} ref={area}>
-    <button type="button" className={styles.trigger} aria-expanded={open} aria-haspopup="listbox" aria-controls={listId} onClick={() => setOpen((value) => !value)}>
+    <button ref={trigger} type="button" className={styles.trigger} aria-expanded={open} aria-haspopup="listbox" aria-controls={listId} onClick={() => setOpen((value) => !value)}>
       {branch ? <Avatar name={branch.name} /> : <AllIcon />}
       <span className={styles.label}><small>estás viendo</small><strong>{branch?.name ?? "Todas las sucursales"}</strong></span>
       <ChevronDown size={16} aria-hidden="true" />
@@ -46,8 +65,10 @@ export default function BranchPicker() {
         <motion.div key="dim" className={styles.dim} aria-hidden="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setOpen(false)} />
         <motion.div
           key="menu"
+          ref={menu}
           id={listId}
           className={styles.menu}
+          onKeyDown={moveFocus}
           role="listbox"
           aria-label="Qué sucursal ver"
           initial={reduceMotion ? false : { opacity: 0, y: -4 }}

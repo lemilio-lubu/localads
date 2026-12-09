@@ -11,6 +11,10 @@ export type CompanyView = {
   name: string;
   /* El correo con el que entra la persona de la empresa; null si no tiene. */
   accessUsername: string | null;
+  /* Si quien consulta alcanza todas sus sucursales. Un gestor con solo
+     algunas la ve, pero no cambia su nombre, su acceso ni su contraseña:
+     eso afecta también a las sucursales de otra cartera. */
+  manageable: boolean;
   createdAt: string;
   /* Las que alcanza quien consulta, la más antigua primero. */
   branches: AdminClientView[];

@@ -46,7 +46,7 @@ export class UnhandledErrorFilter implements ExceptionFilter {
     }
 
     if (error instanceof ApplicationError) {
-      response.status(error.status).json({ statusCode: error.status, code: error.code, message: error.message });
+      response.status(error.status).json({ statusCode: error.status, code: error.code, message: error.message, ...(error.details && { details: error.details }) });
       return;
     }
 
