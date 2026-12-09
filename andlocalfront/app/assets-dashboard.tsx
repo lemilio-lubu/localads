@@ -9,7 +9,7 @@ import LoadError from "./components/molecules/load-error";
 import { usePlatformUpdates } from "./lib/use-platform-updates";
 import type { AccountType, AdvertisingPlatform } from "./design-system/types";
 import { getMyWallet, getRechargeContext, type PautaResponse, type RechargeContext, type RechargePlatform } from "./lib/recharges-api";
-import { useBranch, useBranchHref } from "./lib/branch-selection";
+import { takeOpenOnArrival, useBranch, useBranchHref } from "./lib/branch-selection";
 import AllBranchesAssets from "./features/branches/all-branches-assets";
 import { formatAmount } from "./lib/format";
 import styles from "./assets-dashboard.module.css";
@@ -60,7 +60,7 @@ function BranchAssets({ accountType, clientId }: { accountType: AccountType; cli
   const observeDeck = useCallback((element: HTMLElement | null) => { if (!element) return; const observer = new ResizeObserver(() => setMetrics(readMetrics(element))); observer.observe(element); return () => observer.disconnect(); }, []);
   function retry() { setLoading(true); setError(""); setReloadToken((token) => token + 1); }
 
-  useEffect(() => { let active = true; void getRechargeContext(clientId).then((value) => { if (active) setContext(value); }).catch(() => undefined); getMyWallet(clientId).then((wallet) => { if (active) { setPautas(wallet.pautas); setTotal(wallet.balanceTotal); setPendingTotal(wallet.pendingTotal); setError(""); setSelected((current) => wallet.pautas.some((pauta) => pauta.id === current && pauta.status === "ACTIVE") ? current : null); } }).catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : "No fue posible cargar tus activos"); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [clientId, revision, reloadToken]);
+  useEffect(() => { let active = true; void getRechargeContext(clientId).then((value) => { if (active) setContext(value); }).catch(() => undefined); getMyWallet(clientId).then((wallet) => { if (active) { setPautas(wallet.pautas); setTotal(wallet.balanceTotal); setPendingTotal(wallet.pendingTotal); setError(""); const arrival = takeOpenOnArrival(); setSelected((current) => { const wanted = arrival ?? current; return wallet.pautas.some((pauta) => pauta.id === wanted && pauta.status === "ACTIVE") ? wanted : null; }); } }).catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : "No fue posible cargar tus activos"); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [clientId, revision, reloadToken]);
   const visible = pautas.filter((pauta) => pauta.status === "ACTIVE");
   /* Como en una billetera real, solo aparecen las tarjetas contratadas: las
      plataformas sin pauta activa no se pintan. Para activarlas está el enlace

@@ -41,3 +41,14 @@ export function useBranchHref() {
   const clientId = selection && selection.branches.length > 1 ? selection.branch?.clientId : undefined;
   return (path: string) => clientId ? `${path}${path.includes("?") ? "&" : "?"}${branchParam}=${encodeURIComponent(clientId)}` : path;
 }
+
+/* Desde «Todas las sucursales», pulsar una plataforma de una sucursal lleva
+   a esa sucursal con la tarjeta de esa plataforma ya abierta. El mazo de la
+   sucursal lo recoge una sola vez al cargar. */
+const OPEN_ON_ARRIVAL = "activos-abrir-pauta";
+export function openOnArrival(pautaId: string) { sessionStorage.setItem(OPEN_ON_ARRIVAL, pautaId); }
+export function takeOpenOnArrival(): string | null {
+  const pautaId = sessionStorage.getItem(OPEN_ON_ARRIVAL);
+  sessionStorage.removeItem(OPEN_ON_ARRIVAL);
+  return pautaId;
+}

@@ -42,14 +42,20 @@
 .balance .pending { font-size: var(--font-size-caption); line-height: 16px; opacity: .88; }
 .more { top: 136px; right: var(--space-6); left: var(--space-6); display: grid; gap: 14px; pointer-events: auto; }
 .platforms { display: flex; flex-wrap: wrap; gap: var(--space-1); }
-.platforms > span { display: inline-flex; height: var(--space-4); align-items: center; gap: 6px; border-radius: var(--radius-pill); background: rgb(255 255 255 / 16%); padding: 0 12px 0 var(--space-half); font-size: var(--font-size-caption); }
+.platforms > span, .platforms > button { display: inline-flex; border: 0; color: inherit; font: inherit; height: var(--space-4); align-items: center; gap: 6px; border-radius: var(--radius-pill); background: rgb(255 255 255 / 16%); padding: 0 12px 0 var(--space-half); font-size: var(--font-size-caption); }
+/* Cada plataforma se puede pulsar: lleva a su tarjeta en esa sucursal. */
+.platforms > button { flex: none; white-space: nowrap; text-align: start; cursor: pointer; transition: background-color var(--duration-ui) ease, box-shadow var(--duration-ui) ease; }
+.platforms > button:focus-visible { outline: 2px solid rgb(var(--color-branch-edge) / 80%); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .platforms > button:hover { background: rgb(255 255 255 / 24%); box-shadow: inset 0 0 0 1px rgb(var(--color-branch-edge) / 45%); } }
 .platforms i { display: grid; width: 24px; height: 24px; place-items: center; border-radius: 50%; background: var(--color-surface-raised); }
 .credit { margin: 0; color: rgb(255 255 255 / 82%); font-size: var(--font-size-caption); }
 .credit b { color: var(--color-text-on-fill); }
 /* Igual que «recarga ahora» del total: mismo ancho, alto y estados. */
-.go { justify-self: start; display: grid; width: 168px; height: var(--button-height); place-items: center; border: 0; border-radius: var(--radius-pill); background: var(--color-surface-raised); padding: 0; color: var(--color-dark); font: inherit; font-size: var(--font-size-caption); font-weight: var(--font-weight-bold); cursor: pointer; transition: color var(--duration-ui) ease, background-color var(--duration-ui) ease; }
-.go:active { background: var(--color-border-strong); }
-.go:focus-visible { outline: 3px solid rgb(255 255 255 / 55%); outline-offset: 4px; }
+/* Enlace discreto en plata: la acción fuerte de la vista es «recarga ahora». */
+.go { justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-height: var(--space-4); border: 0; background: none; padding: 0; color: rgb(var(--color-branch-edge) / 92%); font: inherit; font-size: var(--font-size-caption); letter-spacing: .3px; text-decoration: underline; text-decoration-color: rgb(var(--color-branch-edge) / 40%); text-underline-offset: 4px; cursor: pointer; transition: color var(--duration-ui) ease, text-decoration-color var(--duration-ui) ease; }
+.go span { transition: transform var(--duration-ui) ease; }
+.go:active { color: var(--color-branch-text); }
+.go:focus-visible { border-radius: 4px; outline: 2px solid rgb(var(--color-branch-edge) / 80%); outline-offset: 4px; }
 /* Con una abierta, las demás quedan como franjas de 40: solo el nombre. */
 .deck[data-has-selection="true"] .card:not([data-selected="true"]) .who { top: 6px; gap: 10px; }
 .deck[data-has-selection="true"] .card:not([data-selected="true"]) .who > span:first-child { --avatar-size: 28px; font-size: 10px; }
@@ -59,7 +65,7 @@
 .late { color: var(--color-danger-on-fill); }
 /* Enlace de texto dentro del total: sin la píldora del botón «recarga ahora». */
 .deck .invoices { display: inline; width: auto; height: auto; margin: 0; background: none; color: var(--color-text-on-fill); font-size: inherit; font-weight: var(--font-weight-regular); text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
-@media (hover: hover) and (pointer: fine) { .card:not([data-selected="true"]):hover { box-shadow: var(--shadow-deck-card), inset 0 1px 0 rgb(var(--color-branch-edge) / 70%), inset 0 0 0 1px rgb(var(--color-branch-edge) / 60%); } .go:hover { background: var(--color-surface-hover); } }
+@media (hover: hover) and (pointer: fine) { .card:not([data-selected="true"]):hover { box-shadow: var(--shadow-deck-card), inset 0 1px 0 rgb(var(--color-branch-edge) / 70%), inset 0 0 0 1px rgb(var(--color-branch-edge) / 60%); } .go:hover { color: var(--color-branch-text); text-decoration-color: currentColor; } .go:hover span { transform: translateX(3px); } }
 
 @media (max-width: 560px) {
   .card { border-radius: var(--radius-control); }
@@ -80,7 +86,8 @@
   .balance strong { font-size: var(--font-size-card-title); line-height: var(--space-3); }
   /* Abierta mide 192 a la vista (208 menos lo que tapa la franja): el
      botón termina a 16 de ella, el mismo aire que hay sobre la tarjeta. */
-  .more { top: 70px; right: var(--space-2); left: var(--space-2); gap: var(--space-1); }
+  /* Deja sitio a un nombre de dos líneas y su tipo encima. */
+  .more { top: 88px; right: var(--space-2); left: var(--space-2); gap: var(--space-1); }
   .go { margin-top: var(--space-half); }
   /* Una sola línea: en dos, «ver sus tarjetas» bajaba bajo la franja de
      la sucursal siguiente. El total de la línea se ve en «ver sus tarjetas». */
@@ -90,12 +97,12 @@
      siguiente sucursal tapa «ver sus tarjetas». */
   .platforms { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
   .platforms::-webkit-scrollbar { display: none; }
-  .platforms > span { flex: none; height: 26px; }
+  .platforms > span, .platforms > button { flex: none; height: 26px; }
   .platforms i { width: 20px; height: 20px; }
-  .go { width: var(--space-15); font-size: var(--font-size-micro); }
+  .go { font-size: var(--font-size-micro); }
 }
 
-@media (prefers-reduced-motion: reduce) { .go { transition-duration: 0ms; } }
+@media (prefers-reduced-motion: reduce) { .go, .go span, .platforms > button { transition-duration: 0ms; } }
 
 /* Movimiento solo para quien no pidió reducirlo. */
 @media (prefers-reduced-motion: no-preference) {

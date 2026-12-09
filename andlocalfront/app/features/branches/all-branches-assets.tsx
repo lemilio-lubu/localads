@@ -6,7 +6,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import Avatar from "../../components/atoms/avatar";
 import LoadError from "../../components/molecules/load-error";
-import { branchParam, useBranch } from "../../lib/branch-selection";
+import { branchParam, openOnArrival, useBranch } from "../../lib/branch-selection";
 import { formatAmount } from "../../lib/format";
 import { getMyPayablePayments, getMyWallet, getRechargeContext, type Branch, type PayablePayment, type RechargeContext, type RechargePlatform, type WalletResponse } from "../../lib/recharges-api";
 import { usePlatformUpdates } from "../../lib/use-platform-updates";
@@ -36,7 +36,8 @@ const cents = (values: number[]) => values.reduce((sum, value) => sum + Math.rou
 /* «Tus activos» con «Todas las sucursales»: el mismo mazo de la billetera,
    con una tarjeta por sucursal en vez de por plataforma, y la del total con
    lo de todas y lo que queda por pagar. Tocar una la abre (sus plataformas y
-   su crédito); «ver sus tarjetas» la elige en el filtro. El crédito no se
+   su crédito); cada plataforma lleva a su tarjeta en esa sucursal y «ver
+   detalle» la elige en el filtro. El crédito no se
    suma: es de cada sucursal. */
 /* En el celular, el hueco que el nombre deja libre a la derecha para el
    saldo: lo que ocupa el importe (unos 10,5px por carácter a ese tamaño),
@@ -143,11 +144,11 @@ export default function AllBranchesAssets() {
           {open && <span className={styles.more}>
             <span className={styles.platforms}>
               {active.length
-                ? active.map((pauta) => <span key={pauta.id}><i><Image src={platformIcon[pauta.platform].src} alt="" width={14} height={14} /></i>{platformIcon[pauta.platform].label} {formatAmount(pauta.currentBalance)}</span>)
+                ? active.map((pauta) => <button type="button" key={pauta.id} aria-label={`Ver ${platformIcon[pauta.platform].label} de ${branch.name}`} onClick={() => { openOnArrival(pauta.id); select(branch.clientId); }}><i><Image src={platformIcon[pauta.platform].src} alt="" width={14} height={14} /></i>{platformIcon[pauta.platform].label} {formatAmount(pauta.currentBalance)}</button>)
                 : <span>sin pautas activas</span>}
             </span>
             <p className={styles.credit}>{credit ? <>crédito disponible <b>{formatAmount(credit.creditAvailable)}</b><span className={styles.limit}> de {formatAmount(credit.creditLimit)}</span> · {credit.creditDays} días</> : "pagas antes de cada recarga"}</p>
-            <button type="button" className={styles.go} onClick={() => select(branch.clientId)}>ver sus tarjetas</button>
+            <button type="button" className={styles.go} onClick={() => select(branch.clientId)}>ver detalle de {branch.name} <span aria-hidden="true">→</span></button>
           </span>}
         </motion.div>;
       })}
