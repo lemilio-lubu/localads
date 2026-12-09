@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { InvoiceAuthorizationRequest, InvoiceIssuance } from "../../application/ports/invoice-issuer.ports";
 import { MonetaryAmount } from "../../domain/value-objects/monetary-amount";
-import { SimulatedInvoiceIssuer } from "./simulated-invoice-issuer";
+import { SIMULATED_CREDIT_TERM_DAYS, SimulatedInvoiceIssuer } from "./simulated-invoice-issuer";
 
 const money = (value: string) => MonetaryAmount.fromMajorUnits(value);
 const request: InvoiceAuthorizationRequest = {
@@ -57,5 +57,10 @@ describe("emisor de facturas simulado", () => {
     expect(text.slice(start, start + 4)).toBe("xref");
     const offsets = [...text.slice(start).matchAll(/^(\d{10}) 00000 n $/gm)].map((match) => Number(match[1]));
     offsets.forEach((offset, index) => expect(text.slice(offset).startsWith(`${index + 1} 0 obj`)).toBe(true));
+  });
+
+  it("ofrece plazos de pago de prueba para elegir los días de crédito", async () => {
+    await expect(issuer.creditTermDays()).resolves.toEqual(SIMULATED_CREDIT_TERM_DAYS);
+    expect(SIMULATED_CREDIT_TERM_DAYS).toEqual([15, 30, 45, 60]);
   });
 });

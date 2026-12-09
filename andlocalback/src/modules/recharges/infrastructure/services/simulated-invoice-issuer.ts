@@ -32,7 +32,16 @@ export class SimulatedInvoiceIssuer implements InvoiceIssuer {
   async document(request: InvoiceAuthorizationRequest, authorization: InvoiceAuthorization): Promise<InvoiceDocument> {
     return renderInvoicePdf(request, authorization, { test: true, provider: null });
   }
+
+  /* Plazos de pago de prueba, como los que habría creados en Migo: así en
+     desarrollo «días de crédito» es la misma lista que en producción y no la
+     caja manual de cuando Migo no responde. */
+  async creditTermDays(): Promise<readonly number[]> {
+    return SIMULATED_CREDIT_TERM_DAYS;
+  }
 }
+
+export const SIMULATED_CREDIT_TERM_DAYS: readonly number[] = [15, 30, 45, 60];
 
 /** Sin emisor configurado: las facturas quedan pendientes de autorizar. */
 export class DisabledInvoiceIssuer implements InvoiceIssuer {
