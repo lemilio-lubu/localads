@@ -7,6 +7,7 @@ import { AccountType, AdvertisingPlatform } from "../src/modules/recharges/domai
 import { TransactionDetailStatus, TransactionRechargeStatus } from "../src/modules/recharges/domain/model/domain-status";
 import { freezeBillingRecipient } from "../src/modules/recharges/infrastructure/persistence/billing-snapshot";
 import { PrismaInvoiceAuthorizationRepository } from "../src/modules/recharges/infrastructure/persistence/prisma-invoice-authorization.repository";
+import { PrismaPhase7QueryRepository } from "../src/modules/recharges/infrastructure/persistence/prisma-phase7-query.repository";
 import { createTestDatabase } from "./support/postgres-test-database";
 import { testPrismaClient } from "./support/prisma-client";
 
@@ -139,5 +140,20 @@ describe("libreta de facturación en la base de datos", () => {
     expect(claim.kind === "CLAIMED" && claim.request.customer).toEqual({
       name: "Andes Trading S.A.", ruc: "1792233445001", email: "contabilidad@andes.ec", address: null, phone: "0991234567",
     });
+  });
+
+  it("el detalle de la recarga dice a quién se facturó y si fueron otros datos, para el cliente y para el equipo", async () => {
+    const queries = new PrismaPhase7QueryRepository(prisma as PrismaService);
+    const other = await queries.findTransactionDetailByClient({ transactionId: "book-tx", clientIds: ["book-north"] });
+    expect(other?.billedTo).toEqual({ name: "Andes Trading S.A.", idType: "RUC", idNumber: "1792233445001", email: "contabilidad@andes.ec", address: null, phone: "0991234567", branch: null, otherData: true });
+    expect((await queries.findTransactionDetail("book-tx"))?.billedTo).toEqual(other?.billedTo);
+    expect(await queries.findTransactionDetailByClient({ transactionId: "book-tx", clientIds: ["book-solo"] })).toBeNull();
+    expect(await queries.findTransactionDetail("book-tx", "gestor-ajeno")).toBeNull();
+
+    await prisma.rechargeTransaction.update({ where: { id: "book-tx" }, data: await prisma.$transaction((database) => freezeBillingRecipient(database, "book-north", "own")) });
+    expect((await queries.findTransactionDetailByClient({ transactionId: "book-tx", clientIds: ["book-north"] }))?.billedTo).toMatchObject({ name: "Bogati S.A.", branch: "Norte Cambiado", otherData: false });
+
+    await prisma.rechargeTransaction.update({ where: { id: "book-tx" }, data: { billingName: null, billingIdType: null, billingId: null, billingEmail: null, billingProfileId: null, billingBranch: null } });
+    expect((await queries.findTransactionDetail("book-tx"))?.billedTo).toBeNull();
   });
 });

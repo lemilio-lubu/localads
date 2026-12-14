@@ -19,6 +19,7 @@ import FileViewer, { type ViewerFile } from "../../components/organisms/file-vie
 import { paymentStatusTone, rechargeStatusTone, verificationStatusTone } from "../../lib/status-tone";
 import { paymentVerificationMessage, pendingInvoiceLabel, platformList, rechargeMessage, rechargeSteps } from "../../lib/transaction-progress";
 import Button from "../../components/atoms/button";
+import BilledTo from "../../components/molecules/billed-to";
 import { platformLogo } from "../../lib/platform-logos";
 
 const icons: Record<AdvertisingPlatform, string> = { meta: platformLogo("meta"), google: platformLogo("google"), tiktok: platformLogo("tiktok") };
@@ -99,6 +100,7 @@ export default function InvoiceDetailModal({ transaction, onClose, onReceiptUplo
           <div><dt>Inversión</dt><dd>{formatAmountOr(transaction.pautaAmount)}</dd></div><div><dt>Total</dt><dd>{formatAmountOr(transaction.totalAmount)}</dd></div>
           {transaction.payment?.dueDate && <div><dt>Vencimiento</dt><dd>{formatDateTimeOr(transaction.payment.dueDate)}</dd></div>}
         </dl>
+        {transaction.billedTo && <BilledTo billedTo={transaction.billedTo} className={styles.billedTo} />}
         {forClient && progressMessage && <section className={styles.progress} aria-labelledby="recharge-progress-title">
           <strong id="recharge-progress-title">Avance de la recarga</strong>
           {steps && <ol>{steps.map((step, index) => <li key={step.label} data-reached={step.reached} aria-current={step.reached && !steps[index + 1]?.reached ? "step" : undefined}>{step.label}</li>)}</ol>}

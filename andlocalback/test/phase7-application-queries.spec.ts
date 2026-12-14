@@ -56,6 +56,7 @@ const detail: ClientTransactionDetailView = {
     pautaSubtotal: 100, isdAmount: 5, agencyFeeAmount: 10, vatBaseAmount: 115, vatAmount: 17.25,
     totalAmount: 132.25, documentUrl: null, fiscalNumber: null },
   verification: { status: VerificationStatus.UNDER_REVIEW, reviewReason: "Validar referencia", updatedAt: "2026-09-10T00:15:00.000Z" },
+  billedTo: { name: "Cliente S.A.", idType: "RUC", idNumber: "1790011674001", email: "f@cliente.ec", address: null, phone: null, branch: null, otherData: false },
 };
 
 const page: PageResult<TransactionListItemView> = { items: [listItem], page: 1, pageSize: 20, totalItems: 1, totalPages: 1 };

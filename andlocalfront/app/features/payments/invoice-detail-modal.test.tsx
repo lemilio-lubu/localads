@@ -28,7 +28,7 @@ function transaction(overrides: Partial<ClientTransactionDetail> = {}, payment: 
     pautaAmount: 50, isdAmount: 2.5, agencyFeeAmount: 5, vatBaseAmount: 57.5, vatAmount: 8.63, totalAmount: 66.13, isdRate: 0.05, agencyFeeRate: 0.1, vatRate: 0.15,
     completedAt: null, createdAt: "2026-12-10T15:00:00.000Z", details: [detail()],
     payment: payment === null ? null : { id: "pay1", status: "PENDING", expectedAmount: 66.13, confirmedAmount: null, dueDate: null, confirmedAt: null, createdAt: "2026-12-10T15:00:00.000Z", receipts: [], ...payment },
-    verification: null, invoice: null,
+    verification: null, billedTo: null, invoice: null,
     ...overrides,
   };
 }
@@ -72,6 +72,16 @@ describe("InvoiceDetailModal: el resumen de la recarga", () => {
     expect(plain(screen.getByText(/^Comisión:/).textContent)).toBe("Comisión: US$ 5,00");
     expect(plain(screen.getByText(/^IVA:/).textContent)).toBe("IVA: US$ 8,63");
     await screen.findByText(/Aún no hay una cuenta de pago/);
+  });
+
+  it("dice a quién se facturó, para el cliente y para el equipo; sin copia no muestra el bloque", () => {
+    const billedTo = { name: "Andes Trading S.A.", idType: "RUC" as const, idNumber: "1792233445001", email: "pagos@andes.ec", address: null, phone: null, branch: null, otherData: true };
+    const { rerender } = setup(transaction({ billedTo }));
+    expect(screen.getByRole("region", { name: "Facturado a" })).toHaveTextContent("Andes Trading S.A.otros datosRUC 1792233445001 · pagos@andes.ec");
+    rerender(<InvoiceDetailModal transaction={transaction({ billedTo })} onClose={vi.fn()} audience="team" />);
+    expect(screen.getByRole("region", { name: "Facturado a" })).toHaveTextContent("otros datos");
+    rerender(<InvoiceDetailModal transaction={transaction()} onClose={vi.fn()} />);
+    expect(screen.queryByRole("region", { name: "Facturado a" })).not.toBeInTheDocument();
   });
 
   it("pospago con vencimiento lo dice", async () => {

@@ -1,4 +1,5 @@
 import { resolveInternalNames } from "./internal-user-names";
+import { billingSnapshotSelect, frozenBillingRecipient } from "./billing-snapshot";
 import { clientOwnershipWhere, receiptOwnershipWhere } from "../../../../common/access/manager-scope";
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "../../../../database/prisma-client";
@@ -7,6 +8,7 @@ import { containsIgnoringCase, containsPattern, idsMatchingText } from "../../..
 import { AWAITING_RECEIPT_STATUSES } from "../../domain/policies/receipt-allocation.policy";
 import {
   AdminTransactionDetailView,
+  BilledToView,
   AdminTransactionFilters,
   AdminTransactionPage,
   ClientPaymentFilters,
@@ -91,6 +93,8 @@ const clientDetailSelect = {
     },
   },
   invoice: true,
+  ...billingSnapshotSelect,
+  billingProfileId: true,
 } satisfies Prisma.RechargeTransactionSelect;
 
 const adminDetailSelect = {
@@ -537,7 +541,13 @@ function toClientDetail(record: ClientDetailRecord): ClientTransactionDetailView
     payment: record.payment ? toPayment(record.payment) : null,
     invoice: record.invoice ? toInvoice(record.invoice) : null,
     verification: latestVerification(record.payment),
+    billedTo: billedToOf(record),
   };
+}
+
+function billedToOf(record: ClientDetailRecord): BilledToView | null {
+  const recipient = frozenBillingRecipient(record);
+  return recipient ? { ...recipient, otherData: record.billingProfileId !== null } : null;
 }
 
 function toAdminDetail(record: AdminDetailRecord, verifications: readonly VerificationAdminRecord[]): AdminTransactionDetailView {

@@ -1,3 +1,4 @@
+import type { BillingRecipient } from "../../domain/value-objects/billing-recipient";
 import {
   InvoiceStatus,
   PautaStatus,
@@ -162,7 +163,10 @@ export type ClientTransactionDetailView = Readonly<{
     reviewReason: string | null;
     updatedAt: string;
   }> | null;
+  billedTo: BilledToView | null;
 }>;
+
+export type BilledToView = BillingRecipient & Readonly<{ otherData: boolean }>;
 
 export type OcrResultAdminView = Readonly<{
   id: string;
