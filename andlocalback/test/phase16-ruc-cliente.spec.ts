@@ -130,6 +130,20 @@ describe("Fase 16 - RUC contra la base", () => {
     await expect(clients.update(other.id, { ruc })).rejects.toMatchObject({ code: "CLIENT_RUC_EXISTS", status: 409 });
   });
 
+  /* Fronteras de la regla de identidad (client-identity.ts): el propio
+     cliente no cuenta como otro dueño, y el correo se compara sin mayúsculas. */
+  it("editar un cliente conservando su RUC y su correo no choca consigo mismo", async () => {
+    const input = profile(validRuc());
+    const created = await clients.create(input, credentials(), null);
+    await expect(clients.update(created.id, { ruc: input.ruc, email: input.email, name: "Renombrado" })).resolves.toMatchObject({ ruc: input.ruc, name: "Renombrado" });
+  });
+
+  it("un correo ya usado choca aunque llegue en mayúsculas", async () => {
+    const input = profile(validRuc());
+    await clients.create(input, credentials(), null);
+    await expect(clients.create({ ...profile(validRuc()), email: input.email.toUpperCase() }, credentials(), null)).rejects.toMatchObject({ code: "CLIENT_EMAIL_EXISTS", status: 409 });
+  });
+
   it("al cambiar el correo, el usuario de acceso lo sigue; si ya es de otro, responde USERNAME_TAKEN", async () => {
     const input = profile(validRuc());
     const created = await clients.create(input, { username: input.email, passwordHash: "scrypt$s$h" }, null);
