@@ -3,11 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import ProfileMenu from "./profile-menu";
 
-/* El menú entra y sale con motion: al cerrar se espera a que termine la
-   salida (waitFor) en vez de contar milisegundos. */
-
-/* motion lee «prefers-reduced-motion» una sola vez por archivo y luego escucha
-   sus cambios: se le da una consulta propia que la prueba puede cambiar. */
 const reducedMotionQuery = { matches: false, media: "(prefers-reduced-motion)", listeners: [] as (() => void)[], addEventListener(_: string, listener: () => void) { this.listeners.push(listener); }, removeEventListener() {} };
 const originalMatchMedia = window.matchMedia;
 beforeAll(() => {
@@ -67,7 +62,6 @@ describe("ProfileMenu", () => {
   });
 
   it("elegir un enlace cierra el menú", async () => {
-    /* jsdom no navega: se evita el aviso de «navegación no implementada». */
     const stop = (event: MouseEvent) => event.preventDefault();
     document.addEventListener("click", stop);
     render(<ProfileMenu onLogout={vi.fn()} userName="Ana" links={links} />);

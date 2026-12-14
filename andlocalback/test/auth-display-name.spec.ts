@@ -41,8 +41,6 @@ describe("nombre que se muestra al entrar", () => {
     expect(await auth.displayName(staff)).toBe("gestor");
   });
 
-  /* Multicuenta: la persona de una empresa entra a todas sus sucursales; al
-     pie no puede salir la primera, que se leía como la elegida. */
   it("en una empresa se muestra la empresa, no la sucursal del token", async () => {
     expect(await service({ id: "client-1", name: "Bogati Norte", status: "ACTIVE", group: { name: "Bogati S.A." } } as never).auth.displayName(client)).toBe("Bogati S.A.");
   });

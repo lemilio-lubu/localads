@@ -13,12 +13,6 @@ export type BusinessEvent =
   | Readonly<{ type: "activation.approved"; requestId: string; clientId: string; platform: string; actorUserId: string | null }>
   | Readonly<{ type: "activation.rejected"; requestId: string; clientId: string; platform: string; reason: string; actorUserId: string | null }>
   | Readonly<{ type: "recharge.postpaid_requested"; transactionId: string }>
-  /* Hechos de una transferencia (un comprobante), que puede pagar varias
-     recargas pospago: un solo hecho por transferencia. paymentCount: cuántos
-     pagos cubre. El OCR terminó y el comprobante espera una decisión;
-     ocrFailed: no se pudo leer y hay que revisarlo a mano. clientIds: las
-     sucursales de los pagos, si son varias de una empresa (multicuenta);
-     sin él, todos son de clientId. */
   | Readonly<{ type: "payment.review_required"; clientId: string; clientIds?: readonly string[]; verificationId: string; paymentCount: number; ocrFailed: boolean }>
   | Readonly<{ type: "payment.approved"; clientId: string; clientIds?: readonly string[]; verificationId: string; paymentCount: number; accountType: string; actorUserId: string | null }>
   | Readonly<{ type: "payment.rejected"; clientId: string; clientIds?: readonly string[]; verificationId: string; paymentCount: number; reason: string; actorUserId: string | null }>

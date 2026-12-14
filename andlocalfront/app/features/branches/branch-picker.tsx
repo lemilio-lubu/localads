@@ -11,10 +11,6 @@ import styles from "./branch-picker.module.css";
 
 const typeLabel = (branch: Branch) => branch.accountType === "POSTPAGO" ? "pospago" : "prepago";
 
-/* Enfoca una opción sin mover la página: el selector vive en la cabecera
-   fija, y un focus() normal puede hacer que el navegador desplace la página
-   para enseñarla. Si la lista tiene scroll propio (la hoja del celular), es
-   ella la que se desplaza hasta la opción. */
 function reveal(list: HTMLElement | null, option: HTMLElement | null | undefined) {
   if (!option) return;
   option.focus({ preventScroll: true });
@@ -24,10 +20,6 @@ function reveal(list: HTMLElement | null, option: HTMLElement | null | undefined
   else if (top + option.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = top + option.offsetHeight - list.clientHeight;
 }
 
-/* El filtro de sucursal de la cabecera: dice siempre qué se está viendo.
-   «Todas las sucursales» va primero. En escritorio abre un menú bajo el
-   botón; en el móvil, una lista que sube desde abajo (lo decide el CSS).
-   Quien tiene una sola sucursal no lo ve. */
 export default function BranchPicker() {
   const { branches, branch, select } = useBranch();
   const [open, setOpen] = useState(false);
@@ -39,8 +31,6 @@ export default function BranchPicker() {
 
   useEffect(() => {
     if (!open) return;
-    /* Al abrir, el foco entra en la opción elegida: desde ahí se mueve con
-       las flechas. */
     const frame = requestAnimationFrame(() => reveal(menu.current, menu.current?.querySelector<HTMLElement>("[aria-selected='true']")));
     const close = (event: PointerEvent) => { if (!area.current?.contains(event.target as Node)) setOpen(false); };
     const escape = (event: KeyboardEvent) => {
@@ -53,11 +43,9 @@ export default function BranchPicker() {
     return () => { cancelAnimationFrame(frame); document.removeEventListener("pointerdown", close); document.removeEventListener("keydown", escape); };
   }, [open]);
 
-  /* Flechas, Inicio y Fin recorren las opciones, como en cualquier lista. */
   function moveFocus(event: ReactKeyboardEvent<HTMLDivElement>) {
     const options = [...(menu.current?.querySelectorAll<HTMLElement>("[role='option']") ?? [])];
     const current = options.indexOf(document.activeElement as HTMLElement);
-    /* Sin foco en una opción, hacia abajo va a la primera y hacia arriba a la última. */
     const next = { ArrowDown: current < 0 ? 0 : current + 1, ArrowUp: current < 0 ? -1 : current - 1, Home: 0, End: options.length - 1 }[event.key];
     if (next === undefined || !options.length) return;
     event.preventDefault();
@@ -101,7 +89,6 @@ export default function BranchPicker() {
   </div>;
 }
 
-/* «Todas» no lleva iniciales: con «Bogati S.A.» saldría «BS», como Bogati Sur. */
 function AllIcon() {
   return <span className={styles.allIcon} aria-hidden="true"><Layers size={18} /></span>;
 }

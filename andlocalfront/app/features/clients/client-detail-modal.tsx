@@ -16,8 +16,6 @@ import type { TransactionListItem } from "../../lib/recharges-api";
 import styles from "./client-detail-modal.module.css";
 import { platformLogo } from "../../lib/platform-logos";
 
-/* branches: las sucursales de su empresa, para saltar entre ellas sin cerrar
-   la ficha. Cada una sigue siendo su propia cuenta. */
 type Props = { client: AdminClient | null; branches?: AdminClient[]; onSelect?: (client: AdminClient) => void; onClose: () => void };
 const platformOrder: AdminPlatform[] = ["META", "GOOGLE", "TIKTOK"];
 /* Logo de cada plataforma en su disco blanco, como en las pastillas de
@@ -39,8 +37,6 @@ function monthsSince(first: string) {
 
 function cycleStep(item?: TransactionListItem) { if (!item) return 0; if (item.rechargeStatus === "COMPLETED") return 4; if (item.rechargeStatus === "PROCESSING") return 3; if (item.rechargeStatus === "APPROVED") return 2; return 1; }
 
-/* El marco de la ficha se queda al saltar entre sucursales: solo el
-   contenido se vuelve a montar (y a consultar) con la sucursal nueva. */
 export default function ClientDetailModal({ client, branches = [], onSelect, onClose }: Props) {
   if (!client) return null;
   return <ModalShell open labelledBy="client-detail-title" className={styles.modal} onClose={onClose}>

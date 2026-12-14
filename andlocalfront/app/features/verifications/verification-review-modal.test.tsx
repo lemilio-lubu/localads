@@ -7,10 +7,6 @@ import { authenticatedFetch, openAuthenticatedFile } from "../../lib/auth-api";
 import { getPaymentAccount, type PaymentAccount } from "../../lib/payment-account-api";
 import VerificationReviewModal from "./verification-review-modal";
 
-/* La revisión de una transferencia. Se sustituyen los puertos: el
-   comprobante se pide con sesión (authenticatedFetch / openAuthenticatedFile)
-   y la cuenta de cobro. Las decisiones las ejecuta la pantalla: aquí se
-   comprueba con qué se llaman onApprove/onReject y qué pasa según respondan. */
 vi.mock("../../lib/auth-api", () => ({ authenticatedFetch: vi.fn(), openAuthenticatedFile: vi.fn() }));
 vi.mock("../../lib/payment-account-api", async (importOriginal) => ({ ...(await importOriginal<typeof import("../../lib/payment-account-api")>()), getPaymentAccount: vi.fn() }));
 
@@ -96,8 +92,6 @@ describe("VerificationReviewModal: el comprobante", () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:comprobante");
   });
 
-  /* Regresión: si la revisión se cerraba mientras el comprobante aún llegaba,
-     la URL del blob se creaba después de la limpieza y nunca se liberaba. */
   it("si se cierra antes de cargar, no deja ninguna URL de blob sin liberar", async () => {
     let answer: (response: Response) => void = () => undefined;
     vi.mocked(authenticatedFetch).mockReturnValue(new Promise((done) => { answer = done; }));

@@ -85,8 +85,6 @@ describe("PasswordForm: cambiar la contraseña", () => {
     expect(await screen.findByText("No fue posible cambiar la contraseña")).toBeInTheDocument();
   });
 
-  /* Regresión: desde el primer acceso se compara con la temporal y el aviso
-     hablaba de «la actual». */
   it("en el primer acceso, repetir la temporal avisa de que debe ser distinta de la temporal", async () => {
     setup("temporal");
     await fill(longPhrase, longPhrase);

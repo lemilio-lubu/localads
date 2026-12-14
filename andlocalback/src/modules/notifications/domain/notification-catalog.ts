@@ -14,18 +14,12 @@ import { BusinessEvent } from "../../../common/events/business-events";
    Los textos no llevan importes, RUC ni datos bancarios: el detalle se ve al
    abrir el aviso, ya autenticado. */
 
-/* Quien entra a la sucursal del hecho. accountType es el de esa sucursal;
-   branches, a cuántas entra en total (más de una: hay que decir cuál). */
 export type ClientUser = Readonly<{ userId: string; accountType: string | null; branches: number }>;
 
 /* Lo que el despachador resuelve antes de llamar al catálogo. */
 export type RecipientContext = Readonly<{
-  /* La sucursal del hecho; null si no es de un cliente o si es una
-     transferencia de varias sucursales. */
   clientId: string | null;
-  /* El cliente o, en una transferencia de varias sucursales, la empresa. */
   clientName: string;
-  /* Las sucursales que cubre una transferencia de varias; vacío si no. */
   branchNames?: readonly string[];
   clientUsers: readonly ClientUser[];
   managerId: string | null;
@@ -39,8 +33,6 @@ export type PlannedNotification = Readonly<{
   linkPath: string | null;
   entityType: string;
   entityId: string;
-  /* De qué sucursal es (solo los avisos al cliente) y, si quien lo recibe
-     entra a varias, su nombre para mostrarlo. */
   clientId: string | null;
   branchName: string | null;
 }>;
@@ -48,8 +40,6 @@ export type PlannedNotification = Readonly<{
 const platformNames: Record<string, string> = { META: "Meta", GOOGLE: "Google", TIKTOK: "TikTok" };
 const platformName = (platform: string) => platformNames[platform] ?? platform;
 
-/* Las pantallas del cliente cuelgan del tipo de la sucursal. Quien entra a
-   varias abre el aviso ya filtrado en la suya. */
 const clientBase = (user: ClientUser) => (user.accountType === "PREPAGO" ? "/prepago" : "/flex");
 const clientLink = (user: ClientUser, path: string, clientId: string | null) =>
   `${clientBase(user)}${path}${user.branches > 1 && clientId ? `?sucursal=${encodeURIComponent(clientId)}` : ""}`;
@@ -63,7 +53,6 @@ function dueSoonMessage(daysLeft: number): Message {
   return { title: daysLeft === 1 ? "Tu pago vence mañana" : `Tu pago vence en ${daysLeft} días`, body: "Págalo a tiempo para seguir recargando sin interrupciones." };
 }
 
-/* «Norte», «Norte y Sur», «Norte, Sur y Centro». */
 const joinNames = (names: readonly string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} y ${names[names.length - 1]}`);
 
 type PaymentEvent = Extract<BusinessEvent, { type: "payment.review_required" | "payment.approved" | "payment.rejected" }>;
@@ -78,13 +67,9 @@ const paymentTitle = (event: PaymentEvent, outcome: "aprobado" | "rechazado") =>
 const paymentEntity = (event: PaymentEvent) =>
   ("transactionId" in event ? { entityType: "transaction", entityId: event.transactionId } : { entityType: "verification", entityId: event.verificationId });
 
-/* Fuera de la campana (push y correo) no hay etiqueta aparte: la sucursal va
-   delante del título, «Migo Sur · Tu pago fue aprobado». */
 export const titleWithBranch = (notification: Readonly<{ title: string; branchName: string | null }>) =>
   notification.branchName ? `${notification.branchName} · ${notification.title}` : notification.title;
 
-/* Los avisos al equipo y los de seguridad no son de una sucursal: el texto
-   ya nombra al cliente. */
 const teamOnly = { clientId: null, branchName: null } as const;
 
 export function planNotifications(event: BusinessEvent, context: RecipientContext): PlannedNotification[] {
@@ -92,8 +77,6 @@ export function planNotifications(event: BusinessEvent, context: RecipientContex
   const toClient = (message: Message, path: string, entityType: string, entityId: string) =>
     context.clientUsers.map((user) => ({
       recipientUserId: user.userId, ...message, linkPath: clientLink(user, path, context.clientId), entityType, entityId,
-      /* Con varias sucursales, el aviso dice de cuál es; si es de varias a la vez
-         (una transferencia de la empresa), ya las nombra el texto. */
       clientId: context.clientId, branchName: user.branches > 1 && context.clientId !== null ? context.clientName : null,
     }));
   /* El responsable del cliente: su gestor o, si no tiene, los admins. */
@@ -193,7 +176,6 @@ export function planNotifications(event: BusinessEvent, context: RecipientContex
 export type EventSubject = Readonly<{ clientId: string; clientIds?: readonly string[] } | { transactionId: string } | { userId: string } | { system: true }>;
 
 export function subjectOf(event: BusinessEvent): EventSubject {
-  /* Una transferencia de varias sucursales es de todas ellas. */
   if ("clientIds" in event && event.clientIds && event.clientIds.length > 1) return { clientId: event.clientId, clientIds: event.clientIds };
   if ("clientId" in event) return { clientId: event.clientId };
   if ("transactionId" in event) return { transactionId: event.transactionId };

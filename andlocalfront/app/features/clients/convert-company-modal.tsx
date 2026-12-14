@@ -17,11 +17,8 @@ import styles from "./company-form-modal.module.css";
 
 type Props = { client: AdminClient; onClose: () => void; onConverted: (company: AdminCompany) => void };
 
-/* Para el cliente que ya existe y abre otra sucursal: pasa a ser la primera,
-   con todo lo suyo, y sigue entrando con su correo y su contraseña. */
 export default function ConvertCompanyModal({ client, onClose, onConverted }: Props) {
   const [name, setName] = useState(client.name);
-  /* Hasta ahora sus facturas salían con su nombre: es el punto de partida. */
   const [legalName, setLegalName] = useState(client.name);
   const [branchName, setBranchName] = useState(client.name);
   const [submitted, setSubmitted] = useState(false);

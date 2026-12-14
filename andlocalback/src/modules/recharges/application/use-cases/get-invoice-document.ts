@@ -1,7 +1,6 @@
 import { ApplicationError } from "../../../../common/errors/application.error";
 import { InvoiceAuthorizationPersistencePort, InvoiceIssuer } from "../ports/invoice-issuer.ports";
 
-/* clientIds: las sucursales del cliente que mira (vacío para el equipo). */
 export type InvoiceViewer = Readonly<{ userId: string; role: "ADMIN" | "GESTOR" | "CLIENT"; clientIds: readonly string[] }>;
 export type GetInvoiceDocumentCommand = Readonly<{ invoiceId: string; viewer: InvoiceViewer }>;
 export type InvoiceDocumentFile = Readonly<{ content: Uint8Array; mimeType: "application/pdf"; filename: string }>;

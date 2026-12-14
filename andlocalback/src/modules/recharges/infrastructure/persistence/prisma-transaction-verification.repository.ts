@@ -539,8 +539,6 @@ function toCoveredPayment(payment: {
   };
 }
 
-/* De quién es el hecho de una transferencia: su dueña y, si cubre varias
-   sucursales de una empresa, todas ellas. */
 function coveredClients(context: Readonly<{ receipt: Readonly<{ clientId: string }>; payments: readonly CoveredPayment[] }>) {
   const clientIds = [...new Set(context.payments.map((payment) => payment.transaction.clientId))];
   return clientIds.length > 1 ? { clientId: context.receipt.clientId, clientIds } : { clientId: context.receipt.clientId };

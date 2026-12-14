@@ -1,8 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createAttemptKeys, newIdempotencyKey } from "./idempotency";
 
-/* Una clave por intento: el reintento de la misma recarga reutiliza la clave
-   para que el servidor no cree una segunda. */
 describe("claves de idempotencia", () => {
   afterEach(() => vi.useRealTimers());
 

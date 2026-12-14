@@ -3,10 +3,6 @@ import type { AdminCompany } from "../app/lib/admin-companies-api";
 import type { AuthUser } from "../app/lib/auth-api";
 import type { TeamMember, TeamMemberDetail } from "../app/lib/team-api";
 
-/* Datos de ejemplo de clientes, empresas, equipo y cuenta propia, con la forma
-   real de la API. Cada prueba cambia solo lo que le importa. */
-
-/* RUC válidos: sociedad (tercer dígito 9) y persona natural (cédula válida). */
 export const rucSociedad = "1790011674001";
 export const rucPersona = "1710034065001";
 

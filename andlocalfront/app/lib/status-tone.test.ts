@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { activationStatusTone, invoiceStatusTone, paymentStatusTone, rechargeStatusTone, verificationStatusTone } from "./status-tone";
 
-/* «Aprobada» no pinta igual en todas partes: en una recarga falta acreditarla
-   (ámbar); en una verificación o una activación ya es un final (verde). */
 describe("color de cada estado", () => {
   it.each([
     ["COMPLETED", "success"], ["COMPLETADA", "success"],

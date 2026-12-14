@@ -5,8 +5,6 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { paymentGroup } from "../../../test/fixtures";
 import InvoicePicker from "./invoice-picker";
 
-/* Amplía invoice-picker.test.tsx con las ramas que le faltaban. Va en archivo
-   aparte porque «reducir movimiento» lo lee motion una sola vez por módulo. */
 beforeAll(() => {
   window.matchMedia = (query: string) => ({ matches: query.includes("reduce"), media: query, onchange: null, addListener: vi.fn(), removeListener: vi.fn(), addEventListener: vi.fn(), removeEventListener: vi.fn(), dispatchEvent: vi.fn() });
 });

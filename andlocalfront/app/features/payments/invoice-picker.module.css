@@ -1,6 +1,3 @@
-/* Flota bajo los círculos, alineado a su derecha (el de facturas queda
-   encima). Mismo aspecto que el menú de perfil: blanco translúcido, sombra
-   de menú y nace desde arriba a la derecha. */
 .menu { position: absolute; z-index: 20; top: calc(100% + var(--space-1)); right: 0; width: min(22rem, calc(100vw - 2 * var(--space-3))); padding: var(--space-1); border: 1px solid var(--color-border); border-radius: var(--radius-menu); background: rgb(255 255 255 / 96%); box-shadow: var(--shadow-popover); transform-origin: top right; backdrop-filter: blur(12px); }
 .heading { margin: 0; padding: var(--space-1) 12px var(--space-half); color: var(--color-text-muted); font-size: var(--font-size-caption); }
 .menu ul { display: grid; margin: 0; padding: 0; list-style: none; }
@@ -20,7 +17,6 @@
   .menu button:hover .chevron { transform: translateX(2px); }
 }
 
-/* En móvil los círculos van centrados: el menú se centra con ellos. */
 @media (max-width: 640px) {
   .menu { right: auto; left: 50%; margin-left: calc(min(22rem, calc(100vw - 2 * var(--space-3))) / -2); transform-origin: top center; }
 }

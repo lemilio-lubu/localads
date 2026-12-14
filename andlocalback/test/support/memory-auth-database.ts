@@ -39,8 +39,6 @@ export function memoryDatabase(users: Row[]) {
     refreshSession: table(sessions, true),
     client: { findUnique: vi.fn(async () => null) },
     account: { findUnique: vi.fn(async () => null) },
-    /* Membresías activas: una por usuario cliente con clientId, como deja la
-       migración. Devuelve la forma que lee client-access. */
     clientMembership: {
       findMany: vi.fn(async ({ where }: { where: { userId: string } }) => users
         .filter((user) => user.id === where.userId && user.role === "CLIENT" && user.clientId)

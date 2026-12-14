@@ -3,7 +3,6 @@ import { ClientPaymentGroupView, PageResult, Phase7QueryPort } from "../ports/ph
 import { assertDateRange, optionalDate, optionalText, pagination, requiredClientIds } from "./phase7-query.validation";
 
 export type GetMyPaymentsQuery = Readonly<{
-  /* Las sucursales que abarca: una, o todas las de la persona. */
   clientIds: readonly string[];
   page?: number;
   pageSize?: number;
@@ -13,8 +12,6 @@ export type GetMyPaymentsQuery = Readonly<{
   dateTo?: Date | string;
 }>;
 
-/* La lista del cliente por pagos: el pago es la transacción, así que una
-   transferencia que cubre varias recargas es una sola fila. */
 export class GetMyPayments {
   constructor(private readonly queries: Phase7QueryPort) {}
 

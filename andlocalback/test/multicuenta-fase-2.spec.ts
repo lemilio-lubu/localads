@@ -14,10 +14,6 @@ import { createTestDatabase } from "./support/postgres-test-database";
 import { testPrismaClient } from "./support/prisma-client";
 import { recordingAudit } from "./support/security-audit";
 
-/* Multicuenta, fase 2: una empresa agrupa sucursales con un mismo acceso. Las
-   sucursales comparten el RUC y pueden repetir el correo de facturación;
-   nadie de fuera de la empresa puede usarlos. */
-
 const credentials = {
   prepare: async (email: string) => ({ username: email.trim().toLowerCase(), temporaryPassword: "Abcd2345Wxyz", passwordHash: "scrypt$s$h" }),
   issue: async (username: string) => ({ username, temporaryPassword: "Wxyz2345Abcd", passwordHash: "scrypt$s$nuevo" }),
@@ -64,7 +60,6 @@ describe("Multicuenta fase 2 - empresas contra la base", () => {
 
     expect(created.credentials).toEqual({ username: accessEmail, temporaryPassword: "Abcd2345Wxyz" });
     expect(created.accessUsername).toBe(accessEmail);
-    // La razón social se guarda limpia: va tal cual en las facturas.
     expect(created.legalName).toBe("Comercial Bogati S.A.");
     expect(created.branches.map((item) => [item.name, item.ruc, item.account.type, item.company?.name])).toEqual([
       ["Bogati Norte", ruc, "PREPAGO", "Bogati"],
@@ -96,8 +91,6 @@ describe("Multicuenta fase 2 - empresas contra la base", () => {
     expect(await prisma.authUser.findUnique({ where: { username: accessEmail } })).toBeNull();
   });
 
-  /* El candado por valor hace de UNIQUE: dos altas a la vez con el mismo RUC
-     no pueden ganar las dos. */
   it("dos altas a la vez con el mismo RUC: una entra y la otra se rechaza", async () => {
     const ruc = validRuc();
     const results = await Promise.allSettled([clients.create(branch({ ruc }), {}), clients.create(branch({ ruc }), {})]);
@@ -177,8 +170,6 @@ describe("Multicuenta fase 2 - empresas contra la base", () => {
     await expect(companies.addBranch(company.id, branch({ ruc }), { managerId: randomUUID() })).rejects.toMatchObject({ code: "COMPANY_NOT_FOUND" });
   });
 
-  /* Nombre, acceso y contraseña son de toda la empresa: un gestor con solo
-     una sucursal no los toca, porque la clave nueva también abre las ajenas. */
   it("un gestor con solo algunas sucursales no cambia la empresa; con todas, sí", async () => {
     const ruc = validRuc();
     const company = await companies.create({ name: "Compartida", legalName: "Compartida S.A.", accessEmail: `${randomUUID()}@example.test`, branches: [branch({ ruc })] }, { managerId: gestorId });
@@ -188,7 +179,6 @@ describe("Multicuenta fase 2 - empresas contra la base", () => {
     await companies.addBranch(company.id, branch({ ruc }), {});
     const before = await prisma.authUser.findFirstOrThrow({ where: { memberships: { some: { clientId: company.branches[0]!.id } } }, select: { passwordHash: true } });
     expect((await companies.get(company.id, { managerId: gestorId })).manageable).toBe(false);
-    /* En la lista, su sucursal dice cuántas tiene la empresa en total. */
     const own = (await clientsRepository.list({ managerId: gestorId })).filter((client) => client.company?.id === company.id);
     expect(own.map((client) => client.company?.branches)).toEqual([2]);
     await expect(companies.update(company.id, { name: "Renombrada" }, { managerId: gestorId })).rejects.toMatchObject({ code: "COMPANY_NOT_IN_PORTFOLIO", status: 403 });
@@ -197,7 +187,6 @@ describe("Multicuenta fase 2 - empresas contra la base", () => {
     expect((await prisma.clientGroup.findUniqueOrThrow({ where: { id: company.id } })).name).toBe("Toda mía");
     expect((await prisma.authUser.findFirstOrThrow({ where: { memberships: { some: { clientId: company.branches[0]!.id } } }, select: { passwordHash: true } })).passwordHash).toBe(before.passwordHash);
 
-    /* El admin sí, y la empresa sigue siendo visible para el gestor. */
     expect((await companies.get(company.id, {})).manageable).toBe(true);
     await expect(companies.update(company.id, { name: "Por el admin" }, {})).resolves.toMatchObject({ name: "Por el admin" });
   });

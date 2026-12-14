@@ -1,7 +1,5 @@
 import type { AdminVerification, PendingVerification, VerificationPayment } from "../app/lib/admin-recharges-api";
 
-/* Una transferencia por verificar, con forma real de la API, para la fila de
-   la lista y el modal de revisión. Cada prueba cambia solo lo que le importa. */
 export function verificationPayment(overrides: Partial<VerificationPayment> = {}): VerificationPayment {
   return { paymentId: "p1", transactionId: "t1", transactionCode: "REC-1", clientId: "norte", clientName: "Migo Norte", expectedAmount: 59.51, pautaAmount: 50, dueDate: null, ...overrides };
 }

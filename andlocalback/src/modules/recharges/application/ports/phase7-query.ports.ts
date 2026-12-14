@@ -61,14 +61,8 @@ export type RechargeContextView = Readonly<{
 export type TransactionListItemView = Readonly<{
   pausedDetails?: number;
   id: string;
-  /* El código interno de la recarga («REC-…»; «TX-<uuid>» en las antiguas). */
   code: string;
-  /* El código del pago que la cubre, el que ve el cliente; null mientras no
-     se ha subido la transferencia. Si hubo varias (una rechazada y otra
-     nueva), el de la más reciente. */
   paymentCode: string | null;
-  /* Cuántas recargas cubre ese pago entre las que puede ver quien consulta
-     (solo en el listado del admin/gestor). Con más de una, la fila lo dice. */
   paymentRecharges?: number;
   clientId: string;
   clientName: string;
@@ -105,7 +99,6 @@ export type TransactionDetailQueryView = Readonly<{
 
 export type PaymentReceiptClientView = Readonly<{
   id: string;
-  /* El código del pago («TX-…»): uno por transferencia. */
   code: string;
   originalName: string;
   mimeType: string;
@@ -190,8 +183,6 @@ export type VerificationPaymentView = Readonly<{
   paymentId: string;
   transactionId: string;
   transactionCode: string;
-  /* La sucursal de la recarga: una transferencia puede pagar varias de una
-     misma empresa. */
   clientId: string;
   clientName: string;
   expectedAmount: number;
@@ -201,7 +192,6 @@ export type VerificationPaymentView = Readonly<{
 
 export type VerificationAdminView = Readonly<{
   id: string;
-  /* El código del pago que se verifica. */
   code: string;
   status: VerificationStatus;
   payments: readonly VerificationPaymentView[];
@@ -253,31 +243,21 @@ export type ClientTransactionFilters = PageRequest & Readonly<{
   dateTo?: Date;
 }>;
 
-/* La lista del cliente por pagos, una sola y por fecha: lo que espera
-   transferencia va suelto y lo demás, agrupado por la transferencia que lo cubre. */
 export type ClientPaymentFilters = PageRequest & Readonly<{
   clientIds: readonly string[];
   search?: string;
   platform?: AdvertisingPlatform;
-  /* Sobre la fecha que se ve en cada fila: la de la transferencia o, si la
-     recarga espera una, la de la recarga. */
   dateFrom?: Date;
   dateTo?: Date;
 }>;
 
-/* Una fila: la transferencia y las recargas que cubre, o una recarga sola
-   (la que espera transferencia, o una anulada que nunca la tuvo), sin
-   paymentCode propio: su código, si lo tiene, va en la recarga. */
 export type ClientPaymentGroupView = Readonly<{
   key: string;
   paymentCode: string | null;
-  /* La fecha de la transferencia; en una recarga suelta, la de la recarga. */
   date: string;
   paymentStatus: TransactionPaymentStatus | null;
   totalAmount: number;
   recharges: readonly TransactionListItemView[];
-  /* Para el detalle del pago: la transferencia que lo paga (null en una
-     recarga suelta) y las facturas ya emitidas de sus recargas, por recarga. */
   receipt: Readonly<{ id: string; originalName: string }> | null;
   invoices: readonly Readonly<{ transactionId: string; invoiceNumber: string; documentUrl: string }>[];
 }>;
@@ -300,8 +280,6 @@ export type AdminTransactionFilters = PageRequest & Readonly<{
 /* Los totales describen el conjunto filtrado entero, no la pagina devuelta:
    un resumen que solo sumara la pagina contradiria al listado en cuanto
    hubiera mas de una. */
-/* payments: transferencias distintas (sin las rechazadas) que pagan las
-   recargas del filtro; unpaid: recargas sin transferencia, las «por pagar». */
 export type TransactionTotals = Readonly<{ pautaAmount: number; totalAmount: number; payments: number; unpaid: number }>;
 export type AdminTransactionPage = PageResult<TransactionListItemView> & Readonly<{ totals: TransactionTotals }>;
 
@@ -310,7 +288,6 @@ export type PayablePaymentView = Readonly<{
   paymentId: string;
   transactionId: string;
   transactionCode: string;
-  /* La sucursal de la recarga: con varias, la lista las mezcla. */
   clientId: string;
   clientName: string;
   status: TransactionPaymentStatus;
@@ -323,7 +300,6 @@ export type VerificationScope = "ALL" | "REVIEW" | "APPROVED" | "REJECTED";
 
 export type VerificationListItemView = Readonly<{
   id: string;
-  /* El código del pago que se verifica. */
   code: string;
   payments: readonly VerificationPaymentView[];
   clientId: string;

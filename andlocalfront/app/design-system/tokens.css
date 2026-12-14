@@ -90,10 +90,6 @@
   /* Marco del mazo de tarjetas de activos. */
   --color-deck-border: #c0b7b7;
   /* Iniciales del avatar: fondo claro y texto oscuro del mismo tono (AA). */
-  /* Tarjeta de una sucursal en el mazo de «Todas», por posición: estilo
-     «joya». Tonos de piedra preciosa, profundos y poco saturados, que se
-     distinguen entre sí (alternan fríos y cálidos), con un filo plateado y
-     texto blanco frío. Todos superan 10:1 de contraste con el texto. */
   --color-branch-emerald: #16302a;
   --color-branch-sapphire: #1b2a4a;
   --color-branch-garnet: #3d1624;
@@ -104,7 +100,6 @@
   --color-branch-jade: #263117;
   --color-branch-edge: 205 210 218;
   --color-branch-text: #eef0f4;
-  /* Aviso de pago vencido sobre una tarjeta oscura. */
   --color-danger-on-fill: #ffb4b4;
   --color-avatar-green: #cfe6bd;
   --color-avatar-green-text: #173404;

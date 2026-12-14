@@ -36,16 +36,12 @@ export default function RechargeDashboard({ accountType }: { accountType: Accoun
   return <AccountShell accountType={accountType} activePage="recharge"><RechargeContent accountType={accountType} /></AccountShell>;
 }
 
-/* Recargar es de una sucursal: con «Todas» empieza por «¿Para qué sucursal?»
-   y, al elegirla, el filtro pasa a ella. */
 function RechargeContent({ accountType }: { accountType: AccountType }) {
   const { branch, branches, select } = useBranch();
   if (!branch) return <BranchChooser title="recargar" question="¿Para qué sucursal?" branches={branches} onChoose={select} detail={(item) => item.accountType === "POSTPAGO" ? "pospago · recargas ahora, pagas a crédito" : "prepago · pagas antes de recargar"} />;
   return <RechargeForm accountType={accountType} branch={branch} canChange={branches.length > 1} />;
 }
 
-/* La sucursal ya la dice el filtro de la cabecera (y desde ahí se cambia);
-   la confirmación la repite en grande. */
 function RechargeForm({ accountType, branch, canChange }: { accountType: AccountType; branch: Branch; canChange: boolean }) {
   const revision = usePlatformUpdates();
   const href = useBranchHref();
@@ -148,8 +144,6 @@ function RechargeForm({ accountType, branch, canChange }: { accountType: Account
         ? await createPrepaidTransaction(accountId, lines, receipt, idempotencyKey)
         : await createPostpaidTransaction(accountId, lines, idempotencyKey);
       attemptKeys.settle();
-      /* El código que se muestra es el del pago: el que el cliente le pasa al
-         admin o al gestor. En pospago aún no hay pago, solo la recarga. */
       const pautas = `${transaction.details.length} ${transaction.details.length === 1 ? "pauta" : "pautas"}`;
       setMessage(transaction.receipt?.code
         ? `Pago ${transaction.receipt.code} enviado: recarga de ${pautas}. Estado del pago: ${paymentStatusLabel(transaction.payment.status).toLowerCase()}.`

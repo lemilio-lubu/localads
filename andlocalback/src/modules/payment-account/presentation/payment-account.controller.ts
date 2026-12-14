@@ -18,9 +18,6 @@ export class PaymentAccountController {
     private readonly access: ClientAccessPolicy,
   ) {}
 
-  /* Cliente, gestor y admin: el cliente la necesita para pagar y el equipo para
-     orientarlo. La referencia es de una sucursal: la pedida con ?clientId
-     (si es suya) o la de siempre. */
   @Get("payment-account")
   @Roles("CLIENT", "GESTOR", "ADMIN")
   async get(@CurrentUser() user: AuthPrincipal, @Query("clientId") clientId?: string) {

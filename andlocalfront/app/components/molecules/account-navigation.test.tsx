@@ -3,8 +3,6 @@ import { describe, expect, it } from "vitest";
 import { BranchContext, type BranchSelection } from "../../lib/branch-selection";
 import AccountNavigation from "./account-navigation";
 
-/* La sucursal elegida viaja en la dirección (?sucursal=): la navegación la
-   conserva solo si hay más de una. */
 type Branch = BranchSelection["branches"][number];
 const branch = (clientId: string) => ({ clientId }) as Branch;
 function selection(branches: Branch[], chosen: Branch | null): BranchSelection {

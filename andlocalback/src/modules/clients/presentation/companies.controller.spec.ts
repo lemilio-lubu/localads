@@ -10,9 +10,6 @@ import type { ManageCompanies } from "../application/use-cases/manage-companies"
 import { CompaniesController } from "./companies.controller";
 import { ConvertToCompanyDto, CreateCompanyDto, UpdateCompanyDto } from "./dto/company.dto";
 
-/* El controlador de empresas solo traduce: el alcance sale del token, nunca
-   del cuerpo, y la razón social llega al caso de uso. Las reglas de empresas
-   están probadas en test/multicuenta-fase-2.spec.ts. */
 const admin: AuthPrincipal = { userId: "admin-1", username: "admin", role: "ADMIN", clientId: null, accountId: null, accountType: null };
 const manager: AuthPrincipal = { ...admin, userId: "gestor-1", role: "GESTOR" };
 

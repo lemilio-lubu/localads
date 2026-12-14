@@ -4,8 +4,6 @@ import { describe, expect, it, vi } from "vitest";
 import { BranchContext, type BranchSelection } from "../../lib/branch-selection";
 import AccountTemplate from "./account-template";
 
-/* El esqueleto del portal de cliente: marca, navegación, menú de perfil y el
-   contenido. Con multicuenta, los enlaces conservan la sucursal elegida. */
 const branches: BranchSelection["branches"] = [
   { clientId: "norte", accountId: "a1", accountType: "POSTPAGO", name: "Migo Norte", company: "Migo" },
   { clientId: "sur", accountId: "a2", accountType: "POSTPAGO", name: "Migo Sur", company: "Migo" },

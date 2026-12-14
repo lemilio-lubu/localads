@@ -8,17 +8,10 @@ import { CompanyRepository } from "../ports/company.repository";
 import { ANY_CREDIT_DAYS, CreditTermsCatalog } from "../ports/credit-terms.port";
 import { NewClientProfiles } from "./new-client-profiles";
 
-/* Tope de sucursales por formulario: el alta es una sola transacción, y una
-   empresa con más se completa con «añadir sucursal». */
 export const MAX_BRANCHES_PER_COMPANY_FORM = 20;
 
 export type NewCompany = Readonly<{ name: string; legalName: string; accessEmail: string; branches: readonly ClientProfileInput[] }>;
 
-/* Empresas: varias sucursales con un mismo acceso (multicuenta, fase 2).
-   Mismo alcance que los clientes: el admin sobre todas, el gestor ve las que
-   tienen alguna sucursal suya. Lo que es de la empresa entera (nombre,
-   correo de acceso, contraseña) solo lo cambia si todas son suyas: la misma
-   regla que las transferencias de varias sucursales. */
 export class ManageCompanies {
   private readonly newProfiles: NewClientProfiles;
 
@@ -32,16 +25,12 @@ export class ManageCompanies {
     this.newProfiles = new NewClientProfiles(creditTerms);
   }
 
-  /* Fuera del alcance responde 404, igual que una inexistente. */
   async get(id: string, scope: ManagerScope) {
     const company = await this.companies.findById(id, scope);
     if (!company) throw new ApplicationError("COMPANY_NOT_FOUND", "La empresa no existe", 404);
     return company;
   }
 
-  /* Empresa y sucursales de una vez. Un gestor se queda con todas; un admin
-     elige gestor o las deja sin asignar, como en el alta de un cliente. La
-     clave temporal sale en claro solo aquí. */
   async create(input: NewCompany, scope: ManagerScope, requestedManagerId?: string | null) {
     const names = { name: companyName(input.name), legalName: legalName(input.legalName) };
     if (!input.branches.length) throw new ApplicationError("COMPANY_WITHOUT_BRANCHES", "Añade al menos una sucursal", 400);
@@ -58,7 +47,6 @@ export class ManageCompanies {
     return { ...company, credentials: { username, temporaryPassword } };
   }
 
-  /* El cliente pasa a ser la primera sucursal y sigue entrando con su acceso. */
   async convert(clientId: string, input: Readonly<{ name: string; legalName: string; branchName?: string }>, scope: ManagerScope) {
     const client = await this.clients.findById(clientId, scope);
     if (!client) throw new ApplicationError("CLIENT_NOT_FOUND", "El cliente no existe", 404);
@@ -68,7 +56,6 @@ export class ManageCompanies {
     return company;
   }
 
-  /* Sin acceso nuevo: la sucursal la ve quien ya entra a la empresa. */
   async addBranch(companyId: string, profile: ClientProfileInput, scope: ManagerScope, requestedManagerId?: string | null) {
     await this.get(companyId, scope);
     const input = await this.newProfiles.prepare(profile);
@@ -79,14 +66,12 @@ export class ManageCompanies {
     return branch;
   }
 
-  /* Lo que afecta a toda la empresa: sin todas sus sucursales, solo un admin. */
   private async manage(id: string, scope: ManagerScope) {
     const company = await this.get(id, scope);
     if (!company.manageable) throw new ApplicationError("COMPANY_NOT_IN_PORTFOLIO", "Esta empresa tiene sucursales de otra cartera: solo un admin puede cambiar su nombre, su acceso o su contraseña", 403);
     return company;
   }
 
-  /* Nombre, razón social y correo con el que entra su persona. */
   async update(companyId: string, changes: Readonly<{ name?: string; legalName?: string; accessEmail?: string }>, scope: ManagerScope) {
     await this.manage(companyId, scope);
     const found = await this.companies.update(companyId, {
@@ -116,7 +101,6 @@ function companyName(value: string) {
   return name;
 }
 
-/* La del SRI admite hasta 300 caracteres. */
 function legalName(value: string) {
   const name = value.trim().replace(/\s+/g, " ");
   if (name.length < 2 || name.length > 300) throw new ApplicationError("INVALID_LEGAL_NAME", "La razón social debe tener entre 2 y 300 caracteres", 400);

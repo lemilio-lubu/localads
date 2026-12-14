@@ -1,8 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { jsonResponse, sessionResponse, user } from "../../test/fixtures-lib";
 
-/* auth-api guarda el token y el usuario en memoria del módulo: cada prueba
-   carga uno nuevo para empezar sin sesión. */
 async function load() {
   vi.resetModules();
   return import("./auth-api");
@@ -116,7 +114,6 @@ describe("peticiones autenticadas", () => {
 
   it("si el token venció (401), lo renueva y repite la petición con el nuevo", async () => {
     const auth = await load();
-    /* Las cabeceras se reutilizan entre intentos: se anota el token en el momento de cada envío. */
     const sent: Array<string | null> = [];
     const replies = [sessionResponse("viejo"), jsonResponse({}, 401), sessionResponse("nuevo"), jsonResponse({ ok: true })];
     fetchSpy().mockImplementation(async (_url, init) => { sent.push(authOf(init)); return replies.shift()!; });

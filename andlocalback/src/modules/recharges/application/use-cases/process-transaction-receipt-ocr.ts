@@ -83,9 +83,6 @@ export class ProcessTransactionReceiptOcr {
       receiptAlreadyConfirmed: duplicates.checksumUsed,
       bankReferenceAlreadyConfirmed: duplicates.transactionCodeUsed,
       similarTransferExists,
-      /* Vale la referencia AND del cliente o el código antiguo (TX-<uuid>) de una
-         recarga cubierta. Los REC- no: el cliente nunca los ve, así que no puede
-         escribirlos en la transferencia. */
       acceptedReferences: [
         ...context.payments.map((payment) => payment.transaction.code).filter((code) => !code.startsWith(RECHARGE_CODE_PREFIX)),
         ...(context.clientReference ? [context.clientReference] : []),

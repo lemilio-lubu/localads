@@ -3,8 +3,6 @@ import {
   accountTypeLabel, activationStatusLabel, invoiceStatusLabel, paymentStatusLabel, rechargeStatusLabel, transactionDetailStatusLabel, verificationIssueLabel, verificationStatusLabel,
 } from "./status-labels";
 
-/* El backend manda el enum en inglés y, en registros antiguos, en español:
-   las dos formas se leen igual y nada sale crudo en pantalla. */
 describe("estados en español", () => {
   it("recarga: inglés y español se leen igual", () => {
     expect(rechargeStatusLabel("REQUESTED")).toBe("Solicitada");

@@ -62,7 +62,6 @@ export class PrismaClientAdminRepository implements ClientAdminRepository {
             mustChangePassword: true,
           },
         });
-        /* Sin membresía el usuario no entra (client-access): se crea con él. */
         await database.clientMembership.create({ data: { userId: user.id, clientId: created.id } });
         return created;
       });
@@ -125,11 +124,6 @@ export class PrismaClientAdminRepository implements ClientAdminRepository {
             ...(input.status !== undefined && { status: input.status }),
           },
         });
-        /* El correo es el usuario de acceso del cliente suelto: si cambia, el
-           usuario lo sigue en la misma transaccion para que el cliente entre
-           con su correo actual y no con uno que ya no es suyo. En una sucursal
-           es solo el de facturacion: el acceso es el de la empresa y se cambia
-           desde ella. */
         if (input.email !== undefined && !current.groupId) {
           await database.authUser.updateMany({ where: { clientId: id, role: "CLIENT" }, data: { username: input.email.trim().toLowerCase() } });
         }
@@ -142,10 +136,6 @@ export class PrismaClientAdminRepository implements ClientAdminRepository {
             ...(input.status !== undefined && { status: input.status }),
           },
         });
-        /* El usuario guarda una copia del tipo de cuenta, que viaja en su
-           token y decide su portada y los enlaces de sus avisos. Al pasar de
-           prepago a pospago (o al revés) no se actualizaba, y el cliente
-           seguía tratado con el tipo anterior. Va en la misma transacción. */
         if (input.accountType !== undefined) {
           await database.authUser.updateMany({ where: { clientId: id, role: "CLIENT" }, data: { accountType: input.accountType } });
         }
@@ -236,12 +226,7 @@ export class PrismaClientAdminRepository implements ClientAdminRepository {
   }
 }
 
-/* Único punto que da de alta un cliente con su cuenta y sus pautas, suelto o
-   como sucursal de una empresa. Quien llama crea o reparte el acceso. */
 export async function createClientRecord(database: Prisma.TransactionClient, input: ClientProfileInput, managerId: string | null, groupId: string | null) {
-  /* El gestor se comprueba dentro de la transaccion: si entre la
-     validacion y el alta lo dieran de baja, el cliente no nace colgando
-     de una cartera inactiva. */
   if (managerId) {
     const manager = await database.authUser.findFirst({ where: { id: managerId, role: "GESTOR", status: "ACTIVE" }, select: { id: true } });
     if (!manager) throw new ApplicationError("MANAGER_NOT_ACTIVE", "El gestor no existe o no esta activo", 409);
@@ -305,7 +290,6 @@ export function toClientView(record: ClientRecord): AdminClientView {
       creditLimit: account.creditLimit.toNumber(),
       platforms: record.pautas.filter((pauta) => pauta.status === "ACTIVE").map((pauta) => pauta.platform as AdvertisingPlatform),
     },
-    /* El pago abierto más antiguo, no el de la última recarga. */
     nextDueDate: record.rechargeTransactions
       .flatMap((transaction) => (transaction.payment?.dueDate && OPEN_PAYMENT_STATUSES.includes(transaction.payment.status) ? [transaction.payment.dueDate] : []))
       .sort((a, b) => a.getTime() - b.getTime())[0]?.toISOString() ?? null,
@@ -318,8 +302,6 @@ export function toClientView(record: ClientRecord): AdminClientView {
 export function handlePersistenceError(error: unknown): never {
   const target = uniqueViolation(error);
   if (target !== null) {
-    /* El RUC y el correo del cliente ya no son UNIQUE (client-identity.ts):
-       el que queda es el usuario de acceso. */
     if (target.includes("username")) throw new ApplicationError("USERNAME_TAKEN", "Ya existe un acceso con este correo", 409);
   }
   throw error;

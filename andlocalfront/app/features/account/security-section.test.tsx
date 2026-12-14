@@ -7,7 +7,6 @@ import SecuritySection from "./security-section";
 
 vi.mock("../../lib/auth-api", () => ({ changePassword: vi.fn(), confirmMfaEnrollment: vi.fn(), disableMfa: vi.fn(), getMfaStatus: vi.fn(), startMfaEnrollment: vi.fn(), verifyMfa: vi.fn() }));
 
-/* El router simulado de test/setup.ts: el mismo objeto en cada llamada. */
 const router = routerOf();
 
 beforeEach(() => {

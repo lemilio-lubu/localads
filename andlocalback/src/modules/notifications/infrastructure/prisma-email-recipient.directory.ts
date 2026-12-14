@@ -3,15 +3,6 @@ import { PrismaService } from "../../../database/prisma.service";
 import { isAuthRole } from "../../auth/auth.types";
 import { EmailRecipient, EmailRecipientDirectoryPort } from "../application/ports/email.ports";
 
-/* Solo usuarios activos de clientes activos. El equipo no recibe correo de
-   avisos (decidido el 2026-11-25).
-
-   Adónde va, según sus membresías:
-   - quien entra a una empresa recibe todo en su correo de acceso, con el
-     nombre de la sucursal en cada aviso (decidido el 2026-12-07, P6): el
-     correo de cada sucursal es solo para sus facturas;
-   - quien entra a un cliente suelto, en el correo de ese cliente, como
-     siempre. */
 @Injectable()
 export class PrismaEmailRecipientDirectory implements EmailRecipientDirectoryPort {
   constructor(private readonly prisma: PrismaService) {}

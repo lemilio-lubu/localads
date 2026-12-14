@@ -3,9 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import ModalShell from "./modal-shell";
 
-/* Amplía modal-shell.test.tsx con las ramas que le faltaban: el fondo que
-   cierra, el tabulador en medio y «reducir movimiento». Va en archivo aparte
-   porque motion lee la preferencia de movimiento una sola vez por módulo. */
 beforeAll(() => {
   window.matchMedia = (query: string) => ({ matches: query.includes("reduce"), media: query, onchange: null, addListener: vi.fn(), removeListener: vi.fn(), addEventListener: vi.fn(), removeEventListener: vi.fn(), dispatchEvent: vi.fn() });
 });

@@ -118,7 +118,6 @@ describe("RequestPrepaidTransaction", () => {
     const result = await useCase.execute(command);
 
     expect(result.id).toBe("transaction-1");
-    // La recarga lleva su código interno; el que ve el cliente es el del pago.
     expect(result.code).toBe("REC-transaction-1");
     expect(result.receipt.code).toBe("TX-PREPAGO1");
     expect(result.status).toBe(TransactionRechargeStatus.UNDER_REVIEW);

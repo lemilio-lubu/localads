@@ -25,8 +25,6 @@
      el total elija su composición por el ancho real, no por el de la ventana
      (con el menú lateral, a 900px el mazo mide lo que un móvil grande). */
   position: relative;
-  /* Las capas de las tarjetas (una por sucursal, sin tope) se quedan dentro
-     del mazo: así nunca pasan por encima de la cabecera fija ni de un modal. */
   isolation: isolate;
   display: flow-root;
   width: 100%;
@@ -104,10 +102,6 @@
   .creditLine { margin-top: var(--space-2); text-align: left; }
 }
 
-/* Tablet (mazo estrecho, letra grande): junto al botón, un monto como
-   «US$ 34.466,00» no cabía y se partía en dos líneas. Ahí el monto ocupa
-   todo el ancho, bajo la etiqueta; el botón se queda junto a la etiqueta.
-   En el celular la letra ya es menor y cabe junto al botón. */
 @media (min-width: 561px) {
   @container deck (max-width: 680px) {
     .totalCard .cardContent { grid-template-areas: "label action" "amount amount" "pending pending" "credit credit"; }

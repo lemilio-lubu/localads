@@ -7,7 +7,6 @@ export function requiredQueryId(value: string | undefined, code: string, message
   return normalized;
 }
 
-/* Las sucursales de una consulta del cliente: al menos una, sin vacías. */
 export function requiredClientIds(values: readonly string[] | undefined): string[] {
   const ids = (values ?? []).map((value) => value?.trim()).filter((value): value is string => Boolean(value));
   if (!ids.length) throw new ApplicationError("CLIENT_REQUIRED", "El cliente es obligatorio", 400);

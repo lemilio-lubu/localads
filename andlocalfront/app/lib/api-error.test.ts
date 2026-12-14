@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { apiErrorMessage, splitErrorReference } from "./api-error";
 
-/* El código de referencia solo se añade a un 500 con requestId: es lo que el
-   cliente le dicta al equipo para encontrar el error en los registros. */
 describe("apiErrorMessage", () => {
   it("usa el mensaje del backend tal cual", () => {
     expect(apiErrorMessage({ status: 400 }, { message: "El RUC ya existe" }, "Falló")).toBe("El RUC ya existe");

@@ -6,9 +6,6 @@ import { fetchAuthenticatedFile } from "../../lib/auth-api";
 import type { PaymentGroup } from "../../lib/recharges-api";
 import PaymentDetailModal from "./payment-detail-modal";
 
-/* El detalle de una transferencia que paga varias recargas. Los archivos se
-   piden con sesión: se sustituye fetchAuthenticatedFile y se comprueba qué
-   URL pide el visor al abrir cada documento. */
 vi.mock("../../lib/auth-api", () => ({ fetchAuthenticatedFile: vi.fn() }));
 
 beforeEach(() => {
@@ -164,8 +161,6 @@ describe("PaymentDetailModal: un bloque por sucursal", () => {
     expect(screen.getByText("2 recargas")).toBeInTheDocument();
   });
 
-  /* Bug: el contador no tiene singular. Un pago de una sola recarga (el
-     componente lo contempla: «Llega al acreditar tu recarga») dice «1 recargas». */
   it("con una sola recarga dice «1 recarga», en singular", () => {
     setup(paymentGroup({ recharges: [recharge()] }));
     expect(screen.getByText("1 recarga")).toBeInTheDocument();

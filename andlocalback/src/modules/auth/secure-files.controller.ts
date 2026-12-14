@@ -10,14 +10,6 @@ import { receiptOwnershipWhere } from "../../common/access/manager-scope";
 import { Prisma } from "../../database/prisma-client";
 import { ClientAccessPolicy } from "./client-access.policy";
 
-/* Quién puede abrir un comprobante:
-   - ADMIN, cualquiera.
-   - GESTOR, solo si todas las sucursales que paga son de su cartera, la
-     misma regla que la lista y la decisión (receiptOwnershipWhere). Fuera de
-     ella responde 404, como el resto de recortes por cartera: un 403
-     confirmaría que existe y de quién es.
-   - CLIENT, solo los de sus sucursales (403 si no). Lo decide
-     ClientAccessPolicy, como en el resto del portal. */
 async function assertCanRead(user: AuthPrincipal, receipt: Readonly<{ id: string; clientId: string }>, database: PrismaService, access: ClientAccessPolicy) {
   if (user.role === "ADMIN") return;
   if (user.role === "GESTOR") {

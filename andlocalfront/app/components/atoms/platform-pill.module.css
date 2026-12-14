@@ -27,8 +27,6 @@
    claro sobra y solo ensucia. */
 .idle .logo { background: transparent; }
 
-/* Estrecha: solo el logotipo, en un disco del color de la marca. El nombre
-   sigue en el DOM para los lectores de pantalla. */
 @media (max-width: 440px) {
   .collapsible { position: relative; min-width: 0; padding-inline: var(--space-half); }
   .collapsible .name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }

@@ -98,8 +98,6 @@ export class TransactionVerificationsController {
     return this.storeReceipt(ids, file, user);
   }
 
-  /* La pertenencia la decide el caso de uso con las sucursales de la
-     persona: un pago ajeno se rechaza antes de guardar el archivo. */
   private async storeReceipt(paymentIds: readonly string[], file: Express.Multer.File | undefined, user: AuthPrincipal | undefined) {
     if (!file) throw new ApplicationError("RECEIPT_REQUIRED", "Debes adjuntar un comprobante valido");
     const clientIds = user ? await this.ownBranches(user) : undefined;

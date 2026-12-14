@@ -3,8 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import AssetCard from "./asset-card";
 
-/* Organismo: la tarjeta de una plataforma en el mazo de activos. Recibe todo
-   por props; aquí se prueba lo que lee y pulsa la persona. */
 function setup(overrides: Partial<Parameters<typeof AssetCard>[0]> = {}) {
   const onSelect = vi.fn();
   const view = render(<AssetCard platform="tiktok" balance={1250} pending={0} lastRechargeAt={null} selected={false} offsetY={0} layer={2} reduceMotion={false} onSelect={onSelect} {...overrides} />);

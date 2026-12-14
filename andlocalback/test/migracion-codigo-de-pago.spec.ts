@@ -5,10 +5,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createEmptyTestDatabase, executeSqlFile } from "./support/postgres-test-database";
 import { testPrismaClient } from "./support/prisma-client";
 
-/* La migración da un código de pago a cada transferencia que ya existe. Se
-   prueba desde una base en el estado anterior, con transferencias y recargas
-   como las de producción: todas reciben un código distinto y las recargas no
-   cambian el suyo. */
 const migrationsDir = resolve(__dirname, "../prisma/migrations");
 const target = "20261210000000_codigo_de_pago";
 

@@ -12,10 +12,6 @@ import { validRuc } from "./ruc-fixture";
 import { createEmptyTestDatabase, createTestDatabase, executeSqlFile } from "./support/postgres-test-database";
 import { testPrismaClient } from "./support/prisma-client";
 
-/* Multicuenta, fase 1: a qué clientes entra una persona lo dicen sus
-   membresías, no la copia que guarda AuthUser. Nadie nota el cambio: cada
-   usuario cliente actual queda con una membresía, la de su cliente. */
-
 const migrationsDir = resolve(__dirname, "../prisma/migrations");
 const target = "20261208010000_membresias_de_cliente";
 
@@ -45,8 +41,6 @@ describe("Multicuenta fase 1 - la migración da a cada usuario cliente su membre
     await database.drop();
   });
 
-  /* El cliente de baja también la recibe: el acceso lo sigue cortando el
-     estado del cliente, y si se reactiva, entra como antes. */
   it("cada usuario cliente con cliente queda con una membresía activa a ese cliente, y nadie más", async () => {
     const memberships = await prisma.clientMembership.findMany({ orderBy: { userId: "asc" }, select: { userId: true, clientId: true, status: true } });
     expect(memberships).toEqual([
@@ -84,7 +78,6 @@ describe("Multicuenta fase 1 - acceso por membresías contra la base", () => {
     expect(await clientAccessesOf(prisma as PrismaService, user.id)).toEqual([{ clientId: client.id, accountId: client.account.id, accountType: "PREPAGO", name: "Sucursal", company: null }]);
   });
 
-  /* El fallo que corregía la fase 0 deja de poder ocurrir: el tipo sale de la cuenta. */
   it("el tipo de cuenta sale de la cuenta aunque la copia del usuario esté desfasada", async () => {
     const { client, user } = await newClient();
     await prisma.account.update({ where: { id: client.account.id }, data: { type: "POSTPAGO" } });

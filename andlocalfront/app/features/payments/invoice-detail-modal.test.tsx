@@ -6,9 +6,6 @@ import { getPaymentAccount } from "../../lib/payment-account-api";
 import { uploadPaymentReceipt, type ClientTransactionDetail, type TransactionDetail } from "../../lib/recharges-api";
 import InvoiceDetailModal from "./invoice-detail-modal";
 
-/* El detalle de una recarga, el mismo para cliente y equipo. Se sustituyen
-   los puertos: subir el comprobante, pedir archivos con sesión y la cuenta de
-   cobro. El resto (último comprobante, rutas de archivos) es el real. */
 vi.mock("../../lib/recharges-api", async (importOriginal) => ({ ...(await importOriginal<typeof import("../../lib/recharges-api")>()), uploadPaymentReceipt: vi.fn() }));
 vi.mock("../../lib/auth-api", () => ({ fetchAuthenticatedFile: vi.fn() }));
 vi.mock("../../lib/payment-account-api", async (importOriginal) => ({ ...(await importOriginal<typeof import("../../lib/payment-account-api")>()), getPaymentAccount: vi.fn() }));

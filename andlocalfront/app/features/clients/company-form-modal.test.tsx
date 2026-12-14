@@ -7,8 +7,6 @@ import { CompanyRequestError, createAdminCompany, getAdminCompany, resetAdminCom
 import { getTeam } from "../../lib/team-api";
 import CompanyFormModal from "./company-form-modal";
 
-/* CompanyRequestError es la de verdad: el formulario decide por sus detalles
-   (sucursal y campo) dónde pintar el error de la API. */
 vi.mock("../../lib/admin-companies-api", async (importOriginal) => ({
   ...await importOriginal<typeof import("../../lib/admin-companies-api")>(),
   createAdminCompany: vi.fn(), getAdminCompany: vi.fn(), resetAdminCompanyPassword: vi.fn(), updateAdminCompany: vi.fn(),
@@ -117,7 +115,6 @@ describe("CompanyFormModal: alta de una empresa", () => {
     expect(screen.getByRole("spinbutton", { name: "Línea de crédito" })).toHaveAccessibleDescription("Escribe una línea de crédito mayor que cero, con máximo dos decimales.");
     expect(screen.getByRole("spinbutton", { name: "Días de crédito" })).toHaveAccessibleDescription("Entre 1 y 365 días de crédito.");
     expect(createAdminCompany).not.toHaveBeenCalled();
-    /* El foco salta al primer campo con error en el siguiente frame: se espera antes de escribir. */
     await waitFor(() => expect(screen.getByRole("spinbutton", { name: "Línea de crédito" })).toHaveFocus());
     await userEvent.type(screen.getByRole("spinbutton", { name: "Días de crédito" }), "45");
     await userEvent.type(screen.getByRole("spinbutton", { name: "Línea de crédito" }), "750");
@@ -210,7 +207,6 @@ describe("CompanyFormModal: alta de una empresa", () => {
     expect(screen.getByText("Sucursal 2")).toBeInTheDocument();
     await waitFor(() => expect(field("RUC")).toHaveFocus());
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    /* La otra sucursal no se marca: el choque es de esta. */
     expect(screen.getByText(`RUC ${rucSociedad} · prepago · Meta`)).toBeInTheDocument();
     await userEvent.clear(field("RUC"));
     await userEvent.type(field("RUC"), rucPersona);
@@ -284,7 +280,6 @@ describe("CompanyFormModal: varias sucursales", () => {
     expect(screen.getByText(`RUC ${rucSociedad} · prepago · Meta`)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Crear empresa" }));
     expect(createAdminCompany).not.toHaveBeenCalled();
-    /* Se abre la que tiene el problema. */
     expect(field("Nombre de la sucursal")).toHaveAccessibleDescription("El nombre necesita al menos 2 caracteres.");
   });
 
@@ -343,7 +338,6 @@ describe("CompanyFormModal: varias sucursales", () => {
     }
     await userEvent.click(screen.getByRole("button", { name: "Crear empresa" }));
     await waitFor(() => expect(field("RUC")).toHaveAccessibleDescription("Ya existe un cliente con este RUC"));
-    /* Se quita la primera: Centro pasa a ser la 2 y conserva su error. */
     await userEvent.click(screen.getByRole("button", { name: "Quitar Bogati Norte" }));
     expect(field("Nombre de la sucursal")).toHaveValue("Bogati Centro");
     expect(field("RUC")).toHaveAccessibleDescription("Ya existe un cliente con este RUC");

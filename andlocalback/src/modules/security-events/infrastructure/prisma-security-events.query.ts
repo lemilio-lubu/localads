@@ -40,7 +40,6 @@ export class PrismaSecurityEventsQuery implements SecurityEventsQuery {
       const detail = detailOf(row);
       for (const key of personDetailKeys) if (typeof detail?.[key] === "string") userIds.add(detail[key] as string);
     }
-    /* Una consulta por tipo para toda la pagina, no una por fila. */
     const [users, clients, companies, receipts] = await Promise.all([
       userIds.size ? this.database.authUser.findMany({ where: { id: { in: [...userIds] } }, select: { id: true, username: true, name: true } }) : [],
       clientIds.size ? this.database.client.findMany({ where: { id: { in: [...clientIds] } }, select: { id: true, name: true } }) : [],

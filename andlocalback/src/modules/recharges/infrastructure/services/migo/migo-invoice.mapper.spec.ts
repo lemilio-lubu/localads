@@ -180,7 +180,6 @@ describe("factura de localads → InvoiceRequest de Migo", () => {
     const sent = build(branchInvoice, 1, settings);
     expect(sent.customer.socialReason).toBe("Comercial Bogati S.A.");
     expect(sent.additionalInfo).toContainEqual({ label: "Sucursal", value: "Bogati Norte" });
-    // Un cliente suelto no lleva esa línea.
     expect(build(invoiceFor({ META: "25.00" }), 1, settings).additionalInfo?.map((info) => info.label)).not.toContain("Sucursal");
   });
 

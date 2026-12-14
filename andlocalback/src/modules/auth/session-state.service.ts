@@ -20,9 +20,6 @@ export class SessionStateService {
   async isCurrent(payload: Pick<AccessPayload, "userId" | "role" | "tv"> & Partial<Pick<AccessPayload, "clientId">>, now = Date.now()): Promise<boolean> {
     const state = await this.state(payload.userId, now);
     if (!state?.active || state.role !== payload.role || state.tokenVersion !== (payload.tv ?? 0)) return false;
-    /* El token de un cliente vale solo mientras ese cliente siga entre sus
-       accesos: retirar una sucursal corta los tokens de esa sucursal aunque
-       la persona conserve otras. */
     return !payload.clientId || state.clientIds.includes(payload.clientId);
   }
 
@@ -34,9 +31,6 @@ export class SessionStateService {
     if (cached && now - cached.at < ttlMs) return cached.state;
     const user = await this.database.authUser.findUnique({ where: { id: userId }, select: { status: true, role: true, tokenVersion: true } });
     let active = user?.status === "ACTIVE";
-    /* Un cliente deja de operar cuando pierde su último acceso: se da de baja
-       su ficha o su cuenta, o se le retira la membresía. Lo decide el mismo
-       punto que el inicio de sesión (client-access). */
     const clientIds = user && active && user.role === "CLIENT" ? (await clientAccessesOf(this.database, userId)).map((access) => access.clientId) : [];
     if (user?.role === "CLIENT") active = active && clientIds.length > 0;
     const state = user ? { active, role: user.role, tokenVersion: user.tokenVersion, clientIds } : null;

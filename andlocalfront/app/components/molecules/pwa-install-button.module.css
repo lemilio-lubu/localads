@@ -23,9 +23,6 @@
   .trigger { transition-duration: 0ms; }
   .trigger:active { transform: none; }
 }
-/* En la fila de la cabecera del portal en el celular, junto al selector de
-   sucursal y la campana, el texto no cabía: queda el icono, como la campana.
-   El nombre «Instalar» sigue para lectores de pantalla. */
 @media (max-width: 480px) {
   .compact { position: relative; width: var(--button-height); padding: 0; }
   .compact .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

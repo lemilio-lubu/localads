@@ -7,9 +7,6 @@ import { getCurrentUser } from "../../lib/auth-api";
 import { fetchMyAvatar, removeMyAvatar, uploadMyAvatar } from "../../lib/avatar-api";
 import ProfileSection from "./profile-section";
 
-/* La regla del archivo (tipo y tamaño) es la de verdad; solo se sustituyen las
-   llamadas al servidor. La copia del avatar (use-my-avatar) es una por usuario,
-   así que cada prueba entra con un usuario distinto para empezar de cero. */
 vi.mock("../../lib/avatar-api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../lib/avatar-api")>();
   return { avatarAccept: actual.avatarAccept, avatarFileProblem: actual.avatarFileProblem, fetchMyAvatar: vi.fn(), removeMyAvatar: vi.fn(), uploadMyAvatar: vi.fn() };
@@ -48,7 +45,6 @@ describe("ProfileSection: la imagen de perfil", () => {
     expect(screen.getByRole("button", { name: "subir imagen" })).toBeEnabled();
     expect(screen.queryByRole("button", { name: "quitar" })).not.toBeInTheDocument();
     expect(screen.getByText("JPG, PNG o WEBP · hasta 2 MB")).toBeInTheDocument();
-    /* Los datos editables van debajo. */
     expect(screen.getByRole("button", { name: "editar nombre" })).toBeInTheDocument();
   });
 

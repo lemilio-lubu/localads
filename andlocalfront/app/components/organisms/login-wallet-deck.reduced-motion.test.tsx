@@ -2,8 +2,6 @@ import { fireEvent, render } from "@testing-library/react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import LoginWalletDeck from "./login-wallet-deck";
 
-/* Con «reducir movimiento» la baraja no sigue al ratón. Va en su propio
-   archivo porque motion lee la preferencia una sola vez por módulo. */
 beforeAll(() => {
   window.matchMedia = (query: string) => ({ matches: query.includes("reduce"), media: query, onchange: null, addListener: vi.fn(), removeListener: vi.fn(), addEventListener: vi.fn(), removeEventListener: vi.fn(), dispatchEvent: vi.fn() });
 });

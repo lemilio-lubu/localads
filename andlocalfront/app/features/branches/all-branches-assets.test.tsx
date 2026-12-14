@@ -6,11 +6,6 @@ import { onRealtimeConnect, subscribeRealtime } from "../../lib/realtime-socket"
 import { getMyPayablePayments, getMyWallet, getRechargeContext, type Branch, type PayablePayment, type RechargeContext, type WalletResponse } from "../../lib/recharges-api";
 import AllBranchesAssets from "./all-branches-assets";
 
-/* «Tus activos» con «Todas las sucursales»: una tarjeta por sucursal y la del
-   total. Se sustituyen los puertos (billetera, contexto de recarga, lo que se
-   debe y el socket que avisa de cambios); la selección de sucursal la da el
-   contexto. El saldo total «cuenta» la primera vez de la sesión: casi todas
-   las pruebas marcan que ya se contó para leer el número final. */
 vi.mock("../../lib/recharges-api", () => ({ getMyWallet: vi.fn(), getRechargeContext: vi.fn(), getMyPayablePayments: vi.fn() }));
 vi.mock("../../lib/realtime-socket", () => ({ subscribeRealtime: vi.fn(), onRealtimeConnect: vi.fn() }));
 

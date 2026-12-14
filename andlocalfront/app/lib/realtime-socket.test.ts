@@ -1,8 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/* Una sola conexión por pestaña que se abre con el primer oyente y se cierra
-   con el último. socket.io-client se sustituye por un socket falso que deja
-   disparar sus eventos; la sesión (auth-api) es el puerto. */
 type Listener = (...args: unknown[]) => void;
 
 function fakeSocket() {

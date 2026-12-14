@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from "vitest";
 import { pendingVerification, verificationPayment } from "../../../test/fixtures-verificaciones";
 import VerificationRow from "./verification-row";
 
-/* Una transferencia en la lista de verificaciones: solo pinta y avisa. */
 const plain = (text: string | null | undefined) => text?.replace(/\s/g, " ");
 
 describe("VerificationRow: una transferencia por verificar", () => {

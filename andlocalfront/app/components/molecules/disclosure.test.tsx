@@ -3,7 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import Disclosure from "./disclosure";
 
-/* <details> nativo: el estado abierto/cerrado es el atributo open. */
 describe("Disclosure", () => {
   it("cerrado por defecto; al pulsar el resumen se abre y vuelve a cerrarse", async () => {
     const { container } = render(<Disclosure summary="ver el desglose">IVA 15 %</Disclosure>);

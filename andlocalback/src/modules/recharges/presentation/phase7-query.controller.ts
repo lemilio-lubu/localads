@@ -38,15 +38,12 @@ export class MyRechargeQueriesController {
     private readonly access: ClientAccessPolicy,
   ) {}
 
-  /* Las sucursales de la persona, para el selector del portal. Con una
-     sola, el portal no enseña selector. */
   @Get("branches")
   async branches(@CurrentUser() user: AuthPrincipal) {
     const accesses = await this.access.accessesOf(user);
     return accesses.map(({ clientId, accountId, accountType, name, company }) => ({ clientId, accountId, accountType, name, company }));
   }
 
-  /* Sin ?clientId=, lo que debe en todas sus sucursales. */
   @Get("payable-payments")
   async payablePayments(@CurrentUser() user: AuthPrincipal | string | undefined, @Query("clientId") clientId?: string) {
     return this.getPayablePayments.execute({ clientIds: await this.scopeOf(user, clientId) });
@@ -67,7 +64,6 @@ export class MyRechargeQueriesController {
     return this.getWallet.execute({ clientId: await this.branchOf(user, clientId) });
   }
 
-  /* Sin ?clientId=, las recargas de todas sus sucursales. */
   @Get("transactions")
   async transactions(
     @CurrentUser() user: AuthPrincipal | string | undefined,
@@ -85,8 +81,6 @@ export class MyRechargeQueriesController {
     });
   }
 
-  /* La lista del cliente: lo que debe y sus pagos, una fila por transferencia.
-     Sin ?clientId=, de todas sus sucursales. */
   @Get("payments")
   async payments(
     @CurrentUser() user: AuthPrincipal | string | undefined,

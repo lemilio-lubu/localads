@@ -3,8 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import AdminTemplate from "./admin-template";
 
-/* El esqueleto del portal interno: el título sale de la ruta, el enlace activo
-   se marca y «equipo» y la auditoría son solo del admin. */
 function setup(pathname: string, role: "ADMIN" | "GESTOR" = "ADMIN") {
   const onLogout = vi.fn();
   render(<AdminTemplate pathname={pathname} role={role} userName="Ana" headerActions={<button type="button">campana</button>} onLogout={onLogout}><p>contenido</p></AdminTemplate>);

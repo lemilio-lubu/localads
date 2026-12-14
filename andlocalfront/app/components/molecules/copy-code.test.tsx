@@ -2,10 +2,6 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import CopyCode from "./copy-code";
 
-/* El nombre accesible junta código y estado sin espacio («AND-…copiar»):
-   así lo calcula el navegador con un span y un small seguidos.
-   jsdom no trae portapapeles: se pone uno falso en navigator. Se pulsa con
-   fireEvent porque userEvent instala su propio portapapeles. */
 const writeText = vi.fn<(text: string) => Promise<void>>();
 
 beforeEach(() => {

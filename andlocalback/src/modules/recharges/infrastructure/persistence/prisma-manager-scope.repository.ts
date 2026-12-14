@@ -5,10 +5,6 @@ import { PrismaService } from "../../../../database/prisma.service";
 import { ManagerScopeQueryPort } from "../../application/ports/manager-scope.ports";
 import { RealtimeClientLookupPort } from "../../application/ports/platform-realtime.ports";
 
-/* Cuatro consultas de existencia, todas recortadas por la misma relacion:
-   el registro cuelga de un cliente, y el cliente tiene un gestor. Se pide
-   solo el id porque la respuesta es un si o un no. Una transferencia de
-   varias sucursales es del gestor solo si todas son de su cartera. */
 @Injectable()
 export class PrismaManagerScopeRepository implements ManagerScopeQueryPort, RealtimeClientLookupPort {
   constructor(private readonly prisma: PrismaService) {}

@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from "vitest";
 import type { Branch } from "../../lib/recharges-api";
 import BranchChooser from "./branch-chooser";
 
-/* Con «Todas» elegidas, antes de una acción de sucursal se pregunta para cuál. */
 const branches: Branch[] = [
   { clientId: "norte", accountId: "a1", accountType: "POSTPAGO", name: "Migo Norte", company: "Migo" },
   { clientId: "sur", accountId: "a2", accountType: "PREPAGO", name: "Migo Sur", company: "Migo" },

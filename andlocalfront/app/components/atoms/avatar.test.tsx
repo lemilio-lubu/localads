@@ -2,8 +2,6 @@ import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import Avatar from "./avatar";
 
-/* Átomo decorativo (aria-hidden): se prueba por lo que pinta dentro y por los
-   data-* que eligen tamaño y color. */
 function avatar(ui: React.ReactElement) {
   const { container } = render(ui);
   return container.firstElementChild as HTMLElement;

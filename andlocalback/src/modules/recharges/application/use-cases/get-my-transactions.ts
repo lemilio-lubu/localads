@@ -3,7 +3,6 @@ import { PageResult, Phase7QueryPort, TransactionListItemView } from "../ports/p
 import { assertDateRange, optionalDate, optionalText, pagination, requiredClientIds } from "./phase7-query.validation";
 
 export type GetMyTransactionsQuery = Readonly<{
-  /* Las sucursales que abarca: una, o todas las de la persona. */
   clientIds: readonly string[];
   page?: number;
   pageSize?: number;

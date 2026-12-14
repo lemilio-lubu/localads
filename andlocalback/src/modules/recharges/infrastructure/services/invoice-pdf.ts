@@ -133,7 +133,6 @@ export function renderInvoicePdf(
   page.text(margin + 90, y, request.customer.ruc ?? "—", body());
   if (request.paymentCode) {
     page.text(330, y, "Transacción", muted());
-    // Achica la letra lo justo para no salirse del recuadro (los TX-<uuid> antiguos).
     const room = right - 12 - 410;
     const size = Math.min(8.5, 8.5 * room / page.width(request.paymentCode, 8.5));
     page.text(410, y, request.paymentCode, body(size));

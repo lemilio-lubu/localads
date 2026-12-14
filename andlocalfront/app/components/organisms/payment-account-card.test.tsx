@@ -3,8 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import PaymentAccountCard from "./payment-account-card";
 
-/* Los datos que el cliente teclea en su banco, cada uno copiable. Si el
-   portapapeles se niega, se dice y el valor queda seleccionado a mano. */
 const account = { bankName: "Produbanco", accountType: "Corriente", accountNumber: "02005405407", holderName: "AND Local Ads S.A.", holderTaxId: "1790000000001", email: "pagos@and.ec", phone: "0999999999", updatedAt: "2026-11-20T15:00:00.000Z" };
 const plain = (text: string | null | undefined) => text?.replace(/\s/g, " ");
 

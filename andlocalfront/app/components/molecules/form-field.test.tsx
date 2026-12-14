@@ -3,7 +3,6 @@ import { Mail } from "lucide-react";
 import { describe, expect, it } from "vitest";
 import FormField, { SelectChevron, fieldStyles } from "./form-field";
 
-/* El control lo pone quien llama: aquí un input que usa lo que se le pasa. */
 function field(props: { hint?: string; error?: string }) {
   return render(
     <FormField label="Correo" Icon={Mail} className="mio" {...props}>

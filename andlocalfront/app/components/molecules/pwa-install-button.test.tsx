@@ -2,12 +2,6 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/* El componente recuerda en memoria del módulo que la app ya se instaló, así
-   que cada prueba lo importa de nuevo (vi.resetModules). Del navegador se
-   simulan: el modo standalone (matchMedia), el aviso de instalación de
-   Chrome (beforeinstallprompt), el service worker y <dialog>.showModal, que
-   jsdom no trae. El localStorage de jsdom no llega en esta versión de Node
-   (Node trae el suyo, vacío sin archivo): se pone uno en memoria. */
 const storageKey = "andlocal-pwa-installed";
 
 let standalone: { matches: boolean; listeners: (() => void)[] };
@@ -22,7 +16,6 @@ function setNavigator(property: string, value: unknown) {
   Object.defineProperty(navigator, property, { configurable: true, value });
 }
 
-/* El aviso nativo de instalación que Chrome guarda hasta que se pide. */
 function installPrompt(outcome: "accepted" | "dismissed" | Error) {
   const event = new Event("beforeinstallprompt", { cancelable: true }) as Event & { prompt: () => Promise<void>; userChoice: Promise<unknown> };
   event.prompt = vi.fn(() => (outcome instanceof Error ? Promise.reject(outcome) : Promise.resolve()));
@@ -98,7 +91,6 @@ describe("PwaInstallButton", () => {
       const PwaInstallButton = await load();
       const { container } = render(<PwaInstallButton />);
       expect(container).toBeEmptyDOMElement();
-      /* Y lo recuerda para la próxima vez. */
       expect(window.localStorage.getItem(storageKey)).toBe("true");
     });
 
@@ -118,7 +110,6 @@ describe("PwaInstallButton", () => {
     expect(installButton()).toBeInTheDocument();
     await userEvent.click(installButton()!);
     await userEvent.click(screen.getByRole("button", { name: "Ya la instalé" }));
-    /* Sin almacenamiento, la memoria del módulo basta para esconderlo. */
     expect(installButton()).toBeNull();
   });
 

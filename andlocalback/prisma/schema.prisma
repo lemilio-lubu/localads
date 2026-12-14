@@ -55,19 +55,11 @@ model AuthUser {
   @@index([role, status])
 }
 
-/// A qué clientes (sucursales) entra una persona. Sin fila activa no entra:
-/// es la única fuente de ese acceso. Hoy cada usuario cliente tiene una; una
-/// persona de una empresa con varias sucursales tendrá una por sucursal.
-/// clientId, accountId y accountType de AuthUser quedan como copia antigua
-/// hasta que se borren (fase de contraer).
 model ClientMembership {
   id          String    @id @default(cuid())
   userId      String
   clientId    String
-  // ACTIVE | REVOKED. Retirar el acceso no borra la fila: queda el rastro.
   status      String    @default("ACTIVE")
-  // Quién concedió el acceso. Sin relación a propósito: es un dato de
-  // auditoría y no debe impedir dar de baja a esa persona del equipo.
   grantedById String?
   createdAt   DateTime  @default(now())
   revokedAt   DateTime?
@@ -112,13 +104,8 @@ model Client {
   id                   String                      @id
   platformsVersion     Int                         @default(0)
   name                 String
-  // Correo de facturacion. Ya no es unico en la base: las sucursales de una
-  // empresa pueden compartirlo. Que no lo use otro dueno lo comprueba la
-  // aplicacion (client-identity.ts) bajo un candado por valor.
   email                String
   // RUC del SRI, normalizado a 13 digitos. Nullable solo por la columna: el
-  // dominio lo exige al crear y no deja vaciarlo al editar. Las sucursales de
-  // una empresa comparten el de la empresa; mismo control que el correo.
   ruc                  String?
   // Referencia estable que el cliente pone en el concepto de sus transferencias
   // (AND-3F9A1C7B). No es unica a proposito: solo sirve para reconocer el pago,
@@ -141,9 +128,6 @@ model Client {
   rechargeTransactions RechargeTransaction[]
   paymentReceipts      PaymentReceipt[]
   memberships          ClientMembership[]
-  // Empresa a la que pertenece como sucursal. Nulo = cliente suelto, el caso
-  // comun. La empresa solo agrupa: tipo de cuenta, credito, plataformas y
-  // gestor siguen siendo de cada sucursal.
   groupId              String?
   group                ClientGroup?                @relation(fields: [groupId], references: [id])
 
@@ -153,13 +137,9 @@ model Client {
   @@index([ruc])
 }
 
-// Empresa: varias sucursales (clientes) con un mismo acceso. Quien entra a
-// cada una lo dicen las membresias, no este registro.
 model ClientGroup {
   id        String   @id
   name      String
-  // Razón social del RUC que comparten sus sucursales: a este nombre salen
-  // sus facturas. «name» es solo cómo se la llama en pantalla.
   legalName String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -328,13 +308,8 @@ model Payment {
 /// la verificación. Cubre uno o varios pagos a través de sus asignaciones.
 model PaymentReceipt {
   id                String                     @id @default(cuid())
-  // Dueño de la transferencia: la sucursal de la primera recarga que cubre,
-  // y la de su referencia de pago.
   clientId          String
-  // Multicuenta: la empresa, si la transferencia cubre pagos de varias de sus
-  // sucursales (null: todos los pagos son de clientId).
   groupId           String?
-  // El código que el cliente ve y con el que se busca el pago («TX-…»).
   code              String                     @unique
   originalName      String
   mimeType          String
@@ -609,11 +584,7 @@ model Notification {
   entityType      String?
   entityId        String?
   dedupeKey       String
-  // Multicuenta: de qué sucursal es el aviso de un cliente (null: del equipo
-  // o de la seguridad de la cuenta). Sin relación: es un dato del aviso.
   clientId        String?
-  // El nombre de la sucursal tal como era al avisar, solo si quien lo recibe
-  // entra a más de una; si entra a una sola, no hace falta decirlo.
   branchName      String?
   readAt          DateTime?
   createdAt       DateTime  @default(now())

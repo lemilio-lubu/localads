@@ -4,8 +4,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getPaymentAccount, type PaymentAccount } from "../../lib/payment-account-api";
 import PaymentAccountPanel, { PaymentAccountView, paymentDestinationLabel } from "./payment-account-panel";
 
-/* La cuenta de cobro con sus cuatro estados. La API se sustituye; el texto de
-   «copiar todo» y la máscara del número son los reales. */
 vi.mock("../../lib/payment-account-api", async (importOriginal) => ({ ...(await importOriginal<typeof import("../../lib/payment-account-api")>()), getPaymentAccount: vi.fn() }));
 
 const account: PaymentAccount = { id: "pa1", bankName: "Produbanco", accountType: "Corriente", accountNumber: "02005405407", holderName: "AND Local Ads S.A.", holderTaxId: "1790000000001", email: null, phone: null, updatedAt: "2026-11-20T15:00:00.000Z", updatedById: null };

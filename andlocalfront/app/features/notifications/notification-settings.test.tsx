@@ -5,9 +5,6 @@ import { getNotificationPreferences, setNotificationPreference, type Notificatio
 import { currentPushState, disablePush, enablePush, isIosWithoutInstall } from "../../lib/push-device";
 import NotificationSettings from "./notification-settings";
 
-/* «Avisos» en mi cuenta: el push de este dispositivo y qué tipos llegan por
-   push y por correo. Se sustituyen la API de preferencias y el push del
-   navegador (service worker y permisos no existen en jsdom). */
 vi.mock("../../lib/push-api", () => ({ getNotificationPreferences: vi.fn(), setNotificationPreference: vi.fn() }));
 vi.mock("../../lib/push-device", () => ({ currentPushState: vi.fn(), disablePush: vi.fn(), enablePush: vi.fn(), isIosWithoutInstall: vi.fn() }));
 

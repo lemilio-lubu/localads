@@ -8,12 +8,6 @@ import { validRuc } from "./ruc-fixture";
 import { createTestDatabase } from "./support/postgres-test-database";
 import { testPrismaClient } from "./support/prisma-client";
 
-/* Multicuenta, fase 0: dos correcciones previas a que una persona entre a
-   varias sucursales, donde «qué cuenta es la tuya» pasa a importar más. */
-
-/* La comprobación de «la cuenta es tuya» de esta fase la sustituye
-   ClientAccessPolicy (fase 3): sus pruebas están en multicuenta-fase-3. */
-
 describe("Multicuenta fase 0 - el tipo de cuenta del usuario sigue al de su cuenta", () => {
   let testDatabase: Awaited<ReturnType<typeof createTestDatabase>>;
   let prisma: PrismaClient;

@@ -29,13 +29,9 @@
    crecen hasta su contenido; el código, que es lo único que recorta (con su
    valor en `title`), cede el espacio. */
 .invoiceRow { composes: row from "./components/atoms/list-row.module.css"; grid-template-columns: minmax(calc(var(--space-12) + var(--space-half)), max-content) minmax(var(--space-15), 1fr) minmax(calc(var(--space-15) + var(--space-3) + var(--space-half)), max-content) minmax(calc(var(--space-20) + var(--space-1)), max-content) calc(var(--space-15) + var(--space-2)) minmax(var(--space-10), max-content); }
-/* Plataformas a ancho fijo (dos pastillas; más, pasan a otra línea): cada fila
-   es su propia rejilla y, con una sola pastilla, la columna encogía y empujaba
-   a la derecha todo lo que va después del código. */
 .cell { composes: cell from "./components/atoms/list-row.module.css"; }
 .codeCell strong { display: flex; align-items: center; color: var(--color-brand); }
 .codeCell strong img { width: var(--icon-size-xs); height: var(--icon-size-xs); margin-right: var(--space-1); transform: rotate(180deg); }
-/* Sin minúsculas forzadas: el cliente dicta el código del pago tal como lo ve el admin. */
 .codeCell span { color: var(--color-text); font-size: var(--font-size-body-sm); }
 .codeCell .noPaymentCode { color: var(--color-text-muted); }
 .cell .amount { color: var(--color-brand); font-size: var(--font-size-body); font-weight: var(--font-weight-bold); }
@@ -92,20 +88,14 @@
 
 
 
-/* Multicuenta: con «Todas las sucursales» cada fila lleva arriba, a todo el
-   ancho, de qué sucursal es. Una columna más no cabía: la fila se salía por
-   la derecha. Tocarla elige esa sucursal en el filtro. */
 .branchTag { position: relative; z-index: 1; grid-column: 1 / -1; justify-self: start; max-width: 100%; overflow: hidden; border: 0; background: transparent; padding: 0; color: var(--color-text); font: inherit; font-size: var(--font-size-body-sm); font-weight: var(--font-weight-bold); text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .branchTag:focus-visible { outline: 2px solid rgb(11 89 1 / 20%); border-radius: var(--space-half); }
 @media (hover: hover) and (pointer: fine) { .branchTag:hover { text-decoration: underline; } }
 
-/* Un pago de varias recargas: la fila del pago y, debajo, sus recargas a la
-   vista, cada una con su estado. Ocupan la fila entera. */
 .groupRecharges { display: grid; grid-column: 1 / -1; gap: var(--space-1); margin: 0; border-top: 1px dashed var(--color-border); padding: var(--space-2) 0 0; list-style: none; }
 .groupRecharge { display: grid; grid-template-columns: minmax(0, 1fr) max-content max-content; align-items: center; gap: var(--space-2); color: var(--color-text-muted); font-size: var(--font-size-body-sm); }
 .groupRechargeWhat { display: flex; min-width: 0; align-items: center; gap: var(--space-1); }
 .groupRechargeWhat > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* La pastilla no se encoge: se recortaba a «googl». Cede el texto de al lado. */
 .groupRechargeWhat > span:not(:last-child) { flex: none; }
 .groupRechargeAmount { color: var(--color-text); font-variant-numeric: tabular-nums; }
 .groupRechargeStatus { display: inline-flex; align-items: center; gap: var(--space-1); }

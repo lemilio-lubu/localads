@@ -6,7 +6,6 @@ import { authenticatedFetch } from "./auth-api";
 export type UnissuedInvoice = {
   invoiceId: string;
   invoiceNumber: string;
-  /* La «Transacción» que lleva la factura; null si se emitió antes de la transferencia. */
   paymentCode: string | null;
   clientName: string;
   totalAmount: string;

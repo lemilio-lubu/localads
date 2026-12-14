@@ -65,7 +65,6 @@ function ReviewContent({ selected, destination, busy, error, onApprove, onReject
     authenticatedFetch(resolveApiAssetUrl(selected.item.receiptContentUrl)).then(async (response) => {
       if (!response.ok) throw new Error("No fue posible cargar el comprobante");
       const blob = await response.blob();
-      /* Si la revisión ya se cerró, la limpieza pasó: crear la URL ahora la dejaría sin liberar. */
       if (!active) return;
       objectUrl = URL.createObjectURL(blob);
       setPreviewUrl(objectUrl);
@@ -116,8 +115,6 @@ function ReviewContent({ selected, destination, busy, error, onApprove, onReject
             sola recarga se queda como siempre, con sus dos filas. */}
         {payments.length > 1 && <div className={styles.reconciliation} aria-label="Conciliación de la transferencia">
           <ul>{payments.map((payment) => <li key={payment.paymentId}>
-            {/* Sin el código de la recarga: las anteriores a REC- lo tienen con
-                TX- y se leían como cinco pagos. El único TX- es el del pago, abajo. */}
             <span><strong className={styles.paymentCode}>{coveredBranches(payments) > 1 ? payment.clientName : "Recarga"}</strong>{payment.dueDate && <small>vence {formatDay(payment.dueDate)}</small>}</span>
             <span>{formatAmount(payment.expectedAmount)}</span>
           </li>)}</ul>

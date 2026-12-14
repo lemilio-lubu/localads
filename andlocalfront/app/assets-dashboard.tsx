@@ -33,8 +33,6 @@ export default function AssetsDashboard({ accountType }: { accountType: AccountT
   return <AccountShell accountType={accountType} activePage="assets" contentAlign="center"><AssetsContent accountType={accountType} /></AccountShell>;
 }
 
-/* Con «Todas las sucursales», una tarjeta por sucursal y el total; con una,
-   el mazo de siempre con sus plataformas. */
 function AssetsContent({ accountType }: { accountType: AccountType }) {
   const { branch } = useBranch();
   if (!branch) return <AllBranchesAssets />;
@@ -58,8 +56,6 @@ function BranchAssets({ accountType, clientId }: { accountType: AccountType; cli
      y un efecto de montaje lo encontraba en null y nunca leía las medidas de móvil.
      ResizeObserver dispara al observar, así que la primera medida llega sola. */
   const deck = useRef<HTMLElement | null>(null);
-  /* Al llegar desde una plataforma de «Todas», el foco va a su tarjeta
-     abierta: el botón pulsado ya no existe y el foco se perdía. */
   const focusArrival = useRef(false);
   const observeDeck = useCallback((element: HTMLElement | null) => { deck.current = element; if (!element) return; const observer = new ResizeObserver(() => setMetrics(readMetrics(element))); observer.observe(element); return () => observer.disconnect(); }, []);
   function retry() { setLoading(true); setError(""); setReloadToken((token) => token + 1); }

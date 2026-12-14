@@ -56,7 +56,6 @@ const transactionListSelect = {
     select: {
       status: true,
       dueDate: true,
-      /* Solo la transferencia más reciente: su código es el que ve el cliente. */
       receiptAllocations: { select: { receipt: { select: { code: true } } }, orderBy: [{ createdAt: "desc" as const }, { id: "desc" as const }], take: 1 },
     },
   },
@@ -220,10 +219,6 @@ export class PrismaPhase7QueryRepository implements Phase7QueryPort {
     }));
   }
 
-  /* Por código del pago o de la recarga (sin mayúsculas) o por nombre del
-     cliente (sin mayúsculas ni tildes): «perseo» encuentra «PERSEOSOFT S.A.».
-     El del pago es el que el cliente le pasa al admin; el de la recarga sigue
-     sirviendo para las antiguas («TX-<uuid>») y para el admin. */
   private async transactionSearch(value: string | undefined): Promise<Prisma.RechargeTransactionWhereInput> {
     const term = value?.trim();
     if (!term) return {};
@@ -240,7 +235,6 @@ export class PrismaPhase7QueryRepository implements Phase7QueryPort {
   async listTransactionsByClient(
     input: ClientTransactionFilters,
   ): Promise<PageResult<TransactionListItemView>> {
-    // Las sucursales las decide la política de acceso: el filtro nunca amplía.
     return this.listTransactionPage({
       ...(await this.transactionSearch(input.search)),
       clientId: { in: [...input.clientIds] },
@@ -250,18 +244,12 @@ export class PrismaPhase7QueryRepository implements Phase7QueryPort {
     }, input.page, input.pageSize);
   }
 
-  /* Una sola lista por fecha. Cada recarga que espera transferencia (nunca
-     tuvo, o la que tuvo se rechazó) es una fila suelta con la fecha de la
-     recarga. El resto se agrupa por su transferencia más reciente, con la fecha
-     de la transferencia. La página se calcula en SQL sobre las filas, no sobre
-     las recargas, para que una transferencia no quede partida en dos páginas. */
   async listPaymentsByClient(input: ClientPaymentFilters): Promise<PageResult<ClientPaymentGroupView>> {
     const term = input.search?.trim();
     const searchClientIds = term ? await idsMatchingText(this.prisma, "Client", ["name"], term) : [];
     const awaiting = [...AWAITING_RECEIPT_STATUSES];
 
     const filters: Prisma.Sql[] = [Prisma.sql`t."clientId" IN (${Prisma.join([...input.clientIds])})`];
-    /* Espera transferencia: va suelta aunque haya tenido una rechazada. */
     const awaitingReceipt = Prisma.sql`(p."status" IN (${Prisma.join(awaiting)}) AND t."rechargeStatus" <> ${TransactionRechargeStatus.REJECTED})`;
     const rowKey = Prisma.sql`CASE WHEN ${awaitingReceipt} OR l."receiptId" IS NULL THEN 'recarga:' || t."id" ELSE l."receiptId" END`;
     const rowDate = Prisma.sql`CASE WHEN ${awaitingReceipt} OR l."receiptId" IS NULL THEN t."createdAt" ELSE l."createdAt" END`;
@@ -275,7 +263,6 @@ export class PrismaPhase7QueryRepository implements Phase7QueryPort {
     if (input.dateFrom) filters.push(Prisma.sql`${rowDate} >= ${input.dateFrom}`);
     if (input.dateTo) filters.push(Prisma.sql`${rowDate} <= ${input.dateTo}`);
 
-    /* Cada recarga con su transferencia más reciente (índice paymentId, createdAt). */
     const rows = Prisma.sql`
       SELECT t."id" AS "transactionId", ${rowKey} AS "key", ${rowDate} AS "date"
       FROM "RechargeTransaction" t
@@ -370,8 +357,6 @@ export class PrismaPhase7QueryRepository implements Phase7QueryPort {
     };
   }
 
-  /* Cuántas recargas cubre el pago de cada fila, contadas con el mismo recorte
-     del gestor que el listado: buscar ese código muestra exactamente esas. */
   private async withPaymentRecharges(items: readonly TransactionListItemView[], scope: AdminTransactionFilters): Promise<TransactionListItemView[]> {
     const codes = [...new Set(items.flatMap((item) => item.paymentCode ? [item.paymentCode] : []))];
     if (!codes.length) return [...items];
@@ -424,11 +409,6 @@ export class PrismaPhase7QueryRepository implements Phase7QueryPort {
         ],
       };
     }
-    /* Cliente y gestor se combinan dentro del mismo filtro de relacion: dos
-       claves `receipt` separadas se pisarian y el recorte desapareceria. Una
-       transferencia puede pagar varias sucursales de una empresa: el filtro de
-       cliente la encuentra por cualquiera de ellas, y el gestor solo la ve si
-       todas son de su cartera. */
     const receiptFilter = {
       ...(input.clientId ? { OR: [{ clientId: input.clientId }, { allocations: { some: { payment: { is: { transaction: { is: { clientId: input.clientId } } } } } } }] } : {}),
       ...receiptOwnershipWhere(input),
@@ -471,8 +451,6 @@ export class PrismaPhase7QueryRepository implements Phase7QueryPort {
       code: record.receipt.code,
       payments: toVerificationPayments(record.receipt.allocations),
       clientId: record.receipt.clientId,
-      /* Si paga varias sucursales, la fila es de la empresa; cada pago dice
-         de qué sucursal es. */
       clientName: record.receipt.group?.name ?? record.receipt.client.name,
       status: record.status as VerificationStatus,
       requestedPautaAmount: pautaTotal(record.receipt.allocations),
@@ -743,7 +721,6 @@ function managedClient(scope: Readonly<{ managerId?: string; unassigned?: boolea
   return Object.keys(where).length ? { client: { is: where as Prisma.ClientWhereInput } } : {};
 }
 
-/* La transferencia por su código, tal como lo teclearon. */
 function paymentCodeWhere(term: string): Prisma.PaymentReceiptWhereInput {
   return { code: containsIgnoringCase(term) };
 }

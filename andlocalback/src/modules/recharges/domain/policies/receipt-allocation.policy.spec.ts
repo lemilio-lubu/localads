@@ -4,8 +4,6 @@ import { AccountType } from "../recharge.types";
 import { MonetaryAmount } from "../value-objects/monetary-amount";
 import { AllocatablePayment, ReceiptAllocationPolicy, paymentStatusAfterRejection } from "./receipt-allocation.policy";
 
-/* La regla de qué pagos cubre una transferencia, sin casos de uso ni base:
-   hasta ahora solo se probaba a través de ellos. */
 const policy = new ReceiptAllocationPolicy();
 
 function payment(overrides: Partial<AllocatablePayment> = {}): AllocatablePayment {

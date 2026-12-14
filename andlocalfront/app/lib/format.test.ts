@@ -3,7 +3,6 @@ import {
   NO_DATA, daysUntil, dueLabel, formatAgo, formatAmount, formatAmountOr, formatCalendarDay, formatClock, formatDateTime, formatDateTimeOr, formatDay, formatPercent, remainingLabel, shortFileName, shortInvoiceNumber,
 } from "./format";
 
-/* Intl separa la moneda con un espacio duro: se compara el texto normalizado. */
 const plain = (text: string) => text.replace(/\s/g, " ");
 
 describe("formato de importes y fechas", () => {

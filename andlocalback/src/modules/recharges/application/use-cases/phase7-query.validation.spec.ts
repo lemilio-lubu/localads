@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { assertDateRange, optionalDate, optionalText, pagination, requiredClientIds, requiredQueryId } from "./phase7-query.validation";
 
-/* Las validaciones compartidas de las consultas: funciones puras, se prueban
-   solas con sus fronteras en vez de a través de cada caso de uso. */
 function codeOf(run: () => unknown): string | undefined {
   try { run(); return undefined; } catch (error) { return (error as { code?: string }).code; }
 }

@@ -7,9 +7,6 @@ import { claimPushDevice } from "../../lib/push-device";
 import { onRealtimeConnect, subscribeRealtime } from "../../lib/realtime-socket";
 import NotificationBell from "./notification-bell";
 
-/* La campana: el contador llega por el socket y el contenido se pide al abrir.
-   Se sustituyen la API de avisos, el reclamo del dispositivo y el socket; la
-   fecha se fija para que «hace 5 min» no dependa del reloj. */
 vi.mock("../../lib/notifications-api", () => ({ getNotifications: vi.fn(), markNotificationRead: vi.fn(), markAllNotificationsRead: vi.fn() }));
 vi.mock("../../lib/push-device", () => ({ claimPushDevice: vi.fn() }));
 vi.mock("../../lib/realtime-socket", () => ({ subscribeRealtime: vi.fn(), onRealtimeConnect: vi.fn() }));
@@ -23,8 +20,6 @@ const page = (items: AppNotification[], unread: number, nextCursor: string | nul
 let changed: ((event: { unread: number }) => void) | null = null;
 let connected: (() => void) | null = null;
 const stops = { changes: vi.fn(), connect: vi.fn() };
-/* El router de next/navigation está sustituido en test/setup.ts y devuelve
-   siempre el mismo objeto: se lee una vez fuera de React. */
 const router = vi.mocked(useRouter)();
 
 beforeEach(() => {
@@ -316,7 +311,6 @@ describe("NotificationBell: cerrar", () => {
   it("«ajustes de avisos» cierra el panel", async () => {
     await setup();
     await open();
-    /* jsdom no navega: se corta la navegación del enlace, que no es lo que se prueba. */
     const stay = (event: Event) => event.preventDefault();
     window.addEventListener("click", stay);
     await userEvent.click(screen.getByRole("link", { name: "ajustes de avisos" }));

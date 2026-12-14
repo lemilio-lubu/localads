@@ -6,8 +6,6 @@ import { CurrentUser, Roles } from "../../auth/auth.decorators";
 import { AuthPrincipal } from "../../auth/auth.types";
 import { scopeFor } from "../../../common/access/manager-scope";
 
-/* Empresas (multicuenta): el equipo agrupa sucursales bajo un mismo acceso.
-   El alcance sale del token, como en clientes. */
 @Controller("admin/companies")
 @Roles("ADMIN", "GESTOR")
 @UseFilters(ApplicationErrorFilter)
@@ -18,8 +16,6 @@ export class CompaniesController {
     return this.companies.create(body, scopeFor(user), body.managerId);
   }
 
-  /* Un cliente que ya existe pasa a ser la primera sucursal. Va antes de :id
-     para que «from-client» no se lea como un id. */
   @Post("from-client") fromClient(@Body() body: ConvertToCompanyDto, @CurrentUser() user: AuthPrincipal) {
     return this.companies.convert(body.clientId, { name: body.name, legalName: body.legalName, branchName: body.branchName }, scopeFor(user));
   }

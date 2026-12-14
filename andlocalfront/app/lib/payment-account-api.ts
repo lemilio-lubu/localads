@@ -39,7 +39,6 @@ async function request<T>(path: string, init?: RequestInit) {
   return payload as T;
 }
 
-/* La referencia es de una sucursal: la pedida, o la de siempre. */
 export const getPaymentAccount = (clientId?: string) => request<PaymentAccountResponse>(`/payment-account${clientId ? `?clientId=${encodeURIComponent(clientId)}` : ""}`, { cache: "no-store" });
 export const getPaymentAccountHistory = () => request<PaymentAccountChange[]>("/admin/payment-account/history?limit=10", { cache: "no-store" });
 export const savePaymentAccount = (input: PaymentAccountInput) => request<PaymentAccount>("/admin/payment-account", {

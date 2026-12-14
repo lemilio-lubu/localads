@@ -3,12 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import SlideToConfirm from "./slide-to-confirm";
 
-/* jsdom no maqueta: la pista mide 300 px y el tirador 48, así que el recorrido
-   es 300 − 48 − 12 = 240 px y confirma a partir de 216 (el 90 %). El
-   ResizeObserver de verdad avisa al observar; aquí se hace igual. La animación
-   de vuelta de motion no se comprueba: es visual. */
-/* motion lee «prefers-reduced-motion» una sola vez por archivo y luego escucha
-   sus cambios: se le da una consulta propia que la prueba puede cambiar. */
 const reducedMotionQuery = { matches: false, media: "(prefers-reduced-motion)", listeners: [] as (() => void)[], addEventListener(_: string, listener: () => void) { this.listeners.push(listener); }, removeEventListener() {} };
 const originalMatchMedia = window.matchMedia;
 beforeAll(() => {

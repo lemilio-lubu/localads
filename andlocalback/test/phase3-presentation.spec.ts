@@ -51,7 +51,6 @@ describe("Fase 3 - TransactionVerificationsController", () => {
       upload as unknown as UploadPaymentReceipt,
       dispatcher as unknown as TransactionReceiptOcrDispatcher,
       sinRecorte,
-      // Las sucursales de la persona: aquí, solo la del token.
       { clientIds: vi.fn(async (user: { clientId: string }) => [user.clientId]) } as never,
     );
     return { controller, processOcr, approve, reject, upload, dispatcher };

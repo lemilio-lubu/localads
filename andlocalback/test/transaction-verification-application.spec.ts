@@ -451,7 +451,6 @@ describe("UploadPaymentReceipt", () => {
     const result = await new UploadPaymentReceipt(persistence, { process }, paymentCodes("TX-NUEVO001")).execute({ paymentIds: ["payment-1"], clientIds: ["client-1"], file });
 
     expect(result).toMatchObject({ id: "receipt-new", status: "LOADED" });
-    // Cada transferencia nueva es un pago nuevo, con su propio código.
     expect(state.saved).toMatchObject({ clientId: "client-1", payments: [{ id: "payment-1", expectedVersion: 4 }], receipt: { code: "TX-NUEVO001" } });
     expect(process).toHaveBeenCalledOnce();
   });

@@ -15,8 +15,6 @@ const clockFormat = new Intl.DateTimeFormat("es-CO", { hour: "2-digit", minute: 
 export const formatAmount = (value: number) => moneyFormat.format(value);
 export const formatDateTime = (value: string) => dateTimeFormat.format(new Date(value));
 export const formatDay = (value: string) => dayFormat.format(new Date(value));
-/** Fecha sin hora, como la que lee el OCR del comprobante (llega a medianoche UTC):
-    se lee en UTC para que en Ecuador no se corra al día anterior. */
 export const formatCalendarDay = (value: string) => calendarDayFormat.format(new Date(value));
 /** Hora de la ultima carga, para la meta de lista. Estaba declarada identica
     en cuatro pantallas: facturas, transacciones, verificaciones y activaciones. */
@@ -69,16 +67,11 @@ export function formatAgo(value: string, now = Date.now()) {
   return hours < 48 ? "ayer" : formatDay(value);
 }
 
-/* El número lleva el código completo de la transacción y bajo el círculo se
-   partía en cinco líneas. Se muestra hasta el primer tramo del código; el
-   completo queda en el title y dentro del PDF. */
 export function shortInvoiceNumber(number: string): string {
   const parts = number.split("-");
   return parts.length > 3 ? `${parts.slice(0, 3).join("-")}…` : number;
 }
 
-/* Igual con el nombre del comprobante: se recorta el nombre y se conserva la
-   extensión, que dice qué tipo de archivo es. */
 export function shortFileName(name: string, keep = 14): string {
   const dot = name.lastIndexOf(".");
   const extension = dot > 0 && name.length - dot <= 6 ? name.slice(dot) : "";

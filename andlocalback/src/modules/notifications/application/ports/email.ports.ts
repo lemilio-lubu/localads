@@ -1,8 +1,5 @@
 /* Correo de avisos. Como el push, es una copia de cortesía de la bandeja. */
 
-/* Adónde se manda el correo de un usuario: el de su cliente si entra a uno
-   suelto; el suyo de acceso si entra a una empresa (el de cada sucursal es
-   solo para las facturas). */
 export type EmailRecipient = Readonly<{ userId: string; role: "CLIENT" | "GESTOR" | "ADMIN"; email: string; name: string }>;
 
 export interface EmailRecipientDirectoryPort {

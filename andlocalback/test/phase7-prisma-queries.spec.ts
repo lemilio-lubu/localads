@@ -136,13 +136,11 @@ describe("persistencia de consultas fase 7", () => {
   });
 
   it("busca por el código del pago, que es el que el cliente le pasa al admin", async () => {
-    // Sin distinguir mayúsculas.
     const admin = await repository.listTransactions({ page: 1, pageSize: 20, search: "tx-phase7ab" });
     expect(admin.items.map((item) => ({ code: item.code, paymentCode: item.paymentCode }))).toEqual([{ code: "F7-A1", paymentCode: "TX-PHASE7AB" }]);
 
     const own = await repository.listTransactionsByClient({ clientIds: [clientA], page: 1, pageSize: 20, search: "TX-PHASE7AB" });
     expect(own.items.map((item) => item.id)).toEqual(["phase7-tx-a1"]);
-    // Una recarga todavía sin transferencia no tiene código de pago.
     const unpaid = (await repository.listTransactions({ page: 1, pageSize: 20, search: "F7-A2" })).items[0];
     expect(unpaid?.paymentCode).toBeNull();
 
@@ -155,12 +153,10 @@ describe("persistencia de consultas fase 7", () => {
 
   it("el resumen cuenta pagos y recargas por pagar, y cada fila cuántas recargas cubre su pago", async () => {
     const before = await repository.listTransactions({ page: 1, pageSize: 20 });
-    // a1 tiene transferencia; a2 y b1 todavía no.
     expect(before.totals).toMatchObject({ payments: 1, unpaid: 2 });
     expect(before.items.find((item) => item.id === "phase7-tx-a1")?.paymentRecharges).toBe(1);
     expect(before.items.find((item) => item.id === "phase7-tx-a2")?.paymentRecharges).toBeUndefined();
 
-    // Una transferencia paga a2 y b1 (dos sucursales); otra, rechazada, no cuenta como pago.
     await prisma.paymentReceipt.create({ data: {
       id: "phase7-receipt-juntas", code: "TX-PHASE7JUNTAS", clientId: clientA, originalName: "juntas.pdf", mimeType: "application/pdf",
       size: 1, url: "/receipts/juntas.pdf", checksum: "juntas", status: "PROCESSED", createdAt,
@@ -176,10 +172,8 @@ describe("persistencia de consultas fase 7", () => {
       expect(after.totals).toMatchObject({ payments: 2, unpaid: 0 });
       const rows = after.items.filter((item) => item.paymentCode === "TX-PHASE7JUNTAS");
       expect(rows.map((item) => item.paymentRecharges)).toEqual([2, 2]);
-      // Buscar ese código muestra justo esas recargas.
       const search = await repository.listTransactions({ page: 1, pageSize: 20, search: "TX-PHASE7JUNTAS" });
       expect(search.items).toHaveLength(2);
-      // Con el filtro de cliente, los totales siguen al filtro.
       const onlyB = await repository.listTransactions({ page: 1, pageSize: 20, clientId: clientB });
       expect(onlyB.totals).toMatchObject({ payments: 1, unpaid: 0 });
     } finally {

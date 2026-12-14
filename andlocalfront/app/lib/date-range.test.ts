@@ -1,8 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { apiDayRange, dayPresets, dayRangeLabel, dayValue, emptyDayRange } from "./date-range";
 
-/* Las pruebas corren en hora de Ecuador (UTC-5, vitest.config.mts): el rango
-   tiene que cubrir el día entero de Ecuador, no el de UTC. */
 describe("rango de días para la API", () => {
   it("un Date local se escribe como valor de <input type=date>", () => {
     expect(dayValue(new Date(2026, 0, 5))).toBe("2026-01-05");

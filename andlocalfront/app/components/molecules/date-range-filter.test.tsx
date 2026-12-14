@@ -5,8 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DayRange } from "../../lib/date-range";
 import DateRangeFilter from "./date-range-filter";
 
-/* «Hoy» es el domingo 8 de noviembre de 2026 en Guayaquil. Solo se falsea
-   Date: userEvent necesita los timers reales. */
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-11-08T15:00:00-05:00"));
@@ -89,7 +87,6 @@ describe("DateRangeFilter", () => {
     fireEvent.change(screen.getByLabelText("Hasta"), { target: { value: "" } });
     expect(onChange).toHaveBeenLastCalledWith({ from: "2026-11-03", to: "" });
     expect(trigger()).toHaveAccessibleName("Fecha: desde 3 nov. Cambiar");
-    /* Cambiar un campo no cierra el panel. */
     expect(screen.getByRole("group")).toBeInTheDocument();
   });
 
@@ -120,7 +117,6 @@ describe("DateRangeFilter", () => {
     });
     render(<Controlled />);
     await userEvent.click(trigger());
-    /* 1100 − (1000 − 24) = 124 px de más. */
     expect(screen.getByRole("group").style.translate).toBe("-124px");
   });
 

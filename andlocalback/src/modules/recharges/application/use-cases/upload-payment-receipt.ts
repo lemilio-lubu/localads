@@ -12,8 +12,6 @@ import {
 export type UploadPaymentReceiptCommand = Readonly<{
   /* Uno o varios pagos; varios solo en pospago (ReceiptAllocationPolicy). */
   paymentIds: readonly string[];
-  /* Las sucursales de quien sube el comprobante: todos los pagos tienen que
-     ser de alguna. Sin valor solo en las pruebas sin sesión. */
   clientIds?: readonly string[];
   file: ReceiptUpload;
 }>;
@@ -52,8 +50,6 @@ export class UploadPaymentReceipt {
 
     const stored = await this.receiptProcessor.process(command.file);
     return withFreshPaymentCode(this.paymentCodes, (code) => this.persistence.saveUploadedReceipt({
-      /* Dueña: la sucursal de la primera recarga, la de la referencia de pago
-         que el cliente vio al pagar. */
       clientId: ordered[0]!.clientId,
       clientIds: [...new Set(ordered.map((payment) => payment.clientId))],
       groupId: this.policy.payingGroup(ordered),

@@ -47,8 +47,6 @@ export default function InvoicesDashboard({ accountType }: { accountType: Accoun
   return <AccountShell accountType={accountType} activePage="invoices" contentSize="wide"><InvoicesContent accountType={accountType} /></AccountShell>;
 }
 
-/* Con «Todas las sucursales» la lista las junta y cada fila dice de cuál es;
-   con una, se ve como siempre. */
 function InvoicesContent({ accountType }: { accountType: AccountType }) {
   const revision = usePlatformUpdates();
   const { branch, branches, select } = useBranch();
@@ -64,9 +62,6 @@ function InvoicesContent({ accountType }: { accountType: AccountType }) {
      techo invisible de 50 transacciones. */
   useEffect(() => { const timer = window.setTimeout(() => setSearch(query.trim()), 300); return () => window.clearTimeout(timer); }, [query]);
   const [reloads, setReloads] = useState(0);
-  /* El código del pago recién enviado: el cliente lo necesita ahora, para
-     pasárselo al gestor. Va con la sucursal en la que se envió: si cambia de
-     sucursal deja de verse, y otra transferencia lo sustituye. */
   const [sentPayment, setSentPayment] = useState<{ code: string; clientId: string | null } | null>(null);
   const sentPaymentCode = sentPayment && sentPayment.clientId === (clientId ?? null) ? sentPayment.code : null;
   const paymentSent = (code: string) => { setSentPayment({ code, clientId: clientId ?? null }); setReloads((value) => value + 1); };
@@ -80,17 +75,12 @@ function InvoicesContent({ accountType }: { accountType: AccountType }) {
 
   useEffect(() => { detailRef.current = detail; }, [detail]);
 
-  /* La plataforma también la filtra el servidor: filtrar solo la página dejaba
-     páginas vacías y contaba mal. */
   const filters = useMemo(() => ({ page: pageNumber, limit: PAGE_SIZE, search: search || undefined, from: fromDate || undefined, to: toDate || undefined, clientId, platform: platform ? platform.toUpperCase() as TransactionListItem["platforms"][number] : undefined }), [pageNumber, search, fromDate, toDate, clientId, platform]);
 
   useEffect(() => { let active = true; getMyPayments(filters).then((result) => { if (active) { setGroups(result.items); if (!filters.platform) setKnownPlatforms((current) => new Set([...current, ...result.items.flatMap((group) => group.recharges).flatMap((item) => item.platforms.map((value) => value.toLowerCase()))])); setPageInfo({ totalItems: result.totalItems, totalPages: result.totalPages }); setUpdatedAt(new Date()); setError(""); } }).catch((reason: unknown) => { if (active) setError(describeError(reason)); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [clientId, revision, reloads, filters]);
   const detailId = detail?.id;
   useEffect(() => { if (!detailId) return; let active = true; getMyTransactionDetail(detailId).then((next) => { if (active) setDetail(next); }).catch(() => undefined); return () => { active = false; }; }, [clientId, detailId, revision]);
 
-  /* Una verificación aprobada o rechazada puede juntar o separar recargas de
-     un pago, así que la lista se vuelve a pedir entera; el detalle abierto se
-     actualiza al momento. La reconexión y el sondeo los cubre usePlatformUpdates. */
   useEffect(() => {
     let active = true;
     const stop = subscribeRealtime<VerificationRealtimeEvent>("verification:changed", (event) => {
@@ -108,8 +98,6 @@ function InvoicesContent({ accountType }: { accountType: AccountType }) {
     return () => { active = false; stop(); };
   }, [clientId]);
   // Ofrecer solo lo que el cliente tiene: filtrar por una plataforma sin
-  // recargas solo produce un vacio sin explicacion. Se recuerdan las vistas sin
-  // filtro, para que elegir una no haga desaparecer las otras.
   const availablePlatforms = useMemo(() => (["meta", "google", "tiktok"] as const).filter((item) => knownPlatforms.has(item) || platform === item), [knownPlatforms, platform]);
   const hasFilters = Boolean(query.trim() || fromDate || toDate || platform);
   function clearFilters() { setFromDate(""); setToDate(""); setPlatform(null); setQuery(""); setPageNumber(1); }
@@ -118,15 +106,12 @@ function InvoicesContent({ accountType }: { accountType: AccountType }) {
     const first = (pageNumber - 1) * PAGE_SIZE + 1;
     return `${first}-${Math.min(first + groups.length - 1, pageInfo.totalItems)} de ${pageInfo.totalItems}`;
   }, [pageInfo.totalItems, pageNumber, groups.length]);
-  /* Cambiar de plataforma también vuelve a la primera página. */
   function togglePlatform(item: AdvertisingPlatform) { setPlatform((current) => current === item ? null : item); setPageNumber(1); }
   /* Cualquier cambio de filtro vuelve a la primera página. */
   function changeQuery(value: string) { setQuery(value); setPageNumber(1); }
   function changeFrom(value: string) { setFromDate(value); setPageNumber(1); }
   function changeTo(value: string) { setToDate(value); setPageNumber(1); }
 
-  /* La fila de una recarga: igual en «por pagar» que en un pago de una sola
-     recarga, donde el código es el de su transferencia. */
   const rechargeRow = (item: TransactionListItem) => <article key={item.id} className={styles.invoiceRow}>
     {showBranch && <button type="button" className={styles.branchTag} onClick={() => select(item.clientId)} title={`Ver solo ${item.clientName}`}>{item.clientName}</button>}
     <DateCell value={item.createdAt} />
@@ -142,14 +127,10 @@ function InvoicesContent({ accountType }: { accountType: AccountType }) {
     <RowDetailLink className={styles.detailsLink} disabled={detailLoading} onClick={() => void openDetail(item.id)}>ver detalles</RowDetailLink>
   </article>;
 
-  /* Una transferencia que cubre varias recargas: una sola fila con su código,
-     lo pagado y el estado del pago; debajo, a la vista y sin desplegar nada,
-     cada recarga con su propio estado y su fecha. */
   const groupRow = (group: PaymentGroup) => {
     const platforms = [...new Set(group.recharges.flatMap((item) => item.platforms))];
     const branchCount = new Set(group.recharges.map((item) => item.clientId)).size;
     return <article key={group.key} className={`${styles.invoiceRow} ${styles.groupRow}`} aria-label={`Pago ${group.paymentCode ?? ""} de ${group.recharges.length} recargas`}>
-      {/* Como las demás filas: de qué sucursal es, o de cuántas. */}
       {showBranch && (branchCount === 1
         ? <button type="button" className={styles.branchTag} onClick={() => select(group.recharges[0]!.clientId)} title={`Ver solo ${group.recharges[0]!.clientName}`}>{group.recharges[0]!.clientName}</button>
         : <span className={styles.branchTag}>{branchCount} sucursales</span>)}
@@ -160,22 +141,17 @@ function InvoicesContent({ accountType }: { accountType: AccountType }) {
       <ListCell className={styles.cell} label="pagado"><span className={styles.amount}>{formatAmount(group.totalAmount)}</span>{!showBranch && branchCount > 1 && <span className={styles.groupBranches}>{branchCount} sucursales</span>}</ListCell>
       <ListCell className={styles.cell} label="pago"><div className={styles.statuses}><StatusPill tone={paymentStatusTone(group.paymentStatus)}>{paymentStatusLabel(group.paymentStatus)}</StatusPill></div></ListCell>
       <div className={styles.platforms} aria-label="Plataformas">{platforms.map((value) => <PlatformPill key={value} platform={value.toLowerCase() as AdvertisingPlatform} size="compact" />)}</div>
-      {/* Un solo «ver detalles»: el de la fila es el del pago, que es la transacción. */}
       <RowDetailLink className={styles.detailsLink} onClick={() => setPayment(group)}>ver detalles</RowDetailLink>
       <ul className={styles.groupRecharges} aria-label="Recargas de este pago">
         {group.recharges.map((item) => <li key={item.id} className={styles.groupRecharge}>
           <span className={styles.groupRechargeWhat}>{item.platforms.map((value) => <PlatformPill key={value} platform={value.toLowerCase() as AdvertisingPlatform} size="compact" collapsible />)}<span>{showBranch || branchCount > 1 ? item.clientName : "recarga"} · {formatDay(item.createdAt)}</span></span>
           <span className={styles.groupRechargeAmount}>{formatAmount(item.totalAmount)}</span>
-          {/* Con su etiqueta: sola, «Aprobada» se leía como el pago aprobado
-              aunque el pago siguiera en revisión. */}
           <span className={styles.groupRechargeStatus}><small>recarga</small><StatusPill tone={rechargeStatusTone(item.rechargeStatus)}>{rechargeStatusLabel(item.rechargeStatus)}</StatusPill></span>
         </li>)}
       </ul>
     </article>;
   };
 
-  /* «ver recarga» desde el detalle del pago: al cerrar la recarga se vuelve al
-     pago, que es de donde se venía. */
   function openRechargeFromPayment(id: string) { setReturnTo(payment); setPayment(null); void openDetail(id); }
   function closeDetail() { setDetail(null); if (returnTo) { setPayment(returnTo); setReturnTo(null); } }
 
@@ -184,11 +160,7 @@ function InvoicesContent({ accountType }: { accountType: AccountType }) {
   return <>
     <section className={styles.invoiceModule} aria-labelledby="transactions-heading">
       <h1 id="transactions-heading" className={styles.srOnly}>Mis transacciones</h1>
-      {/* Solo pospago debe recargas ya hechas; en prepago cada recarga se paga
-          al pedirla. Con «Todas», una transferencia puede cubrir varias sucursales. */}
       {(branch ? accountType === "flex" : branches.some((item) => item.accountType === "POSTPAGO")) && <GroupedPayment clientId={branch?.clientId ?? null} refresh={revision + reloads} onPaid={paymentSent} />}
-      {/* El aviso no trae margen propio (InlineNotice se usa en muchos sitios); la
-          separación con el buscador es la misma que deja «pagar juntas». */}
       {sentPaymentCode && <div className={styles.sentNotice}><InlineNotice>Recibimos tu transferencia. Código del pago: <CopyCode code={sentPaymentCode} tone="strong" size="body" /></InlineNotice></div>}
       <div className={styles.toolbar}>
         <SearchField value={query} onChange={changeQuery} placeholder="Buscar por código" placeholderTone="muted" />
@@ -208,9 +180,6 @@ function InvoicesContent({ accountType }: { accountType: AccountType }) {
         <span className={styles.metaRange}>{rangeLabel}{hasFilters && <TextButton onClick={clearFilters}>limpiar filtros</TextButton>}</span>
         <span>{updatedAt ? `actualizado a las ${formatClock(updatedAt)}` : "consultando…"}</span>
       </div>
-      {/* Una sola lista por fecha. Lo que se debe lo resume «pagar» arriba; aquí
-          cada recarga sin pagar va en su fila, y una transferencia que cubre
-          varias recargas es una sola fila (el pago es la transacción). */}
       <div className={styles.invoiceList} aria-live="polite" aria-busy={loading || detailLoading}>
         {groups.map((group) => group.recharges.length === 1 ? rechargeRow(group.recharges[0]!) : groupRow(group))}
         {loading && <p className={styles.emptyState}>Cargando transacciones…</p>}

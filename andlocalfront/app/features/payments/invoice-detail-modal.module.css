@@ -71,8 +71,6 @@
 
 .documentActions { grid-area: documents; display: flex; justify-self: end; gap: var(--space-8); padding-right: var(--space-6); }
 
-/* Arriba, bajo los documentos, para todos. Pegadas abajo (align-self: end)
-   dejaban un hueco vacío en el cliente cuando el resumen era alto. */
 .platformGrid { grid-area: platforms; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-2); align-self: start; }
 .platformCard { min-height: var(--platform-detail-height); border-radius: var(--radius-card); background: var(--color-surface-raised); padding: var(--space-3) var(--space-2); }
 .platformCard header { display: flex; align-items: center; gap: var(--space-1); }
@@ -121,5 +119,4 @@
 .payDetails { grid-area: pay; min-width: 0; align-self: start; }
 .paySummary { color: var(--color-text); font-size: var(--font-size-body-sm); font-weight: var(--font-weight-bold); }
 
-/* El código interno de la recarga, bajo el del pago: solo en la vista del equipo. */
 .rechargeCode { display: block; overflow: hidden; margin-top: var(--space-half); color: var(--color-text-muted); font-size: var(--font-size-caption); text-overflow: ellipsis; white-space: nowrap; }

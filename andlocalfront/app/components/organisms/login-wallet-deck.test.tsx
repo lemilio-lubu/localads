@@ -2,9 +2,6 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import LoginWalletDeck from "./login-wallet-deck";
 
-/* Ilustración del login: decorativa (aria-hidden). Lo que se prueba es que no
-   estorbe a quien usa lector y que reaccione al ratón sin romperse; las
-   animaciones de motion no se miden en jsdom. */
 const stage = (container: HTMLElement) => container.firstElementChild as HTMLElement;
 
 describe("LoginWalletDeck: la billetera del login", () => {

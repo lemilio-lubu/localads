@@ -68,8 +68,6 @@ export class AuthService {
     }
     try { await this.principalFor(user); }
     catch (error) {
-      /* principalFor rechaza por dos motivos: un rol que no existe o un
-         cliente sin ningún acceso activo. La bitácora dice cuál fue. */
       await this.audit.record({ action: "LOGIN_FAILED", outcome: "FAILURE", actorUserId: null, target: { type: "USER", id: user.id }, detail: { reason: isAuthRole(user.role) ? "INACTIVE_CLIENT" : "INVALID_ROLE" } });
       throw error;
     }
@@ -234,8 +232,6 @@ export class AuthService {
       const user = await this.database.authUser.findUnique({ where: { id: principal.userId }, select: { name: true } });
       return user?.name?.trim() || principal.username;
     }
-    /* Quien entra a una empresa entra a todas sus sucursales: se le muestra
-       la empresa, no la primera sucursal (que se confundía con la elegida). */
     const client = await this.database.client.findUnique({ where: { id: principal.clientId }, select: { name: true, group: { select: { name: true } } } });
     return client?.group?.name.trim() || client?.name.trim() || principal.username;
   }
@@ -309,11 +305,6 @@ export class AuthService {
 
   /* El rol llega de la base como texto libre. Un valor que no sea uno de los
      tres roles no puede firmarse en un token. */
-  /* Quién es la persona y a qué cuenta actúa. El cliente, la cuenta y su tipo
-     salen de sus membresías (client-access), no de la copia que guarda
-     AuthUser: así el tipo no se queda desfasado al cambiar la cuenta, y un
-     cliente, cuenta o membresía inactivos cortan el acceso en un solo punto.
-     Mientras el token lleve un único cliente, es el primero de sus accesos. */
   private async principalFor(user: { id: string; username: string; role: string; mustChangePassword?: boolean }): Promise<AuthPrincipal> {
     if (!isAuthRole(user.role)) throw new UnauthorizedException("La cuenta no tiene un rol valido");
     const identity = { userId: user.id, username: user.username, role: user.role, mustChangePassword: user.mustChangePassword === true };

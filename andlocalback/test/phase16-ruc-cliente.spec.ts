@@ -130,8 +130,6 @@ describe("Fase 16 - RUC contra la base", () => {
     await expect(clients.update(other.id, { ruc })).rejects.toMatchObject({ code: "CLIENT_RUC_EXISTS", status: 409 });
   });
 
-  /* Fronteras de la regla de identidad (client-identity.ts): el propio
-     cliente no cuenta como otro dueño, y el correo se compara sin mayúsculas. */
   it("editar un cliente conservando su RUC y su correo no choca consigo mismo", async () => {
     const input = profile(validRuc());
     const created = await clients.create(input, credentials(), null);

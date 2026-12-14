@@ -21,17 +21,12 @@ import ToggleChip from "../../components/atoms/toggle-chip";
 import Button from "../../components/atoms/button";
 import { platformLogo } from "../../lib/platform-logos";
 
-/* Empresa a la que se añade una sucursal: el alta no crea acceso, y la nueva
-   parte de los datos de la última sucursal (comparten RUC). */
 export type BranchTarget = { id: string; name: string; accessUsername: string | null; branches: AdminClient[] };
 
 type Props = {
   client: AdminClient | null;
-  /* Con empresa y sin cliente, el formulario da de alta una sucursal suya. */
   company?: BranchTarget | null;
-  /* Una sucursal no tiene acceso propio: su clave se cambia en la empresa. */
   onEditCompany?: (companyId: string) => void;
-  /* Cliente suelto: pasarlo a empresa con sucursales. */
   onConvert?: (client: AdminClient) => void;
   open: boolean;
   /* Solo el admin elige gestor. Un gestor se asigna a sí mismo y el backend lo
@@ -60,8 +55,6 @@ const creditPresets = [15, 30, 45, 60];
 
 export default function ClientFormModal({ client, company = null, onEditCompany, onConvert, open, isAdmin = false, onClose, onSaved, onCreated, onPasswordReset }: Props) {
   const reduceMotion = useReducedMotion();
-  /* Sucursal nueva: parte de la última de la empresa. El nombre no, que es lo
-     que la distingue. */
   const newBranch = !client && company ? company : null;
   const template = newBranch?.branches.at(-1) ?? null;
   const base = client ?? template;
@@ -323,7 +316,6 @@ export default function ClientFormModal({ client, company = null, onEditCompany,
   );
 }
 
-/* «Bogati ya tiene 3 sucursales: Norte, Sur y Centro». */
 function branchesLine(branches: AdminClient[]) {
   if (!branches.length) return undefined;
   const names = branches.map((branch) => branch.name);

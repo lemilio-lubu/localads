@@ -22,9 +22,6 @@ const platformIcon: Record<RechargePlatform, { src: string; label: string }> = {
   GOOGLE: { src: platformLogo("GOOGLE"), label: "Google" },
   TIKTOK: { src: platformLogo("TIKTOK"), label: "TikTok" },
 };
-/* Mismas medidas que el mazo de una sucursal (assets-dashboard). */
-/* El color va por posición, no por nombre: con cinco tonos dos nombres
-   pueden caer en el mismo y dos sucursales seguidas no se distinguirían. */
 const TONES = 8;
 const STRIP = 40;
 const SELECTED_TOP = 16;
@@ -35,16 +32,6 @@ const readMetrics = (element: HTMLElement) => {
 };
 const cents = (values: number[]) => values.reduce((sum, value) => sum + Math.round(value * 100), 0) / 100;
 
-/* «Tus activos» con «Todas las sucursales»: el mismo mazo de la billetera,
-   con una tarjeta por sucursal en vez de por plataforma, y la del total con
-   lo de todas y lo que queda por pagar. Tocar una la abre (sus plataformas y
-   su crédito); cada plataforma lleva a su tarjeta en esa sucursal y «ver
-   detalle» la elige en el filtro. El crédito no se
-   suma: es de cada sucursal. */
-/* El saldo total «cuenta» de 0 a su valor (0,6 s, frenando al final) la
-   primera vez que se carga en la sesión; después, y con «reducir
-   movimiento», sale directo. En desarrollo (StrictMode) no se ve: el primer
-   efecto marca «played» y su limpieza la cancela; en producción va bien. */
 const COUNTED_KEY = "activos-total-contado";
 function useCountUp(target: number, ready: boolean, still: boolean) {
   const [shown, setShown] = useState<number | null>(null);
@@ -94,8 +81,6 @@ export default function AllBranchesAssets() {
   const owed = summaries?.flatMap((item) => item.payable) ?? [];
   const owedTotal = cents(owed.map((payment) => payment.expectedAmount));
   const overdue = owed.filter((payment) => payment.status === "OVERDUE").length;
-  /* Si toda la deuda es de una sucursal, el enlace abre sus facturas, donde
-     se paga; si es de varias, la lista con todas. */
   const debtors = summaries?.filter((item) => item.payable.length > 0) ?? [];
   const invoicesHref = debtors.length === 1 ? `/flex/facturas?${branchParam}=${encodeURIComponent(debtors[0]!.branch.clientId)}` : "/flex/facturas";
   const route = branches.some((branch) => branch.accountType === "PREPAGO") ? "/prepago" : "/flex";
@@ -149,9 +134,6 @@ export default function AllBranchesAssets() {
           </span>}
         </motion.div>;
       })}
-      {/* El total va por encima de todas: su z-index fijo (4) es del mazo de
-          plataformas, que tiene como mucho 3; con 5 sucursales o más la última
-          lo tapaba. */}
       <article className={`${deck.assetCard} ${deck.totalCard}`} style={{ zIndex: cards.length + 2 }}><span className={deck.cardContent}>
         <span className={deck.totalBalance}>
           <span>{error ? "balance no disponible" : summaries ? `saldo total · ${branches.length} sucursales` : "consultando balance…"}</span>

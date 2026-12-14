@@ -126,7 +126,6 @@ describe("PrismaTransactionVerificationRepository", () => {
       payments: [{ id: payment!.id, expectedVersion: payment!.version }],
       receipt: { id: "receipt-code-taken-2", code: taken, originalName: "n.pdf", mimeType: "application/pdf", size: 1, url: "/n.pdf", checksum: "hash-code-taken-2" },
     })).rejects.toMatchObject({ code: "PAYMENT_CODE_TAKEN", status: 409 });
-    // La transacción se deshizo: el pago sigue admitiendo comprobante.
     expect(await prisma.payment.findUnique({ where: { id: "payment-code-taken" }, select: { status: true } })).toEqual({ status: "REJECTED" });
   });
 

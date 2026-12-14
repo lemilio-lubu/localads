@@ -40,10 +40,6 @@ export function clientOwnershipWhere(scope: ManagerScope): Readonly<Record<strin
   return { AND: conditions };
 }
 
-/* El recorte de una transferencia (comprobante). Normalmente es de un solo
-   cliente, pero en multicuenta puede pagar varias sucursales de una empresa:
-   un gestor solo la ve y la decide si todas son de su cartera; si alguna no
-   lo es, queda para los admins. */
 export function receiptOwnershipWhere(scope: ManagerScope): Readonly<Record<string, unknown>> {
   const ownership = clientOwnershipWhere(scope);
   if (!Object.keys(ownership).length) return {};

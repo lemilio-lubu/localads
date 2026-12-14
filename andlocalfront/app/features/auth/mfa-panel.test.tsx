@@ -241,7 +241,7 @@ describe("MfaEnrollment: activar el doble factor", () => {
   });
 
   it("descargar baja un .txt con los códigos", async () => {
-    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) { /* sin navegar */ });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) { });
     await enable();
     await userEvent.click(screen.getByRole("button", { name: "descargar" }));
     expect(click).toHaveBeenCalledOnce();

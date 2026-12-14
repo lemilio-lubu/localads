@@ -1,7 +1,5 @@
 import type { PaymentGroup, TransactionListItem } from "../app/lib/recharges-api";
 
-/* Datos de ejemplo con forma real de la API, para no repetirlos en cada prueba.
-   Cada prueba cambia solo lo que le importa con el segundo argumento. */
 export function recharge(overrides: Partial<TransactionListItem> = {}): TransactionListItem {
   return {
     id: "r1", code: "REC-1", paymentCode: "TX-1", clientId: "norte", clientName: "Migo Norte", accountId: "a1", accountTypeSnapshot: "POSTPAGO",

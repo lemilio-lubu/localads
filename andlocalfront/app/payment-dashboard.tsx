@@ -15,8 +15,6 @@ export default function PaymentDashboard({ accountType }: { accountType: Account
   return <AccountShell accountType={accountType} activePage="payment"><PaymentContent accountType={accountType} /></AccountShell>;
 }
 
-/* La referencia del concepto es de cada sucursal: con «Todas» se pregunta
-   primero cuál va a pagar. */
 function PaymentContent({ accountType }: { accountType: AccountType }) {
   const { branch, branches, select } = useBranch();
   const prepaid = accountType === "prepago";

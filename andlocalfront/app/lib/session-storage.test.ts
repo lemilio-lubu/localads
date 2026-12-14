@@ -1,8 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readSession, writeSession } from "./session-storage";
 
-/* Si el navegador bloquea los datos del sitio, sessionStorage lanza
-   SecurityError: la pantalla no debe caerse por eso. */
 describe("sessionStorage sin sorpresas", () => {
   afterEach(() => { vi.restoreAllMocks(); window.sessionStorage.clear(); });
 

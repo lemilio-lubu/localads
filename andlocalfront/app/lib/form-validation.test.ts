@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { normalizeRuc, rucKind, validateClientFields, validateRuc, validateTeamEmail, validateTeamName } from "./form-validation";
 
-/* Espejo de las reglas del backend: avisan antes de enviar. Los RUC de ejemplo
-   cumplen (o rompen a propósito) el módulo 10 de la cédula ecuatoriana. */
 const naturalRuc = "1710034065001";
 const publicRuc = "1760001550001";
 const companyRuc = "1790012345001";

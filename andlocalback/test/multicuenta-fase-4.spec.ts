@@ -17,10 +17,6 @@ import { createTestDatabase } from "./support/postgres-test-database";
 import { testPrismaClient } from "./support/prisma-client";
 import { recordingAudit } from "./support/security-audit";
 
-/* Multicuenta, fase 4: los avisos de una sucursal llegan a quien entra a
-   ella por su membresía, dicen de qué sucursal son y el correo va a la
-   persona. */
-
 const credentials = {
   prepare: async (email: string) => ({ username: email.trim().toLowerCase(), temporaryPassword: "Abcd2345Wxyz", passwordHash: "scrypt$s$h" }),
   issue: async (username: string) => ({ username, temporaryPassword: "Wxyz2345Abcd", passwordHash: "scrypt$s$nuevo" }),

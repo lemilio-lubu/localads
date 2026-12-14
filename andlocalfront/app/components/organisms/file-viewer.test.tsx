@@ -3,15 +3,11 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import FileViewer from "./file-viewer";
 
-/* El visor de comprobantes y facturas. jsdom no tiene URL.createObjectURL ni
-   mide nada: se simula la URL del blob y, donde importa el límite del
-   arrastre, las medidas de la imagen y del escenario. */
 const file = { url: "/api/v1/files/receipts/rc1/content", name: "comprobante.png" };
 const image = (type = "image/png") => new Blob(["x"], { type });
 
 beforeEach(() => {
   Object.assign(URL, { createObjectURL: vi.fn(() => "blob:archivo"), revokeObjectURL: vi.fn() });
-  /* jsdom solo captura punteros reales; los de fireEvent no existen para él. */
   vi.spyOn(Element.prototype, "setPointerCapture").mockImplementation(() => undefined);
 });
 
@@ -228,8 +224,6 @@ describe("FileViewer: acercar, girar y ajustar una imagen", () => {
 });
 
 describe("FileViewer: el límite del arrastre", () => {
-  /* Imagen de 400×300 en un escenario de 400×300: al 150 % sobran 100 px a
-     cada lado en horizontal y 75 en vertical. */
   beforeEach(() => {
     Object.defineProperty(HTMLImageElement.prototype, "offsetWidth", { configurable: true, get: () => 400 });
     Object.defineProperty(HTMLImageElement.prototype, "offsetHeight", { configurable: true, get: () => 300 });
@@ -261,7 +255,6 @@ describe("FileViewer: el límite del arrastre", () => {
     await screen.findByRole("img");
     await userEvent.click(screen.getByRole("button", { name: "Girar" }));
     await userEvent.keyboard("+{ArrowLeft}{ArrowLeft}{ArrowUp}{ArrowUp}");
-    /* Girada: 300×400 al 150 % = 450×600 → sobran 25 en horizontal y 150 en vertical. */
     expect(picture().style.transform).toContain("translate3d(25px, 120px, 0px)");
   });
 

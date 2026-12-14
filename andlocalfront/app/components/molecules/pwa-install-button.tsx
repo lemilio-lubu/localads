@@ -53,7 +53,6 @@ function getInstallStatus() {
     || ("standalone" in navigator && Boolean((navigator as Navigator & { standalone?: boolean }).standalone));
 }
 
-/* compact: en la cabecera del portal, en el celular queda solo el icono. */
 export default function PwaInstallButton({ className = "", compact = false }: { className?: string; compact?: boolean }) {
   const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
   const installed = useSyncExternalStore(subscribeInstallStatus, getInstallStatus, () => false);

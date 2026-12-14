@@ -18,17 +18,8 @@ function totalOf(payments: readonly PayablePayment[]) {
   return payments.reduce((cents, payment) => cents + Math.round(payment.expectedAmount * 100), 0) / 100;
 }
 
-/* Cuántas sucursales distintas hay entre estos pagos. */
 const branchCount = (payments: readonly PayablePayment[]) => new Set(payments.map((payment) => payment.clientId)).size;
 
-/**
- * Encima de la lista de un cliente pospago, la invitación a pagar juntas las
- * recargas que debe, y la ventana para hacerlo con una sola transferencia.
- * Solo aparece con dos o más por pagar. `refresh` cambia cuando la pantalla vuelve a pedir sus datos.
- *
- * `clientId`: la sucursal elegida, o null con «Todas»: entonces junta lo que
- * deben todas, y una transferencia puede cubrir varias sucursales.
- */
 export default function GroupedPayment({ clientId, refresh, onPaid }: { clientId: string | null; refresh: number; onPaid: (paymentCode: string) => void }) {
   const [payments, setPayments] = useState<PayablePayment[]>([]);
   const [reloads, setReloads] = useState(0);
@@ -45,10 +36,6 @@ export default function GroupedPayment({ clientId, refresh, onPaid }: { clientId
   /* Un pago aprobado o rechazado cambia lo que se debe. */
   useEffect(() => subscribeRealtime<VerificationRealtimeEvent>("verification:changed", () => setReloads((value) => value + 1)), []);
 
-  /* Desde una sola recarga: es el resumen de lo que se debe, ahora que la
-     lista no tiene una sección aparte. Con una se paga ella sola (el mismo
-     flujo, N = 1). La tarjeta habla de pagar, no de deber, para no leerse como
-     un permiso de pedir más recargas. */
   if (payments.length === 0) return null;
   const single = payments.length === 1;
   return <>
@@ -79,10 +66,7 @@ function GroupedPaymentModal({ payments, preselected, onClose, onPaid }: { payme
   const chosen = useMemo(() => payments.filter((payment) => selected.has(payment.paymentId)), [payments, selected]);
   const total = totalOf(chosen);
   const allChosen = chosen.length === payments.length;
-  /* Con varias sucursales, cada fila dice de cuál es. */
   const manyBranches = branchCount(payments) > 1;
-  /* La referencia de pago es de una sucursal: la de la primera recarga
-     elegida, que es también la dueña del comprobante en el servidor. */
   const payer = chosen[0]?.clientId;
 
   function toggle(id: string, checked: boolean) {
@@ -114,8 +98,6 @@ function GroupedPaymentModal({ payments, preselected, onClose, onPaid }: { payme
       {payments.map((payment) => <li key={payment.paymentId}>
         <Checkbox className={`${styles.row} ${manyBranches ? styles.withBranch : ""}`} checked={selected.has(payment.paymentId)} onChange={(checked) => toggle(payment.paymentId, checked)}>
           {manyBranches && <span className={styles.branch}>{payment.clientName}</span>}
-          {/* La recarga se reconoce por su fecha: su código es interno y el del
-              pago nace al subir esta transferencia. */}
           <span className={styles.code}>recarga del {formatDay(payment.createdAt)}</span>
           {payment.dueDate && <span className={`${styles.due} ${payment.status === "OVERDUE" ? styles.overdue : ""}`}>{dueLabel(payment.dueDate)}</span>}
           <strong className={styles.amount}>{formatAmount(payment.expectedAmount)}</strong>

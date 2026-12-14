@@ -52,7 +52,6 @@ describe("TransactionsGateway", () => {
 
     await gateway.handleConnection({ handshake: { auth: { accessToken: "jwt" } }, data: {}, join, disconnect } as never);
 
-    // Su sala personal (bandeja de avisos) y las de su sucursal; ninguna otra.
     expect(join.mock.calls.map(([room]) => room)).toEqual(["user:user-1", "account:account-1", "platforms:client:client-1"]);
     expect(disconnect).not.toHaveBeenCalled();
   });

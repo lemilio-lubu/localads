@@ -3,8 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import ModalShell from "./modal-shell";
 
-/* Organismo: el contrato de accesibilidad de todos los modales del producto
-   (foco atrapado, Escape, foco devuelto, sin scroll detrás). */
 function Modal({ open, onClose }: { open: boolean; onClose: () => void }) {
   return <ModalShell open={open} labelledBy="t" onClose={onClose}><h2 id="t">Detalle</h2><button type="button">primero</button><button type="button">último</button></ModalShell>;
 }

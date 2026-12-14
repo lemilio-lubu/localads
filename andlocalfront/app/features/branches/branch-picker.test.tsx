@@ -5,8 +5,6 @@ import { BranchContext, type BranchSelection } from "../../lib/branch-selection"
 import type { Branch } from "../../lib/recharges-api";
 import BranchPicker from "./branch-picker";
 
-/* El filtro de sucursal de la cabecera. La selección viene del contexto que
-   pone AccountShell; aquí se da a mano para ver qué se elige. */
 const branches: Branch[] = [
   { clientId: "norte", accountId: "a1", accountType: "POSTPAGO", name: "Migo Norte", company: "Migo S.A." },
   { clientId: "sur", accountId: "a2", accountType: "PREPAGO", name: "Migo Sur", company: "Migo S.A." },
@@ -162,8 +160,6 @@ describe("BranchPicker: qué sucursal se ve", () => {
 });
 
 describe("BranchPicker: la lista con scroll propio (hoja del celular)", () => {
-  /* jsdom no mide: se simula una lista de 100 px con 400 de contenido y
-     opciones de 40 px, cada una 50 px más abajo que la anterior. */
   function measure(list: HTMLElement) {
     Object.defineProperty(list, "scrollHeight", { configurable: true, value: 400 });
     Object.defineProperty(list, "clientHeight", { configurable: true, value: 100 });

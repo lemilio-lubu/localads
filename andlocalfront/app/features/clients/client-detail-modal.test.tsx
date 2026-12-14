@@ -11,7 +11,6 @@ import ClientDetailModal from "./client-detail-modal";
 vi.mock("../../lib/admin-clients-api", () => ({ getAdminClientDetail: vi.fn() }));
 vi.mock("../../lib/admin-recharges-api", () => ({ getAdminTransactionsPage: vi.fn() }));
 
-/* Hoy, para los plazos: 13 de diciembre de 2026 a mediodía en Guayaquil. */
 const today = new Date("2026-12-13T17:00:00.000Z");
 
 const postpago = (creditDays = 30): AdminClient["account"] => ({ id: "a1", type: "POSTPAGO", status: "ACTIVE", creditDays, creditLimit: 1000, platforms: ["META", "TIKTOK"] });
@@ -26,9 +25,7 @@ function respond(items: TransactionListItem[], summary: AdminClientDetail["platf
 }
 
 const money = (text: string | null | undefined) => text?.replace(/\s/g, " ");
-/* El valor de una tarjeta de métrica: lo que va junto a su etiqueta. */
 const metric = (label: string) => money(screen.getByText(label, { selector: "small" }).parentElement?.querySelector("strong")?.textContent);
-/* La etiqueta del tipo de cuenta parte la palabra con un <b>: «cliente <b>pos</b>pago». */
 const badge = (text: string) => screen.getByText((_, element) => element?.tagName === "SPAN" && element.textContent === text);
 
 const history = [
@@ -72,7 +69,6 @@ describe("ClientDetailModal: ficha de un cliente", () => {
     expect(badge("cliente pospago")).toBeInTheDocument();
     expect(metric("operaciones")).toBe("3");
     expect(metric("inversión")).toBe("US$ 150,00");
-    /* De octubre a diciembre: tres meses de historia. */
     expect(money(screen.getByText("consumo promedio mensual").nextElementSibling?.textContent)).toBe("US$ 50,00");
     expect(money(screen.getByText("última recarga").nextElementSibling?.textContent)).toBe("US$ 100,00");
     expect(screen.getByText("operaciones con meta").previousElementSibling).toHaveTextContent("2");

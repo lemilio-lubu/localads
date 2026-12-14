@@ -21,7 +21,6 @@ import styles from "./company-form-modal.module.css";
 import { platformLogo } from "../../lib/platform-logos";
 
 type Props = {
-  /* Sin id, crea una empresa nueva con sus sucursales; con id, la edita. */
   companyId: string | null;
   isAdmin?: boolean;
   onClose: () => void;
@@ -51,17 +50,13 @@ export default function CompanyFormModal({ companyId, isAdmin = false, onClose, 
   const [managerId, setManagerId] = useState("");
   const [managers, setManagers] = useState<TeamMember[]>([]);
   const [branches, setBranches] = useState<Branch[]>([emptyBranch()]);
-  /* Se edita una sucursal a la vez; las demás quedan en una línea. */
   const [openBranch, setOpenBranch] = useState(0);
   const [creditTermDays, setCreditTermDays] = useState<number[] | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [pending, setPending] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
-  /* Un RUC o correo que ya usa otro cliente: se marca en su sucursal. */
   const [serverError, setServerError] = useState<{ branch: number; field: "ruc" | "email"; message: string } | null>(null);
-  /* Las sucursales añadidas después del último envío: no enseñan errores
-     hasta el siguiente, sin esconder los del resto. */
   const [fresh, setFresh] = useState<ReadonlySet<number>>(new Set());
   const [resetStep, setResetStep] = useState<"idle" | "confirm" | "pending">("idle");
   const [resetError, setResetError] = useState("");
@@ -98,12 +93,9 @@ export default function CompanyFormModal({ companyId, isAdmin = false, onClose, 
     setBranches((current) => current.map((branch, position) => position === index ? { ...branch, ...changes } : branch));
   }
 
-  /* La nueva copia de la anterior lo que suelen compartir: RUC, correo de
-     facturas, cuenta y plataformas. El nombre es lo que la distingue. */
   function addBranch() {
     const at = branches[openBranch] ? openBranch : branches.length - 1;
     const previous = branches[at];
-    /* Incompleta: enseña sus errores, también si era nueva. */
     if (Object.keys(branchErrors(previous)).length) {
       setSubmitted(true);
       setFresh((current) => { const next = new Set(current); next.delete(at); return next; });
@@ -115,7 +107,6 @@ export default function CompanyFormModal({ companyId, isAdmin = false, onClose, 
   }
 
   function removeBranch(index: number) {
-    /* Los índices de detrás bajan uno: el error y las nuevas los siguen. */
     const shift = (position: number) => position > index ? position - 1 : position;
     setServerError((current) => !current || current.branch === index ? null : { ...current, branch: shift(current.branch) });
     setFresh((current) => new Set([...current].filter((position) => position !== index).map(shift)));
@@ -172,7 +163,6 @@ export default function CompanyFormModal({ companyId, isAdmin = false, onClose, 
   }
 
   const count = editing ? company?.branches.length ?? 0 : branches.length;
-  /* Un gestor con solo algunas sucursales la ve, pero no la cambia. */
   const locked = editing && company !== null && !company.manageable;
   const errorsOf = (index: number) => ({ ...(submitted && !fresh.has(index) ? allBranchErrors[index] : {}), ...(serverError?.branch === index && { [serverError.field]: serverError.message }) });
   const accessChanged = editing && company && accessEmail.trim().toLowerCase() !== company.accessUsername;
@@ -189,8 +179,6 @@ export default function CompanyFormModal({ companyId, isAdmin = false, onClose, 
               <Field label="Nombre de la empresa" Icon={Building2} error={submitted ? nameError : undefined}>
                 {({ id, describedBy, invalid }) => <TextInput id={id} value={name} readOnly={locked} onChange={(event) => { setName(event.target.value); setError(""); }} maxLength={80} autoComplete="organization" placeholder="Ej. Bogati" aria-invalid={invalid} aria-describedby={describedBy} />}
               </Field>
-              {/* Las sucursales comparten el RUC de la empresa, y la factura va a
-                  nombre del dueño de ese RUC, no del local. */}
               <Field label="Razón social" Icon={FileText} error={submitted ? legalNameError : undefined} hint="A este nombre salen las facturas de todas sus sucursales">
                 {({ id, describedBy, invalid }) => <TextInput id={id} value={legalName} readOnly={locked} onChange={(event) => { setLegalName(event.target.value); setError(""); }} maxLength={300} placeholder="Ej. Comercial Bogati S.A." aria-invalid={invalid} aria-describedby={describedBy} />}
               </Field>
@@ -261,7 +249,6 @@ function BranchSummary({ index, branch, invalid, canRemove, onOpen, onRemove }: 
   );
 }
 
-/* Ejemplo de nombre con el de la empresa: «Ej. Bogati Sur» en la segunda. */
 const exampleAreas = ["Norte", "Sur", "Centro", "Matriz"];
 
 function BranchEditor({ index, companyName, branch, errors, copied, canRemove, creditTermDays, onChange, onRemove }: { index: number; companyName: string; branch: Branch; errors: Partial<Record<ClientProfileField, string>>; copied: boolean; canRemove: boolean; creditTermDays: number[] | null; onChange: (changes: Partial<Branch>) => void; onRemove: () => void }) {

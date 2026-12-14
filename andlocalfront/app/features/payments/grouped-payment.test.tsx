@@ -6,9 +6,6 @@ import { subscribeRealtime } from "../../lib/realtime-socket";
 import { getMyPayablePayments, uploadGroupedPaymentReceipt, type PayablePayment } from "../../lib/recharges-api";
 import GroupedPayment from "./grouped-payment";
 
-/* Pagar juntas las recargas que se deben, con una sola transferencia. Se
-   sustituyen los puertos (lo que se debe, la subida, la cuenta de cobro y el
-   socket) y se fija la fecha para que «vence en N días» no dependa del día. */
 vi.mock("../../lib/recharges-api", () => ({ getMyPayablePayments: vi.fn(), uploadGroupedPaymentReceipt: vi.fn() }));
 vi.mock("../../lib/payment-account-api", async (importOriginal) => ({ ...(await importOriginal<typeof import("../../lib/payment-account-api")>()), getPaymentAccount: vi.fn() }));
 vi.mock("../../lib/realtime-socket", () => ({ subscribeRealtime: vi.fn() }));

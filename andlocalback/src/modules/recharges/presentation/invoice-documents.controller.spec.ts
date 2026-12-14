@@ -8,9 +8,6 @@ import type { AuthPrincipal } from "../../auth/auth.types";
 import type { GetInvoiceDocument } from "../application/use-cases/get-invoice-document";
 import { InvoiceDocumentsController } from "./invoice-documents.controller";
 
-/* El controlador del PDF de factura: quién mira lo dice el token, y el PDF
-   sale sin caché y sin que el navegador adivine el tipo. La regla de quién
-   puede abrirla está probada en el caso de uso (test/invoice-authorization.spec.ts). */
 const client: AuthPrincipal = { userId: "u1", username: "cliente", role: "CLIENT", clientId: "c1", accountId: "a1", accountType: "PREPAGO" };
 const admin: AuthPrincipal = { ...client, role: "ADMIN", clientId: null, accountId: null, accountType: null };
 

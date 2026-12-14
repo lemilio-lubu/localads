@@ -21,7 +21,6 @@ type Props = {
   destination?: string | null;
   /* Dónde están los datos para pagar; solo se ofrece al pospago, que paga después. */
   payHref?: string;
-  /* Con varias sucursales, para cuál es: la confirmación lo repite en grande. */
   branchName?: string | null;
   error: string;
   onConfirm: () => void;

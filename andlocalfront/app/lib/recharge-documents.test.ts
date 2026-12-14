@@ -1,9 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getRechargeDocument, saveRechargeDocument } from "./recharge-documents";
 
-/* jsdom no trae IndexedDB y el proyecto no tiene fake-indexeddb: aquí va un
-   doble mínimo con la misma secuencia de eventos (upgradeneeded → success,
-   complete/error/abort en la transacción). */
 type Failure = "open" | "write" | "abort" | "read" | null;
 
 function fakeIndexedDb(failure: Failure = null) {

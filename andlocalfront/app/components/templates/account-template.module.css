@@ -6,30 +6,14 @@
 .wideWorkspace { grid-template-columns: var(--layout-wide-sidebar) minmax(0, var(--layout-wide-content)); gap: var(--layout-wide-gutter); }
 .content { width: 100%; min-width: 0; }
 
-/* La cabecera (logo, sucursal, avisos, instalar) queda fija arriba al
-   desplazar, en escritorio y tablet: el selector de sucursal está siempre a
-   mano. Se lleva el aire de arriba de la página para que el contenido no
-   asome por encima. Su fondo cubre todo el ancho con un ::before (un
-   box-shadow con clip-path recortaría los menús que abren hacia abajo).
-   Sin línea de corte: el fondo es translúcido y desenfoca lo que pasa por
-   debajo, y bajo él un degradado de 24px (el hueco hasta el contenido) funde el contenido al entrar. */
 @media (min-width: 881px) {
   .pageShell { padding-top: 0; overflow-x: clip; }
-  /* 16px más de aire bajo los botones, que el contenido no entre pegado a
-     ellos; se descuentan del hueco de debajo y sin desplazar nada se mueve. */
   .header { position: sticky; z-index: 40; top: 0; height: calc(var(--layout-page-top) + var(--layout-header-height) + var(--space-2)); padding-block: var(--layout-page-top) var(--space-2); }
   .workspace { margin-top: calc(var(--layout-section-gap) - var(--space-2)); }
-  /* Al moverse con el teclado, lo enfocado no queda escondido bajo ella. Va
-     solo en lo que pasa por debajo: como scroll-padding de html, enfocar la
-     propia cabecera (selector, campana, instalar) desplazaba la página.
-     Tampoco en los modales, que se desplazan por su cuenta sin cabecera. */
   .workspace :focus:not([aria-modal] *) { scroll-margin-top: calc(var(--layout-page-top) + var(--layout-header-height) + var(--space-4)); }
   .header::before, .header::after { position: absolute; z-index: -1; right: calc(50% - 50vw); left: calc(50% - 50vw); pointer-events: none; content: ""; }
-  /* Al 98 %: al 82 % la lista asomaba legible bajo la cabecera, sobre todo
-     donde el navegador no aplica el desenfoque. */
   .header::before { top: 0; bottom: 0; background: rgb(255 255 255 / 98%); backdrop-filter: blur(16px) saturate(1.4); -webkit-backdrop-filter: blur(16px) saturate(1.4); }
   .header::after { top: 100%; height: var(--space-3); background: linear-gradient(rgb(255 255 255 / 98%), rgb(255 255 255 / 0%)); }
-  /* Arriba del todo no hay nada debajo: el degradado aparece al desplazar. */
   @supports (animation-timeline: scroll()) {
     .header::after { animation: header-fade linear both; animation-range: 0 var(--space-3); animation-timeline: scroll(root); }
   }
@@ -66,8 +50,6 @@
   /* La cabecera deja libre a la derecha el sitio del avatar (48 + 16 de
      aire): sin ese hueco, el botón de instalar la app quedaba debajo. */
   .header { padding-right: calc(var(--space-6) + var(--space-2)); }
-  /* Si las acciones (sucursal, avisos, instalar) no caben junto al logo,
-     bajan a su propia fila en vez de quedar bajo el avatar. */
   .header { height: auto; min-height: var(--layout-header-height); flex-wrap: wrap; }
   .navFooter { position: absolute; top: var(--space-4); right: var(--space-3); display: flex; height: var(--layout-header-height); align-items: center; margin-top: 0; border-top: 0; padding-top: 0; }
   /* Arriba de la página el menú no puede subir: abre hacia abajo. */
@@ -87,10 +69,6 @@
 }
 .headerActions { display: flex; flex: none; align-items: center; gap: var(--space-1); }
 
-/* Va después de la regla base, que si no la pisa. Hasta 480 las acciones
-   siempre bajan a su fila, ya debajo del avatar: usan todo el ancho, también
-   el hueco que la cabecera le guarda a él. Antes se salían por la derecha y
-   el selector cortaba «Todas las sucursales». */
 @media (max-width: 480px) {
   .headerActions { flex: 1 1 100%; min-width: 0; margin-right: calc(-1 * (var(--space-6) + var(--space-2))); }
 }

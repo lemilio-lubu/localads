@@ -18,8 +18,6 @@ describe("SecureFilesController fase 11", () => {
       originalName: "transferencia cliente.png", mimeType, url: "/uploads/receipts/receipt-1.png",
       id: "receipt-1", clientId: "client-1",
     }),
-    /* La cartera del gestor la decide la base con receiptOwnershipWhere: aquí,
-       el comprobante es solo de gestor-1. */
     findFirst: vi.fn(({ where }: { where: { client?: { is?: { AND?: { managerId?: string }[] } } } }) => Promise.resolve(where.client?.is?.AND?.[0]?.managerId === "gestor-1" ? { id: "receipt-1" } : null)) } };
     const response = { type: vi.fn(), set: vi.fn(), sendFile: vi.fn().mockReturnValue("sent") };
     const storage = { put: vi.fn(), get: vi.fn() };

@@ -44,8 +44,6 @@ describe("consultas del cliente", () => {
     expect(Object.fromEntries(query)).toEqual({ page: "3", limit: "10", search: "TX-1", platform: "META", from: "2026-12-01T05:00:00.000Z", to: "2026-12-11T04:59:59.999Z", clientId: "sur" });
   });
 
-  /* Regresión: el rango se armaba con la medianoche UTC y en Ecuador «10/12»
-     pedía de las 19:00 del 9 a las 18:59 del 10. Ahora usa apiDayRange, como el equipo. */
   it("el filtro de fechas del cliente cubre el día entero de Ecuador", async () => {
     const api = spyApi(jsonResponse({ items: [] }));
     await getMyPayments({ from: "2026-12-10", to: "2026-12-10" });

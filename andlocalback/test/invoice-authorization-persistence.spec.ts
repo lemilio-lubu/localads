@@ -177,21 +177,15 @@ describe("persistencia de la autorización de facturas", () => {
     } });
     const code = async (invoiceId: string) => (await repository.loadDocumentSource(invoiceId))!.request.paymentCode;
 
-    // Pospago sin pagar al emitirla: sin «Transacción».
     expect(await code("fac-inv-rec")).toBeNull();
-    // La transferencia que llega después no cambia la factura ya emitida.
     await receipt("TX-DESPUES1", new Date("2026-12-11T15:00:00.000Z"));
     expect(await code("fac-inv-rec")).toBeNull();
-    // De las subidas antes de emitirla, la más reciente.
     await receipt("TX-ANTES001", new Date("2026-12-09T15:00:00.000Z"));
     await receipt("TX-ANTES002", new Date("2026-12-10T14:00:00.000Z"));
     expect(await code("fac-inv-rec")).toBe("TX-ANTES002");
-    // Una rechazada no cuenta, aunque sea la más reciente.
     await receipt("TX-RECHAZO1", new Date("2026-12-10T14:30:00.000Z"), "REJECTED");
     expect(await code("fac-inv-rec")).toBe("TX-ANTES002");
-    // Una recarga antigua conserva el TX-<uuid> que ya lleva su factura.
     expect(await code("fac-inv-a")).toBe("TX-FAC-a");
-    // El panel de facturas sin emitir enseña la misma «Transacción» que la factura.
     const listed = (await repository.listUnauthorized(50)).find((invoice) => invoice.invoiceId === "fac-inv-rec");
     expect(listed?.paymentCode).toBe("TX-ANTES002");
   });
@@ -203,7 +197,6 @@ describe("persistencia de la autorización de facturas", () => {
       await invoice("z");
       const claim = await repository.claimForAuthorization("fac-inv-z", now, later);
       if (claim.kind !== "CLAIMED") throw new Error(`esperaba CLAIMED, llegó ${claim.kind}`);
-      // El RUC es el compartido; el nombre, el del dueño de ese RUC.
       expect(claim.request.customer).toEqual({ name: "Comercial Factura S.A.", branch: "Cliente Factura", ruc: "1790012345001", email: "factura@example.test", address: null, phone: null });
     } finally {
       await prisma.client.update({ where: { id: "fac-client" }, data: { groupId: null } });

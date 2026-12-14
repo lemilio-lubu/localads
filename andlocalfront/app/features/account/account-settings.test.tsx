@@ -11,13 +11,11 @@ import AccountSettings from "./account-settings";
 vi.mock("../../lib/auth-api", () => ({ getCurrentUser: vi.fn(), refreshSession: vi.fn() }));
 vi.mock("../../lib/recharges-api", () => ({ landingFor: vi.fn() }));
 
-/* Una sección cualquiera de «mi cuenta»: lee el usuario y puede pedir recargarlo. */
 function Section() {
   const { user, reload } = useAccountUser();
   return <><p>Hola, {user.displayName}</p><button type="button" onClick={() => void reload()}>recargar</button></>;
 }
 
-/* El router simulado de test/setup.ts: el mismo objeto en cada llamada. */
 const router = routerOf();
 
 beforeEach(() => {

@@ -17,9 +17,6 @@ import { createTestDatabase } from "./support/postgres-test-database";
 import { testPrismaClient } from "./support/prisma-client";
 import { recordingAudit } from "./support/security-audit";
 
-/* Multicuenta, fase 3: un solo portal para todas las sucursales. Lo que una
-   persona puede ver u operar sale de sus membresías, no del token. */
-
 const credentials = {
   prepare: async (email: string) => ({ username: email.trim().toLowerCase(), temporaryPassword: "Abcd2345Wxyz", passwordHash: "scrypt$s$h" }),
   issue: async (username: string) => ({ username, temporaryPassword: "Wxyz2345Abcd", passwordHash: "scrypt$s$nuevo" }),
@@ -50,7 +47,6 @@ describe("Multicuenta fase 3 - el portal decide por membresías", () => {
     await testDatabase.drop();
   });
 
-  /* El principal tal como lo deja el token: la primera sucursal. */
   async function principalOf(username: string): Promise<AuthPrincipal> {
     const user = await prisma.authUser.findUniqueOrThrow({ where: { username } });
     return { userId: user.id, username, role: "CLIENT", clientId: user.clientId, accountId: user.accountId, accountType: user.accountType };
@@ -86,8 +82,6 @@ describe("Multicuenta fase 3 - el portal decide por membresías", () => {
     expect(await requireOwnAccount(policy, user, south.account.id)).toBe(south.account.id);
   });
 
-  /* Con varias sucursales no se adivina; con una sola, las pantallas abiertas
-     antes del cambio siguen funcionando sin decir la cuenta. */
   it("sin cuenta en la petición: se exige con varias sucursales y se deduce con una", async () => {
     const { user } = await companyWithTwo();
     await expect(requireOwnAccount(policy, user, undefined)).rejects.toMatchObject({ code: "ACCOUNT_REQUIRED", status: 400 });

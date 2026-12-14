@@ -3,8 +3,6 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/* Una copia del avatar por pestaña y por usuario. El módulo guarda esa copia:
-   cada prueba lo carga de nuevo. La sesión y la API son los puertos. */
 const session = { userId: "u1" as string | null };
 const fetchMyAvatar = vi.fn<() => Promise<Blob | null>>();
 

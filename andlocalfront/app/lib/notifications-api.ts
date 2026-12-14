@@ -11,7 +11,6 @@ export type AppNotification = {
   linkPath: string | null;
   entityType: string | null;
   entityId: string | null;
-  /* De qué sucursal es; branchName solo llega si entras a varias. */
   clientId: string | null;
   branchName: string | null;
   readAt: string | null;

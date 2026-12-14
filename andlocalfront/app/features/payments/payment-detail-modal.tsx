@@ -20,14 +20,9 @@ import styles from "./payment-detail-modal.module.css";
 type PaymentDetailModalProps = {
   payment: PaymentGroup | null;
   onClose: () => void;
-  /* Abre el detalle de siempre de una recarga (avance, desglose, factura). */
   onOpenRecharge: (rechargeId: string) => void;
 };
 
-/* El detalle de una transferencia que paga varias recargas: arriba lo que es
-   de la transferencia entera; debajo un bloque por sucursal con su subtotal,
-   porque lo primero que pregunta una empresa es cuánto es de cada una, y la
-   factura va por recarga. */
 export default function PaymentDetailModal({ payment, onClose, onOpenRecharge }: PaymentDetailModalProps) {
   const [viewing, setViewing] = useState<ViewerFile | null>(null);
   const [choosingInvoice, setChoosingInvoice] = useState(false);
@@ -48,9 +43,6 @@ export default function PaymentDetailModal({ payment, onClose, onOpenRecharge }:
         <div><dt>Estado de pago</dt><dd><StatusPill tone={paymentStatusTone(payment.paymentStatus)}>{paymentStatusLabel(payment.paymentStatus)}</StatusPill></dd></div>
         <div><dt>Total</dt><dd className={styles.total}>{formatAmount(payment.totalAmount)}</dd></div>
       </dl>
-      {/* Los mismos círculos que el detalle de una recarga. La transferencia es
-          una; las facturas son una por recarga, así que el círculo dice cuántas
-          hay y, si son varias, deja elegir cuál abrir. */}
       <div ref={documents} className={styles.documents} aria-label="Documentos del pago">
         <DocumentRing label="facturas"
           {...(issued.length === 0
@@ -72,9 +64,6 @@ export default function PaymentDetailModal({ payment, onClose, onOpenRecharge }:
           <span>{branch.recharges.length === 1 ? "1 recarga" : `${branch.recharges.length} recargas`} · <strong>{formatAmount(branch.total)}</strong></span>
         </header>
         <ul>
-          {/* Cada fila abre su recarga. Solo se dice lo que cambia de una a
-              otra: la fecha, si no es la del pago, y el estado, si no está
-              completada. Las facturas están en el círculo de arriba. */}
           {branch.recharges.map((item) => {
             const day = formatDay(item.createdAt);
             const completed = item.rechargeStatus === "COMPLETED";
@@ -104,7 +93,6 @@ function byBranch(recharges: readonly TransactionListItem[]) {
   for (const item of recharges) {
     const branch = branches.get(item.clientId) ?? { clientId: item.clientId, name: item.clientName, total: 0, recharges: [] };
     branch.recharges.push(item);
-    // Suma en centavos para no arrastrar decimales de coma flotante.
     branch.total = Math.round(branch.total * 100 + item.totalAmount * 100) / 100;
     branches.set(item.clientId, branch);
   }

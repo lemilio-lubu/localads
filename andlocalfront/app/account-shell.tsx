@@ -14,8 +14,6 @@ import { releasePushDevice } from "./lib/push-device";
 
 type ShellProps = { accountType: AccountType; activePage: AccountPage; contentSize?: "standard" | "wide"; contentAlign?: "start" | "center"; children: ReactNode };
 
-/* useSearchParams pide un Suspense por encima: el filtro de sucursal vive en
-   la dirección. */
 export default function AccountShell(props: ShellProps) {
   return <Suspense fallback={null}><Shell {...props} /></Suspense>;
 }
@@ -26,8 +24,6 @@ function Shell({ accountType, activePage, contentSize = "standard", contentAlign
   const requested = useSearchParams().get(branchParam);
   const [branches, setBranches] = useState<Branch[] | null>(null);
 
-  /* Entra cualquier cliente con alguna sucursal; la ruta (prepago o pospago)
-     la pone la sucursal elegida. */
   useEffect(() => {
     let active = true;
     void (async () => {
@@ -44,8 +40,6 @@ function Shell({ accountType, activePage, contentSize = "standard", contentAlign
   }, [router]);
 
   const branch = useMemo(() => branches ? branchFrom(branches, requested) : null, [branches, requested]);
-  /* La ruta que corresponde: la de la sucursal elegida; con «Todas», la
-     actual si alguna sucursal es de ese tipo. */
   const routeFor = useCallback((chosen: Branch | null, all: readonly Branch[]) => chosen ? routeOf(chosen) : all.some((item) => routeOf(item) === accountType) ? accountType : routeOf(all[0]!), [accountType]);
   const expectedRoute = branches ? routeFor(branch, branches) : null;
 
@@ -56,7 +50,6 @@ function Shell({ accountType, activePage, contentSize = "standard", contentAlign
 
   useEffect(() => {
     if (!branches || !expectedRoute) return;
-    /* Un enlace a una sucursal que ya no es suya cae en «Todas». */
     const stale = requested !== null && branches.length > 1 && !branch;
     if (expectedRoute !== accountType || stale) router.replace(hrefFor(expectedRoute, branches.length > 1 ? branch?.clientId ?? null : null));
   }, [accountType, branch, branches, expectedRoute, hrefFor, requested, router]);
@@ -72,11 +65,7 @@ function Shell({ accountType, activePage, contentSize = "standard", contentAlign
 
   async function logOut() { await releasePushDevice(); await logout(); router.replace("/"); }
   if (!selection || expectedRoute !== accountType) return null;
-  /* Cambiar de sucursal monta la página de nuevo: nada de lo escrito para
-     una se queda puesto en otra. */
   return <BranchContext.Provider value={selection}>
-    {/* Junto al logo, lo que es: una empresa reúne sucursales de los dos
-        tipos, así que «pre» o «pos» no la describe. */}
     <AccountFrame company={selection.branches.some((item) => item.company !== null)} accountType={accountType} activePage={activePage} contentSize={contentSize} contentAlign={contentAlign} onLogout={logOut}>
       <Fragment key={branch?.clientId ?? "todas"}>{children}</Fragment>
     </AccountFrame>

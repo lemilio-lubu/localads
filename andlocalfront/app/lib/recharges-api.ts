@@ -7,8 +7,6 @@ export type AccountMode = "prepago" | "flex";
 
 export type PautaResponse = { id: string; platform: RechargePlatform; externalAccountId: string | null; status: "PENDING_ACTIVATION" | "ACTIVE" | "INACTIVE" | "SUSPENDED"; currentBalance: number; pendingAmount: number; activatedAt: string | null; lastRechargeAt: string | null };
 export type WalletResponse = { balanceTotal: number; pendingTotal: number; pautas: PautaResponse[] };
-/* code es el de la recarga («REC-…», o «TX-<uuid>» en las antiguas) y solo lo usa el equipo;
-   paymentCode, el del pago que la cubre: el que ve el cliente y le pasa al admin. */
 export type TransactionListItem = { pausedDetails?: number; id: string; code: string; paymentCode: string | null; paymentRecharges?: number; clientId: string; clientName: string; accountId: string; accountTypeSnapshot: "PREPAGO" | "POSTPAGO"; rechargeStatus: string; paymentStatus: string | null; pautaAmount: number; totalAmount: number; platforms: RechargePlatform[]; dueDate: string | null; createdAt: string };
 export type TransactionDetail = { version?: number; pausedAt?: string | null; pautaStatus?: PautaResponse["status"]; id: string; pautaId: string; platform: RechargePlatform; externalAccountId: string | null; requestedAmount: number; isdAmount: number; agencyFeeAmount: number; vatBaseAmount: number; vatAmount: number; totalAmount: number; effectiveRechargeAmount: number | null; status: string; effectiveRechargeDate: string | null; completedAt: string | null };
 export type ClientTransactionDetail = { id: string; code: string; clientId: string; accountId: string; accountTypeSnapshot: "PREPAGO" | "POSTPAGO"; creditDaysSnapshot: number | null; rechargeStatus: string; pautaAmount: number; isdAmount: number; agencyFeeAmount: number; vatBaseAmount: number; vatAmount: number; totalAmount: number; isdRate: number; agencyFeeRate: number; vatRate: number; completedAt: string | null; createdAt: string; details: TransactionDetail[]; payment: null | { id: string; status: string; expectedAmount: number; confirmedAmount: number | null; dueDate: string | null; confirmedAt: string | null; createdAt: string; receipts: Array<{ id: string; code: string; originalName: string; mimeType: string; size: number; url: string; status: string; createdAt: string }> }; verification: null | { status: string; reviewReason: string | null; updatedAt: string }; invoice: null | { id: string; invoiceNumber: string; status: string; issuedAt: string; pautaSubtotal: number; isdAmount: number; agencyFeeAmount: number; vatBaseAmount: number; vatAmount: number; totalAmount: number; documentUrl: string | null; fiscalNumber?: string | null } };
@@ -26,11 +24,7 @@ const apiUrl = "/api/v1";
 const apiOrigin = new URL(process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001/api/v1").origin;
 export const transactionsRealtimeUrl = process.env.NEXT_PUBLIC_WS_URL ?? `${apiOrigin}/transactions`;
 
-/* Una sucursal del cliente (multicuenta). El filtro del portal elige una o
-   ninguna («Todas las sucursales»); el servidor limita igualmente a las suyas. */
 export type Branch = { clientId: string; accountId: string; accountType: "PREPAGO" | "POSTPAGO"; name: string; company: string | null };
-/* `?clientId=` en las consultas /me: sin él, el servidor responde con todas
-   las sucursales (listas) o con la de siempre (lo que es de una sola). */
 const forBranch = (clientId?: string, joiner = "?") => clientId ? `${joiner}clientId=${encodeURIComponent(clientId)}` : "";
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
@@ -73,13 +67,8 @@ export function uploadGroupedPaymentReceipt(paymentIds: readonly string[], recei
   for (const id of paymentIds) body.append("paymentIds", id);
   return api<UploadedReceipt>("/payment-receipts", { method: "POST", body });
 }
-/* La transferencia recién subida: code es el código del pago («TX-…»). */
 export type UploadedReceipt = { id: string; code: string; originalName: string; status: string };
 
-/* La transferencia más reciente de una recarga: si rechazaron una y el
-   cliente subió otra, la nueva. De ella salen el código del pago y el archivo
-   que se abre. Se elige por fecha y no por posición, porque el servidor las
-   ordena de la más nueva a la más antigua. null mientras no hay ninguna. */
 export function latestReceiptOf(transaction: Pick<ClientTransactionDetail, "payment">) {
   const receipts = transaction.payment?.receipts ?? [];
   return receipts.reduce<(typeof receipts)[number] | null>((newest, receipt) => !newest || receipt.createdAt > newest.createdAt ? receipt : newest, null);
@@ -90,18 +79,12 @@ export type PayablePayment = { paymentId: string; transactionId: string; transac
 export const getMyPayablePayments = (clientId?: string) => api<PayablePayment[]>(`/me/payable-payments${forBranch(clientId)}`);
 export const getMyWallet = (clientId?: string) => api<WalletResponse>(`/me/wallet${forBranch(clientId)}`);
 export type MyTransactionFilters = { page?: number; limit?: number; search?: string; from?: string; to?: string; clientId?: string };
-/* La lista del cliente por pagos, una sola y por fecha. Cada fila es una
-   transferencia con las recargas que cubre, o una recarga suelta (la que
-   espera transferencia, o una anulada): entonces paymentCode es null y el
-   código, si lo tiene, va en la recarga. */
 export type PaymentGroup = { key: string; paymentCode: string | null; date: string; paymentStatus: string | null; totalAmount: number; recharges: TransactionListItem[]; receipt: { id: string; originalName: string } | null; invoices: Array<{ transactionId: string; invoiceNumber: string; documentUrl: string }> };
 export type MyPaymentFilters = MyTransactionFilters & { platform?: RechargePlatform };
 export const getMyPayments = (filters: MyPaymentFilters = {}) => {
   const query = new URLSearchParams({ page: String(filters.page ?? 1), limit: String(filters.limit ?? 20) });
   if (filters.search) query.set("search", filters.search);
   if (filters.platform) query.set("platform", filters.platform);
-  /* El día del filtro es el del cliente (Ecuador), no el de UTC: con la
-     medianoche UTC se perdían las cinco últimas horas del día elegido. */
   const days = apiDayRange({ from: filters.from ?? "", to: filters.to ?? "" });
   if (days.from) query.set("from", days.from);
   if (days.to) query.set("to", days.to);

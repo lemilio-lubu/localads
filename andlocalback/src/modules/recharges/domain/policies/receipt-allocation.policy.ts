@@ -7,14 +7,11 @@ import { MonetaryAmount } from "../value-objects/monetary-amount";
 export type AllocatablePayment = Readonly<{
   id: string;
   clientId: string;
-  /* La empresa de su sucursal (null: cliente suelto). */
   groupId: string | null;
   accountType: AccountType;
   status: string;
 }>;
 
-/* Los estados en que un pago espera una transferencia: nunca tuvo una, o la
-   que tuvo se rechazó. La lista del cliente los pone en «por pagar». */
 export const AWAITING_RECEIPT_STATUSES: readonly TransactionPaymentStatus[] = [
   TransactionPaymentStatus.PENDING,
   TransactionPaymentStatus.IN_CREDIT,
@@ -23,16 +20,6 @@ export const AWAITING_RECEIPT_STATUSES: readonly TransactionPaymentStatus[] = [
 ];
 const ACCEPTS_RECEIPT = new Set<string>(AWAITING_RECEIPT_STATUSES);
 
-/**
- * Qué pagos puede cubrir una misma transferencia. Es el único sitio donde vive
- * la regla del pago agrupado: pagar una sola recarga es el caso N = 1 del mismo
- * flujo, y solo pospago admite N > 1 (en prepago cada recarga espera su propio
- * pago antes de ejecutarse).
- *
- * Multicuenta: los pagos pueden ser de varias sucursales si todas son de la
- * misma empresa. Que quien sube la transferencia entre a todas lo comprueba
- * el caso de uso con sus membresías.
- */
 export class ReceiptAllocationPolicy {
   assertCanCover(payments: readonly AllocatablePayment[]): void {
     if (payments.length === 0) throw new DomainError("PAYMENT_REQUIRED", "Elige al menos un pago");
@@ -56,8 +43,6 @@ export class ReceiptAllocationPolicy {
     }
   }
 
-  /* La empresa que paga, si la transferencia cubre varias sucursales; null si
-     todos los pagos son de un solo cliente. Se llama después de assertCanCover. */
   payingGroup(payments: readonly AllocatablePayment[]): string | null {
     return new Set(payments.map((payment) => payment.clientId)).size > 1 ? payments[0]!.groupId : null;
   }

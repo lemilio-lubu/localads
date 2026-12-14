@@ -2,8 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deletePushSubscription, savePushSubscription } from "./push-api";
 import { claimPushDevice, currentPushState, disablePush, enablePush, isIosWithoutInstall, releasePushDevice } from "./push-device";
 
-/* jsdom no trae service workers ni push: se instala un doble del navegador
-   con lo justo (permiso, registro y suscripción). La API es el puerto. */
 vi.mock("./push-api", () => ({ savePushSubscription: vi.fn(async () => undefined), deletePushSubscription: vi.fn(async () => undefined) }));
 
 type Permission = NotificationPermission;

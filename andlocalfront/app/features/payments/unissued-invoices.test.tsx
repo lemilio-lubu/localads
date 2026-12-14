@@ -4,8 +4,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { retryInvoice, type InvoiceRetryResult, type UnissuedInvoice } from "../../lib/admin-invoices-api";
 import UnissuedInvoices, { TransactionInvoiceIssue, UnissuedInvoiceIssue } from "./unissued-invoices";
 
-/* Las facturas que no han salido y su reintento. La API del reintento se
-   sustituye; cada resultado posible se traduce para quien no ve los logs. */
 vi.mock("../../lib/admin-invoices-api", () => ({ retryInvoice: vi.fn() }));
 
 beforeEach(() => { vi.mocked(retryInvoice).mockReset(); });
@@ -207,8 +205,6 @@ describe("UnissuedInvoices: el aviso y su panel", () => {
     const { rerender, onChanged } = panel([invoice]);
     await userEvent.click(screen.getByRole("button", { name: "ver por qué" }));
     await userEvent.click(screen.getByRole("button", { name: "Reintentar ahora" }));
-    /* La pantalla vuelve a pedir la lista: ya no está entre las que fallan
-       y sigue en ella como en camino, pero ya se dio por resuelta. */
     rerender(<UnissuedInvoices invoices={[{ ...invoice, state: "WAITING_SRI" }]} checkedAt={checkedAt} onChanged={onChanged} />);
     const modal = screen.getByRole("dialog", { name: "facturas sin emitir" });
     expect(within(modal).getByText("Factura emitida y autorizada por el SRI.")).toHaveAttribute("role", "status");

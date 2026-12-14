@@ -35,7 +35,6 @@ export class PrismaRecipientDirectory implements RecipientDirectoryPort {
       this.prisma.authUser.findMany({ where: { role: "ADMIN", status: "ACTIVE" }, select: { id: true } }),
     ]);
     if (!client) return null;
-    /* Quien entra a la sucursal por su membresía, como en el resto del portal. */
     const members = await membersOf(this.prisma, [clientId]);
     const accountType = client.accounts[0]?.type ?? null;
     return {
@@ -48,10 +47,6 @@ export class PrismaRecipientDirectory implements RecipientDirectoryPort {
     };
   }
 
-  /* Una transferencia que pagó varias sucursales de una empresa: avisa a
-     quien entra a alguna de ellas, una vez, sin nombrar una sola sucursal
-     (el texto las nombra todas). La revisa su gestor si todas son suyas; si
-     no, los admins. */
   private async companyContext(clientIds: readonly string[]): Promise<RecipientContext | null> {
     const [clients, admins, members] = await Promise.all([
       this.prisma.client.findMany({

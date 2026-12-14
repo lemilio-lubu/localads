@@ -29,7 +29,6 @@ export type NotificationView = Readonly<{
   linkPath: string | null;
   entityType: string | null;
   entityId: string | null;
-  /* De qué sucursal es; branchName solo si quien lo recibe entra a varias. */
   clientId: string | null;
   branchName: string | null;
   readAt: string | null;

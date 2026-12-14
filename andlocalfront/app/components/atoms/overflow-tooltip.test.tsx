@@ -2,10 +2,6 @@ import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import OverflowTooltip from "./overflow-tooltip";
 
-/* jsdom no maqueta: no hay medidas, ni elementFromPoint, ni hover. Cada prueba
-   dice qué elemento está bajo el puntero, cuánto mide y cómo se recorta, y los
-   relojes (rAF y el retraso de 350 ms) van con timers falsos. */
-
 type Look = { textOverflow?: string; clamp?: string; scroll?: [number, number]; client?: [number, number]; rect?: Partial<DOMRect> };
 
 let hover = true;
@@ -17,7 +13,6 @@ function rect(partial: Partial<DOMRect> = {}): DOMRect {
   return { ...base, toJSON: () => base } as DOMRect;
 }
 
-/* Le da a un elemento medidas y estilo de recorte. */
 function shape(element: Element, look: Look) {
   looks.set(element, look);
   const [scrollWidth, scrollHeight] = look.scroll ?? [0, 0];
@@ -67,7 +62,6 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-/* Un correo recortado con elipsis, a 100 px del borde superior. */
 function truncatedEmail(text = "ana.perez@comercialandina.com.ec") {
   const host = mount(`<span>${text}</span>`);
   const span = host.firstElementChild!;
@@ -88,7 +82,6 @@ describe("OverflowTooltip", () => {
     expect(tip).toHaveAttribute("aria-hidden", "true");
     expect(tip).toHaveAttribute("role", "presentation");
     expect(tip).toHaveAttribute("data-ready", "");
-    /* El tooltip mide 0 en jsdom: arriba = 100 - 0 - 8. */
     expect(tip.style.top).toBe("92px");
     expect(tip.style.left).toBe("40px");
   });
@@ -208,7 +201,6 @@ describe("OverflowTooltip", () => {
     underPointer = second;
     move(12, 12);
     expect(tooltip()).toHaveTextContent("segundo@correo.com");
-    /* Mismo elemento: no cambia nada. */
     move(13, 13);
     expect(tooltip()).toHaveTextContent("segundo@correo.com");
     underPointer = null;

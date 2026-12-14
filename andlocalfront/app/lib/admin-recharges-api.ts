@@ -7,11 +7,7 @@ export type VerificationScope = "ALL" | "REVIEW" | "APPROVED" | "REJECTED";
 /* Un pago que cubre la transferencia. Una recarga es un solo pago; el pago
    agrupado (pospago) trae varios, en el orden que eligió el cliente. */
 export type VerificationPayment = { paymentId: string; transactionId: string; transactionCode: string; clientId: string; clientName: string; expectedAmount: number; pautaAmount: number; dueDate: string | null };
-/* De cuántas sucursales son los pagos que cubre una transferencia. */
 export const coveredBranches = (payments: readonly VerificationPayment[]) => new Set(payments.map((payment) => payment.clientId)).size;
-/* Cómo se nombra la transferencia en listas y cabeceras: cuántas recargas paga
-   y, si son de varias sucursales, de cuántas. Nunca el código de la recarga:
-   en las anteriores a REC- empieza por TX- y se leía como el del pago. */
 export const coveredLabel = (payments: readonly VerificationPayment[]) => {
   if (payments.length === 1) return "1 recarga";
   const branches = coveredBranches(payments);
@@ -23,8 +19,6 @@ export type AdminTransactionDetail = ClientTransactionDetail & { clientName: str
 export type AdminTransactionFilters = { owner?: "unassigned"; page?: number; limit?: number; search?: string; clientId?: string; accountType?: "PREPAGO" | "POSTPAGO"; rechargeStatus?: string; paymentStatus?: string; from?: string; to?: string };
 /* Los totales vienen del servidor y describen el filtro entero, no la página:
    sumarlos en el navegador haría que el resumen contradijera al listado. */
-/* payments: transferencias distintas que pagan las recargas del filtro (sin
-   las rechazadas); unpaid: recargas sin transferencia, las «por pagar». */
 export type AdminTransactionPage = PageResponse<TransactionListItem> & { totals: { pautaAmount: number; totalAmount: number; payments: number; unpaid: number } };
 
 const apiUrl = "/api/v1";

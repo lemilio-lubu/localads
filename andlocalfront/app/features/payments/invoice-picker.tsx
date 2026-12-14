@@ -15,16 +15,11 @@ type InvoicePickerProps = {
   open: boolean;
   invoices: readonly Invoice[];
   recharges: readonly Recharge[];
-  /* El círculo que lo abre: un clic en él no cuenta como «fuera». */
   anchor: React.RefObject<HTMLElement | null>;
   onPick: (invoice: Invoice) => void;
   onClose: () => void;
 };
 
-/* Las facturas de un pago, en un menú que nace del círculo «facturas»: cada
-   una con su sucursal, sus plataformas, su número y su importe, para abrir la
-   que se busca sin leer enlaces. Se cierra al pulsar fuera o con Escape, y
-   Escape no cierra también el detalle del pago que lo contiene. */
 export default function InvoicePicker({ open, invoices, recharges, anchor, onPick, onClose }: InvoicePickerProps) {
   const menu = useRef<HTMLDivElement>(null);
   const reduceMotion = useReducedMotion();
@@ -36,10 +31,8 @@ export default function InvoicePicker({ open, invoices, recharges, anchor, onPic
       const target = event.target as Node;
       if (!menu.current?.contains(target) && !anchor.current?.contains(target)) onClose();
     }
-    /* En captura: llega antes que el Escape del modal y lo detiene. */
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
-      // Inmediata: aunque el evento nazca en la propia ventana, el modal no lo oye.
       event.stopImmediatePropagation();
       onClose();
       anchor.current?.querySelector("button")?.focus();
@@ -49,7 +42,6 @@ export default function InvoicePicker({ open, invoices, recharges, anchor, onPic
     return () => { document.removeEventListener("pointerdown", onPointerDown); window.removeEventListener("keydown", onKeyDown, true); };
   }, [open, anchor, onClose]);
 
-  /* Al abrir, el foco va a la primera factura: con teclado se elige sin buscarla. */
   useEffect(() => { if (open) menu.current?.querySelector("button")?.focus(); }, [open]);
 
   return <AnimatePresence initial={false}>

@@ -3,8 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { onRealtimeConnect, subscribeRealtime } from "./realtime-socket";
 import { usePlatformUpdates } from "./use-platform-updates";
 
-/* La revisión sube con cada cambio, reconexión, foco o sondeo, y solo con la
-   pestaña visible. El socket es el puerto: se sustituye. */
 vi.mock("./realtime-socket", () => ({ subscribeRealtime: vi.fn(), onRealtimeConnect: vi.fn() }));
 
 const stopChanges = vi.fn();

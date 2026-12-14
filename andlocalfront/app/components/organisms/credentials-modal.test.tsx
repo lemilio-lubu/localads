@@ -3,7 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import CredentialsModal from "./credentials-modal";
 
-/* La clave temporal sale una sola vez: cerrar exige marcar «ya la guardé». */
 function setup(username = "ana@migo.ec") {
   const user = userEvent.setup();
   const write = vi.spyOn(navigator.clipboard, "writeText");

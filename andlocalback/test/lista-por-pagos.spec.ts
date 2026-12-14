@@ -7,8 +7,6 @@ import { PrismaPhase7QueryRepository } from "../src/modules/recharges/infrastruc
 import { createTestDatabase } from "./support/postgres-test-database";
 import { testPrismaClient } from "./support/prisma-client";
 
-/* La lista del cliente por pagos, una sola y por fecha: lo que espera
-   transferencia va suelto y lo demás, agrupado por la transferencia que lo cubre. */
 describe("lista del cliente por pagos", () => {
   let testDatabase: Awaited<ReturnType<typeof createTestDatabase>>;
   let prisma: PrismaClient;
@@ -32,31 +30,25 @@ describe("lista del cliente por pagos", () => {
     await prisma.pauta.createMany({ data: [north, south, other].flatMap((clientId) => [AdvertisingPlatform.META, AdvertisingPlatform.GOOGLE, AdvertisingPlatform.TIKTOK]
       .map((platform) => ({ id: `${clientId}-${platform}`, clientId, platform, status: "ACTIVE" }))) });
 
-    // Una transferencia que paga dos recargas de dos sucursales: una sola fila.
     await recharge("juntas-1", north, AdvertisingPlatform.META, day(5), TransactionPaymentStatus.UNDER_REVIEW);
     await recharge("juntas-2", south, AdvertisingPlatform.GOOGLE, day(6), TransactionPaymentStatus.UNDER_REVIEW);
     await receipt("rc-juntas", "TX-juntas", north, day(10), ["juntas-1", "juntas-2"]);
 
-    // Pagada con una transferencia rechazada y luego otra: cuenta la última.
     await recharge("reintento", north, AdvertisingPlatform.META, day(2), TransactionPaymentStatus.PAID);
     await receipt("rc-rechazada", "TX-rechazada", north, day(3), ["reintento"]);
     await receipt("rc-buena", "TX-buena", north, day(4), ["reintento"]);
 
-    // Por pagar: sin transferencia, y con la transferencia rechazada.
     await recharge("debe", south, AdvertisingPlatform.TIKTOK, day(8), TransactionPaymentStatus.IN_CREDIT);
     await recharge("rechazado", north, AdvertisingPlatform.GOOGLE, day(1), TransactionPaymentStatus.OVERDUE);
     await receipt("rc-vieja", "TX-vieja", north, day(2), ["rechazado"]);
 
-    // Recarga rechazada sin transferencia: no se debe, va sola en «pagos».
     await recharge("anulada", north, AdvertisingPlatform.META, day(7), TransactionPaymentStatus.REJECTED, TransactionRechargeStatus.REJECTED);
 
-    // Facturas: una ya con su documento y otra todavía sin él.
     await prisma.invoice.createMany({ data: [
       { transactionId: "juntas-1", invoiceNumber: "FAC-juntas-1", documentUrl: "/f/juntas-1.pdf", pautaSubtotal: 100, isdAmount: 5, agencyFeeAmount: 10, vatBaseAmount: 115, vatAmount: 17.25, totalAmount: 132.25 },
       { transactionId: "juntas-2", invoiceNumber: "FAC-juntas-2", documentUrl: null, pautaSubtotal: 100, isdAmount: 5, agencyFeeAmount: 10, vatBaseAmount: 115, vatAmount: 17.25, totalAmount: 132.25 },
     ] });
 
-    // De otro cliente: nunca aparece.
     await recharge("ajena", other, AdvertisingPlatform.META, day(9), TransactionPaymentStatus.IN_CREDIT);
   });
 
@@ -79,7 +71,6 @@ describe("lista del cliente por pagos", () => {
       { code: null, recharges: ["debe"] },
       { code: null, recharges: ["anulada"] },
       { code: "TX-buena", recharges: ["reintento"] },
-      // Su transferencia se rechazó: vuelve a esperar una y va suelta, con su fecha.
       { code: null, recharges: ["rechazado"] },
     ]);
     const together = result.items[0]!;
@@ -87,7 +78,6 @@ describe("lista del cliente por pagos", () => {
     expect(together.paymentStatus).toBe(TransactionPaymentStatus.UNDER_REVIEW);
     expect(together.totalAmount).toBe(264.5);
     expect(result.items[4]!.date).toBe(day(1).toISOString());
-    // La recarga conserva el código de su última transferencia, aunque se rechazara.
     expect(result.items[4]!.recharges[0]!.paymentCode).toBe("TX-vieja");
   });
 
@@ -114,7 +104,6 @@ describe("lista del cliente por pagos", () => {
     const tiktok = await repository.listPaymentsByClient({ clientIds: both, page: 1, pageSize: 20, platform: AdvertisingPlatform.TIKTOK });
     expect(rows(tiktok)).toEqual([{ code: null, recharges: ["debe"] }]);
 
-    // La transferencia es del día 10, aunque sus recargas son del 5 y el 6.
     const tenth = await repository.listPaymentsByClient({ clientIds: both, page: 1, pageSize: 20, dateFrom: day(9), dateTo: day(11) });
     expect(tenth.items.map((group) => group.paymentCode)).toEqual(["TX-juntas"]);
   });
@@ -123,14 +112,12 @@ describe("lista del cliente por pagos", () => {
     const result = await repository.listPaymentsByClient({ clientIds: both, page: 1, pageSize: 20 });
     expect(result.items[0]!.receipt).toEqual({ id: "rc-juntas", originalName: "pago.pdf" });
     expect(result.items[0]!.invoices).toEqual([{ transactionId: "juntas-1", invoiceNumber: "FAC-juntas-1", documentUrl: "/f/juntas-1.pdf" }]);
-    // Una recarga suelta no tiene transferencia propia en la fila.
     expect(result.items[1]!.receipt).toBeNull();
   });
 
   it("una sucursal solo ve su parte de la transferencia compartida", async () => {
     const result = await repository.listPaymentsByClient({ clientIds: [south], page: 1, pageSize: 20 });
     expect(rows(result)).toEqual([{ code: "TX-juntas", recharges: ["juntas-2"] }, { code: null, recharges: ["debe"] }]);
-    // Y tampoco las facturas de las recargas de la otra sucursal.
     expect(result.items[0]!.invoices).toEqual([]);
   });
 

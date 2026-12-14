@@ -84,8 +84,6 @@ describe("politicas de sesion y contrasena", () => {
 });
 
 describe("revalidacion del access token", () => {
-  /* El acceso del cliente sale de sus membresías: con la ficha de baja, la
-     consulta (que filtra por cliente activo) no devuelve ninguna. */
   function database(user: object | null, client: { status: string } | null = { status: "ACTIVE" }) {
     const accesses = client?.status === "ACTIVE" ? [{ clientId: "c1", client: { accounts: [{ id: "a1", type: "PREPAGO" }] } }] : [];
     return { authUser: { findUnique: vi.fn().mockResolvedValue(user) }, clientMembership: { findMany: vi.fn().mockResolvedValue(accesses) } };
@@ -136,7 +134,6 @@ describe("login, bloqueo y doble factor", () => {
   async function setup(role: "ADMIN" | "GESTOR" | "CLIENT", extra: Row = {}) {
     const user: Row = {
       id: "u1", username: "marta@andlocal.ec", name: "Marta", passwordHash: await passwords.hash("tres palabras cualquiera"), role, status: "ACTIVE",
-      /* Un cliente entra a su cliente por su membresía (memoryDatabase la deriva de clientId). */
       clientId: role === "CLIENT" ? "c1" : null, accountId: role === "CLIENT" ? "a1" : null, accountType: role === "CLIENT" ? "PREPAGO" : null,
       mustChangePassword: false, tokenVersion: 0, failedLoginCount: 0, lockedUntil: null,
       mfaSecret: null, mfaEnabledAt: null, mfaLastStep: null, mfaRecoveryCodes: [], ...extra,

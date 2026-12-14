@@ -3,10 +3,6 @@ import type { AuthPrincipal } from "../../src/modules/auth/auth.types";
 import type { ClientAccess } from "../../src/modules/auth/client-access";
 import { ClientAccessPolicy } from "../../src/modules/auth/client-access.policy";
 
-/* La política de acceso real, con las membresías sustituidas por la sucursal
-   del token: la persona entra a una sola, la suya. Para las pruebas de
-   presentación, que no montan la base. Las reglas (elegir, abarcar, 404 a una
-   ajena) son las de ClientAccessPolicy. */
 class TokenClientAccess extends ClientAccessPolicy {
   constructor() { super(undefined as never); }
 

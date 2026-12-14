@@ -22,9 +22,6 @@ import { testPrismaClient } from "./support/prisma-client";
 import { paymentCodes, testPaymentCode } from "./support/payment-codes";
 import { recordingAudit } from "./support/security-audit";
 
-/* Multicuenta, fase 5: una transferencia paga recargas pospago de varias
-   sucursales de una misma empresa. */
-
 const credentials = {
   prepare: async (email: string) => ({ username: email.trim().toLowerCase(), temporaryPassword: "Abcd2345Wxyz", passwordHash: "scrypt$s$h" }),
   issue: async (username: string) => ({ username, temporaryPassword: "Wxyz2345Abcd", passwordHash: "scrypt$s$nuevo" }),
@@ -74,8 +71,6 @@ describe("Multicuenta fase 5 - una transferencia para varias sucursales", () => 
     return transaction.payment!.id;
   }
 
-  /* Bogati con Norte y Sur, una deuda en cada una y la transferencia que las
-     paga juntas, ya leída y en revisión. */
   async function companyTransfer() {
     const ruc = validRuc();
     const company = await companies.create({ name: "Bogati", legalName: "Bogati S.A.", accessEmail: `${randomUUID()}@example.test`, branches: [postpaid("Norte", ruc), postpaid("Sur", ruc)] }, {});
@@ -137,8 +132,6 @@ describe("Multicuenta fase 5 - una transferencia para varias sucursales", () => 
     expect((await recipients.contextFor({ clientId: south.id, clientIds: [south.id, north.id] }))?.managerId).toBeNull();
   });
 
-  /* La evidencia sigue la misma regla que la lista: el gestor de la sucursal
-     dueña no abre el comprobante si otra de las que paga no es suya. */
   it("el gestor abre el comprobante solo si las dos sucursales son de su cartera", async () => {
     const { north, south, receiptId } = await companyTransfer();
     const [mine, other] = [await manager(), await manager()];
@@ -147,8 +140,6 @@ describe("Multicuenta fase 5 - una transferencia para varias sucursales", () => 
     const files = new SecureFilesController(prisma as PrismaService, { put: vi.fn(), get: vi.fn() }, audit, new ClientAccessPolicy(prisma as PrismaService));
     const gestor = { userId: mine.id, username: mine.username, role: "GESTOR" as const, clientId: null, accountId: null, accountType: null };
     const response = { type: vi.fn(), set: vi.fn(), sendFile: vi.fn() };
-    /* El archivo de prueba no existe en disco: lo que se mira es si pasó el
-       permiso, que queda en la bitácora antes de servirlo. */
     const open = () => files.receiptContent(receiptId, gestor, response as never).catch((error: unknown) => error);
 
     await open();

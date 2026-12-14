@@ -24,7 +24,6 @@
 .overview > div + div { border-left: 1px solid var(--color-border); }
 .overview small { color: var(--color-text-muted); font-size: var(--font-size-micro); text-transform: lowercase; }
 .overview strong { margin-top: var(--space-half); font-size: var(--font-size-card-title); font-variant-numeric: tabular-nums; }
-/* Bajo el número de recargas: cuántos pagos las cubren y cuántas faltan. */
 .overviewNote { margin-top: var(--space-half); color: var(--color-text-muted); font-size: var(--font-size-micro); }
 .listMeta { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-1); color: var(--color-text-muted); font-size: var(--font-size-caption); }
 .listMeta span:last-child { color: var(--color-text-muted); }
@@ -38,9 +37,6 @@
 /* Alineadas arriba, no centradas: las celdas no miden lo mismo (la de cliente
    lleva una línea más) y centrarlas desalineaba las etiquetas, que es lo que
    hace legible una rejilla. Las piezas sin etiqueta sí se centran. */
-/* Ninguna columna mide su contenido: cada fila es su propia rejilla, y con
-   max-content un importe o una hora más corta encogía su columna y corría
-   todo lo de la derecha (se veía en la fila con una sola plataforma). */
 .row { composes: row from "../../components/atoms/list-row.module.css"; grid-template-columns: minmax(150px, 1.1fr) 150px minmax(160px, 1fr) calc(var(--space-20) + var(--space-2)) minmax(180px, 1fr) 104px 116px; }
 .cell { composes: cell from "../../components/atoms/list-row.module.css"; }
 .clientName { color: var(--color-text); font-size: var(--font-size-body); }
@@ -51,7 +47,6 @@
 .codeCell[data-account="POSTPAGO"] strong { color: var(--color-accent-teal); }
 .codeCell[data-account="PREPAGO"] strong { color: var(--color-brand); }
 .unpaidCode { color: var(--color-text-muted); font-size: var(--font-size-body-sm); }
-/* Si el pago cubre más recargas, «paga N recargas»: filtra por ese pago. */
 .paymentScope { composes: hitArea from "../../design-system/hit-area.module.css"; justify-self: start; width: fit-content; border: 0; background: transparent; padding: 0; color: var(--color-text); font: inherit; font-size: var(--font-size-body-sm); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .paymentScope:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; border-radius: var(--radius-small); }
 .paymentFilter { margin: 0 0 var(--space-2); color: var(--color-text-muted); font-size: var(--font-size-body-sm); }
@@ -97,7 +92,6 @@
 @media (min-width: 1181px) and (max-width: 1520px) {
   /* UX-05: importes y fecha miden su contenido y no se parten; cliente y
      código, texto libre con `title`, son los que ceden. */
-  /* Anchos fijos en vez de max-content, por lo mismo que la fila ancha. */
   .row { grid-template-columns: minmax(var(--space-10), 1.1fr) var(--space-12) minmax(var(--space-10), 1fr) calc(var(--space-15) + var(--space-2)) minmax(var(--space-12), 1fr) minmax(var(--space-10), .7fr) calc(var(--space-10) + var(--space-1)); }
 }
 @media (max-width: 1180px) { .toolbar { grid-template-columns: 1fr; } .filters { flex-wrap: wrap; } .row { grid-template-columns: repeat(3, minmax(0, 1fr)); } .platforms, .detailsButton { align-self: end; } }

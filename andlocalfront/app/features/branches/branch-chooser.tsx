@@ -5,8 +5,6 @@ import Avatar from "../../components/atoms/avatar";
 import type { Branch } from "../../lib/recharges-api";
 import styles from "./branch-chooser.module.css";
 
-/* Las acciones son de una sucursal: con «Todas» elegidas, antes de recargar o
-   de ver cómo pagar se pregunta para cuál. Elegir una cambia el filtro. */
 export default function BranchChooser({ title, question, branches, detail, onChoose, children }: { title: string; question: string; branches: readonly Branch[]; detail: (branch: Branch) => string; onChoose: (clientId: string) => void; children?: React.ReactNode }) {
   return <section className={styles.panel} aria-labelledby="branch-chooser-title">
     <h1 id="branch-chooser-title" className={styles.title}>{title}</h1>

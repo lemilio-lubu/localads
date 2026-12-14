@@ -66,8 +66,6 @@ export default function TransactionsDashboard() {
   /* Cualquier cambio de filtro devuelve a la primera página: quedarse en la 3 de
      un resultado que ahora tiene una sola muestra una lista vacía. */
   function changeQuery(value: string) { setQuery(value); setPageNumber(1); setPaymentFilter(null); }
-  /* «de 3»: las recargas que pagó esa misma transferencia. Es una búsqueda por
-     su código, a la vista en el buscador, con una línea para volver a todas. */
   const [paymentFilter, setPaymentFilter] = useState<string | null>(null);
   function showPayment(code: string) { setQuery(code); setSearch(code); setPageNumber(1); setPaymentFilter(code); }
   /* El cubo de los que no tienen gestor. Solo se le ofrece al admin: un
@@ -147,10 +145,7 @@ export default function TransactionsDashboard() {
         <ListCell className={styles.cell} label="cliente"><TruncatedText className={styles.clientName}>{item.clientName}</TruncatedText></ListCell>
         <DateCell value={item.createdAt} />
         <div className={`${styles.cell} ${styles.codeCell}`} data-account={item.accountTypeSnapshot}><strong>{item.accountTypeSnapshot === "POSTPAGO" ? <CalendarClock size={14} aria-hidden="true" /> : <Wallet size={14} aria-hidden="true" />}código {accountTypeLabel(item.accountTypeSnapshot)}</strong>
-          {/* El del pago, que es el que dicta el cliente. Sin pago, «por pagar»: el
-              código de una recarga anterior a REC- empieza por TX- y se leía como un pago. */}
           {item.paymentCode ? <CopyCode code={item.paymentCode} tone="strong" size="small" mono /> : <span className={styles.unpaidCode}>por pagar</span>}
-          {/* En su propia línea: junto al código le quitaba sitio y el código quedaba en «TX-7…». */}
           {item.paymentCode && (item.paymentRecharges ?? 1) > 1 && paymentFilter !== item.paymentCode && <button type="button" className={styles.paymentScope} title={`Ver las ${item.paymentRecharges} recargas de este pago`} onClick={() => showPayment(item.paymentCode!)}>paga {item.paymentRecharges} recargas</button>}
         </div>
         <ListCell className={styles.cell} label="inversión / total"><span className={styles.amount}>{formatAmount(item.pautaAmount)}</span><span className={styles.totalDue}>a pagar {formatAmount(item.totalAmount)}</span></ListCell>

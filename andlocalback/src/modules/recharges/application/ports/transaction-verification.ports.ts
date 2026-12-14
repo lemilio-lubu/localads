@@ -10,7 +10,6 @@ export type TransactionReceiptSnapshot = Readonly<{
   id: string;
   /* El cliente dueño de la transferencia. */
   clientId: string;
-  /* El código del pago («TX-…»): el que ve el cliente y con el que se busca. */
   code: string;
   originalName: string;
   mimeType: string;
@@ -57,7 +56,6 @@ export type CoveredPayment = Readonly<{
   transaction: Readonly<{
     id: string;
     code: string;
-    /* La sucursal de la recarga. */
     clientId: string;
     accountId: string;
     accountTypeSnapshot: AccountType;
@@ -191,7 +189,6 @@ export interface PaymentReceiptPersistencePort {
    */
   saveUploadedReceipt(input: Readonly<{
     clientId: string;
-    /* Las sucursales de los pagos (incluye clientId) y, si son varias, su empresa. */
     clientIds: readonly string[];
     groupId: string | null;
     payments: readonly Readonly<{ id: string; expectedVersion: number }>[];

@@ -2,7 +2,6 @@ import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import CheckMark from "./check-mark";
 
-/* Solo dibujo: el estado se lee en data-checked y queda oculto al lector. */
 describe("CheckMark", () => {
   it("sin marcar, no lleva data-checked y queda oculta al lector", () => {
     const { container } = render(<CheckMark checked={false} />);

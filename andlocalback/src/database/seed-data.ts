@@ -38,7 +38,6 @@ export async function seedBackendData(database: PrismaClient) {
   }
   for (const user of demoUsers) {
     if (!user.clientId) continue;
-    /* Por el correo: una base anterior puede tener el usuario con otro id. */
     const { id: userId } = await database.authUser.findUniqueOrThrow({ where: { username: user.username }, select: { id: true } });
     await database.clientMembership.upsert({ where: { userId_clientId: { userId, clientId: user.clientId } }, update: { status: "ACTIVE", revokedAt: null }, create: { userId, clientId: user.clientId } });
   }

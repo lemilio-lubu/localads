@@ -18,10 +18,8 @@ import { INVOICE_STUCK_AFTER_ATTEMPTS } from "../../../../common/events/business
 
 const platformNames: Record<string, string> = { META: "Meta", GOOGLE: "Google", TIKTOK: "TikTok" };
 
-/* Lo que hace falta para saber qué «Transacción» lleva la factura. */
 const paymentCodeSelect = {
   code: true,
-  // Las rechazadas no cuentan: ese pago no se hizo con ellas.
   payment: { select: { receiptAllocations: { where: { receipt: { status: { not: "REJECTED" } } }, select: { receipt: { select: { code: true, createdAt: true } } } } } },
 } as const;
 
@@ -197,9 +195,6 @@ export class PrismaInvoiceAuthorizationRepository implements InvoiceAuthorizatio
 
 type RequestRecord = Prisma.InvoiceGetPayload<{ select: typeof requestSelect }>;
 
-/* Siempre el mismo para una factura, la descargue quien la descargue y cuando
-   sea: la transferencia más reciente (no rechazada) subida hasta su emisión. Una posterior
-   (el pospago que se paga después) no cambia lo que ya autorizó el SRI. */
 type PaymentCodeRecord = Readonly<{ issuedAt: Date; transaction: Prisma.RechargeTransactionGetPayload<{ select: typeof paymentCodeSelect }> }>;
 
 function invoicePaymentCode(record: PaymentCodeRecord): string | null {
@@ -210,9 +205,6 @@ function invoicePaymentCode(record: PaymentCodeRecord): string | null {
   return receipts[0]?.code ?? null;
 }
 
-/* A quién se factura. Una sucursal comparte el RUC de su empresa, y el SRI
-   pide la razón social del dueño del RUC: la factura va a nombre de la
-   empresa y el local queda dicho en «Sucursal». Un cliente suelto, al suyo. */
 function invoiceCustomer(client: RequestRecord["transaction"]["client"]): InvoiceAuthorizationRequest["customer"] {
   const contact = { ruc: client.ruc, email: client.email, address: client.address, phone: client.phone };
   return client.group ? { ...contact, name: client.group.legalName, branch: client.name } : { ...contact, name: client.name };

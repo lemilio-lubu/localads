@@ -44,7 +44,6 @@ type Props = {
   transaction: ClientTransactionDetail | null;
   onClose: () => void;
   /* El cliente sube aquí su comprobante; el equipo solo lo consulta. */
-  /* Recibe el código del pago nuevo para enseñárselo al cliente. */
   onReceiptUploaded?: (paymentCode: string) => void;
   allowReceiptUpload?: boolean;
   subtitle?: string;
@@ -67,8 +66,6 @@ export default function InvoiceDetailModal({ transaction, onClose, onReceiptUplo
   const payment = transaction?.payment ?? null;
   const acceptsReceipt = allowReceiptUpload && Boolean(payment) && ["IN_CREDIT", "OVERDUE", "REJECTED", "PENDING"].includes(payment!.status);
   const showPaymentData = acceptsReceipt;
-  /* Siempre el de la propia recarga: con multicuenta, la sesión puede ser de
-     prepago y la recarga de una sucursal de pospago. */
   const postpaid = transaction?.accountTypeSnapshot === "POSTPAGO";
 
   async function sendReceipt(file: File | null | undefined) {
@@ -97,7 +94,6 @@ export default function InvoiceDetailModal({ transaction, onClose, onReceiptUplo
         {subtitle && <p className={styles.subtitle}>{subtitle}</p>}
         <div className={styles.accountLabel}><Image src="/figma/pay.svg" alt="" width={24} height={24} /><strong>{postpaid ? "pospago" : "prepago"}</strong></div>
         <dl className={styles.transactionData}>
-          {/* El código del pago es el que ve el cliente; el equipo ve además el de la recarga. */}
           <div><dt>Código</dt><dd>{paymentCode ? <CopyCode code={paymentCode} contained /> : "por pagar"}{!forClient && <small className={styles.rechargeCode} title={transaction.code}>recarga {transaction.code}</small>}</dd></div><div><dt>Fecha</dt><dd>{formatDateTimeOr(transaction.createdAt)}</dd></div>
           <div><dt>Estado de recarga</dt><dd><StatusPill tone={rechargeStatusTone(transaction.rechargeStatus)}>{rechargeStatusLabel(transaction.rechargeStatus)}</StatusPill></dd></div><div><dt>Estado de pago</dt><dd><StatusPill tone={paymentStatusTone(transaction.payment?.status)}>{paymentStatusLabel(transaction.payment?.status)}</StatusPill></dd></div>
           <div><dt>Inversión</dt><dd>{formatAmountOr(transaction.pautaAmount)}</dd></div><div><dt>Total</dt><dd>{formatAmountOr(transaction.totalAmount)}</dd></div>

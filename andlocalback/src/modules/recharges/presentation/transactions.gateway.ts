@@ -92,9 +92,6 @@ export class TransactionsGateway implements VerificationRealtimePublisher, Platf
     return { event: "transactions:subscribed", data: { connected: true } };
   }
 
-  /* Multicuenta: un cliente escucha todas sus sucursales a la vez, como las
-     ve con «Todas las sucursales». Las salas salen de sus membresías al
-     conectar; una sucursal añadida después llega al reconectar. */
   private async joinRooms(client: Socket, user: AuthPrincipal) {
     client.join(userRoom(user.userId));
     if (user.role === "ADMIN") client.join("transactions:admin");

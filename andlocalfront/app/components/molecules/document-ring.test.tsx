@@ -3,8 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import DocumentRing from "./document-ring";
 
-/* Molécula: botón + anillo + pie. Se prueba como lo usa la persona: por su
-   nombre accesible y lo que pasa al pulsarlo. */
 describe("DocumentRing", () => {
   it("con algo que abrir, el anillo es verde y el botón responde", async () => {
     const onClick = vi.fn();

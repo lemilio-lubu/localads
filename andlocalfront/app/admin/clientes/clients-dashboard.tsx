@@ -45,12 +45,6 @@ function compareClients(a: AdminClient, b: AdminClient) {
   return Number(a.status !== "ACTIVE") - Number(b.status !== "ACTIVE") || b.createdAt.localeCompare(a.createdAt);
 }
 
-/* Lo que pinta la lista: un cliente suelto, o una empresa con las
-   sucursales que pasan los filtros. La empresa ocupa el sitio de su
-   primera sucursal en el orden de la lista. */
-/* Cuántas sucursales se ven. Un gestor puede tener solo algunas de una
-   empresa: lo dice («1 de 2 en tu cartera») para que no crea que la empresa
-   acaba ahí. Con filtros, el número es el de las que los cumplen. */
 function companyCount(shown: number, total: number, filtered: boolean) {
   const noun = (count: number) => count === 1 ? "sucursal" : "sucursales";
   if (filtered) return `empresa · ${shown} ${noun(shown)} con estos filtros`;
@@ -71,8 +65,6 @@ function groupByCompany(clients: AdminClient[]): ListEntry[] {
     companies.set(client.company.id, entry);
     entries.push(entry);
   }
-  /* Dentro de la empresa, en el orden en que se abrieron, como en la ficha:
-     la primera sucursal arriba. Las de baja siguen yendo al final. */
   for (const entry of entries) {
     if (entry.kind === "company") entry.branches.sort((a, b) => Number(a.status !== "ACTIVE") - Number(b.status !== "ACTIVE") || a.createdAt.localeCompare(b.createdAt));
   }
@@ -88,10 +80,8 @@ export default function ClientsDashboard() {
   const [editing, setEditing] = useState<AdminClient | null>(null);
   const [selectedClient, setSelectedClient] = useState<AdminClient | null>(null);
   const [formOpen, setFormOpen] = useState(false);
-  /* Empresa: null cerrado, "new" alta, o el id de la que se edita. */
   const [companyForm, setCompanyForm] = useState<string | null>(null);
   const [converting, setConverting] = useState<AdminClient | null>(null);
-  /* Empresa a la que se añade una sucursal (abre el formulario de cliente). */
   const [branchTarget, setBranchTarget] = useState<BranchTarget | null>(null);
   const [branchTargetLoading, setBranchTargetLoading] = useState<string | null>(null);
   /* El filtro y el selector de gestor solo tienen sentido para el admin: la
@@ -138,8 +128,6 @@ export default function ClientsDashboard() {
   function openCreate() { setEditing(null); setBranchTarget(null); setFormOpen(true); }
   function reload() { setReloadToken((token) => token + 1); }
 
-  /* La sucursal nueva parte de la última de la empresa y nombra a quien ya
-     entra: se pide la empresa entera, no solo lo filtrado en la lista. */
   async function openAddBranch(companyId: string) {
     setBranchTargetLoading(companyId); setActionError(null);
     try {

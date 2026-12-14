@@ -26,20 +26,9 @@ export type InvoiceAuthorizationRequest = Readonly<{
   /* Número interno, único: el adaptador real debe usarlo como clave de
      idempotencia ante el proveedor, para no emitir dos veces la misma. */
   invoiceNumber: string;
-  /* El código de la recarga (REC-…, o TX-<uuid> en las antiguas): es interno,
-     va a la observación para que el equipo la encuentre en Migo. */
   transactionCode: string;
-  /* Lo que la factura muestra como «Transacción»: el código del pago que el
-     cliente conoce. En las recargas antiguas, su propio TX-<uuid>, que es lo
-     que ya llevan sus facturas autorizadas. null si al emitirla aún no había
-     transferencia (pospago): entonces la factura no lleva esa línea. */
   paymentCode: string | null;
   issuedAt: Date;
-  /* Dirección y teléfono son opcionales en el cliente; Migo los exige al dar
-     de alta a uno nuevo y el emisor pone un valor genérico si faltan.
-     name es la razón social del comprador: en una sucursal, la de su
-     empresa, dueña del RUC que comparten; branch, entonces, el nombre de la
-     sucursal, que va en la información adicional. */
   customer: Readonly<{ name: string; ruc: string | null; email: string; address?: string | null; phone?: string | null; branch?: string | null }>;
   lines: readonly InvoiceLine[];
   payment: Readonly<{ mode: InvoicePaymentMode; creditDays: number | null }>;
@@ -105,8 +94,6 @@ export type InvoiceClaim =
 export type UnauthorizedInvoice = Readonly<{
   invoiceId: string;
   invoiceNumber: string;
-  /* La «Transacción» que lleva la factura (ver InvoiceAuthorizationRequest).
-     null si se emitió antes de la transferencia: la factura no la lleva. */
   paymentCode: string | null;
   clientName: string;
   totalAmount: string;
