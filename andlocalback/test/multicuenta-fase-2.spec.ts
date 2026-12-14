@@ -128,6 +128,16 @@ describe("Multicuenta fase 2 - empresas contra la base", () => {
     await expect(companies.convert(client.id, { name: "Otra vez", legalName: "Otra vez S.A." }, {})).rejects.toMatchObject({ code: "CLIENT_ALREADY_IN_COMPANY", status: 409 });
   });
 
+  it("convertir en empresa lleva su libreta de facturación, con su predeterminado, a la empresa", async () => {
+    const client = await clients.create(branch({ email: `${randomUUID()}@example.test`, name: "Con libreta" }), {});
+    await prisma.billingProfile.create({ data: { id: randomUUID(), clientId: client.id, ruc: "1791122334001", name: "Pérez Hermanos", email: "pagos@perez.ec", isDefault: true } });
+
+    const company = await companies.convert(client.id, { name: "Con libreta", legalName: "Con libreta S.A." }, {});
+
+    expect(await prisma.billingProfile.findMany({ where: { name: "Pérez Hermanos" }, select: { clientId: true, groupId: true, isDefault: true } }))
+      .toEqual([{ clientId: null, groupId: company.id, isDefault: true }]);
+  });
+
   it("en una sucursal, cambiar el correo es solo el de facturación; el acceso se cambia desde la empresa", async () => {
     const accessEmail = `${randomUUID()}@example.test`;
     const company = await companies.create({ name: "Correos", legalName: "Correos S.A.", accessEmail, branches: [branch()] }, {});

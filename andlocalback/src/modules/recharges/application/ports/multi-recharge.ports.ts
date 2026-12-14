@@ -85,6 +85,7 @@ export type PrepaidTransactionRecord = Readonly<{
   payment: Payment;
   receipt: StoredReceipt;
   receiptCode: string;
+  billingProfileId: string | null;
 }>;
 
 /**

@@ -22,6 +22,7 @@ import {
   TransactionRechargeStatus,
 } from "../../domain/model/domain-status";
 import { MonetaryAmount } from "../../domain/value-objects/monetary-amount";
+import { freezeBillingRecipient } from "./billing-snapshot";
 
 const prepaidTransactionInclude = {
   details: { orderBy: { createdAt: "asc" as const } },
@@ -89,6 +90,7 @@ export class PrismaMultiRechargeRepository implements MultiRechargePersistencePo
         const replay = await database.rechargeTransaction.findUnique({ where: { clientId_idempotencyKey: { clientId: transaction.clientId, idempotencyKey: transaction.idempotencyKey } }, include: prepaidTransactionInclude });
         if (replay) return replay;
         await assertRechargePlatforms(database, transaction.clientId, transaction.accountId, transaction.details.map((detail) => detail.pautaSnapshot.pautaId));
+        const billing = await freezeBillingRecipient(database, transaction.clientId, record.billingProfileId);
         return database.rechargeTransaction.create({
         data: {
           id: transaction.id,
@@ -98,6 +100,7 @@ export class PrismaMultiRechargeRepository implements MultiRechargePersistencePo
           accountId: transaction.accountId,
           accountTypeSnapshot: transaction.accountTypeSnapshot,
           creditDaysSnapshot: null,
+          ...billing,
           rechargeStatus: transaction.status,
           isdRateSnapshot: new Prisma.Decimal("0.05"),
           agencyFeeRateSnapshot: new Prisma.Decimal("0.10"),

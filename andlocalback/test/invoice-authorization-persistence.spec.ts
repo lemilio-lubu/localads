@@ -203,12 +203,59 @@ describe("persistencia de la autorización de facturas", () => {
     }
   });
 
-  async function invoice(id: string, invoiceNumber = `FAC-TX-FAC-${id}`) {
+  it("una factura que ya llegó al proveedor conserva sus datos aunque cambie la ficha", async () => {
+    await invoice("k", undefined, { billingName: "Razón Congelada S.A.", billingIdType: "RUC", billingId: "1791122334001", billingEmail: "congelada@example.test", billingAddress: "Cuenca", billingPhone: null, billingBranch: "Local Centro" });
+    await prisma.invoice.update({ where: { id: "fac-inv-k" }, data: { externalReference: "migo-k" } });
+    await prisma.client.update({ where: { id: "fac-client" }, data: { name: "Nombre Cambiado", email: "cambiado@example.test" } });
+    try {
+      const expected = { name: "Razón Congelada S.A.", ruc: "1791122334001", email: "congelada@example.test", address: "Cuenca", phone: null, branch: "Local Centro" };
+      const claim = await repository.claimForAuthorization("fac-inv-k", now, later);
+      expect(claim.kind === "CLAIMED" && claim.request.customer).toEqual(expected);
+      expect((await repository.loadDocumentSource("fac-inv-k"))?.request.customer).toEqual(expected);
+    } finally {
+      await prisma.client.update({ where: { id: "fac-client" }, data: { name: "Cliente Factura", email: "factura@example.test" } });
+    }
+  });
+
+  it("al reservar el envío toma la ficha si la factura aún no llegó al proveedor, y el PDF sale igual que lo enviado", async () => {
+    const frozen = { billingName: "Nombre Viejo", billingIdType: "RUC", billingId: "1790012345001", billingEmail: "viejo@example.test", billingAddress: null, billingPhone: null, billingBranch: null };
+    await invoice("m", undefined, frozen);
+    const claim = await repository.claimForAuthorization("fac-inv-m", now, later);
+    const current = { name: "Cliente Factura", ruc: "1790012345001", email: "factura@example.test", address: null, phone: null };
+    expect(claim.kind === "CLAIMED" && claim.request.customer).toEqual(current);
+    expect((await repository.loadDocumentSource("fac-inv-m"))?.request.customer).toEqual(current);
+  });
+
+  it("no toca la copia de una factura autorizada, manual o que otro proceso está enviando", async () => {
+    const frozen = { billingName: "Nombre Viejo", billingIdType: "RUC", billingId: "1790012345001", billingEmail: "viejo@example.test", billingAddress: null, billingPhone: null, billingBranch: null };
+    await invoice("q", undefined, frozen);
+    await invoice("r", undefined, frozen);
+    await invoice("s", undefined, frozen);
+    await prisma.invoice.update({ where: { id: "fac-inv-r" }, data: { authorizationNumber: "AUT-r" } });
+    await prisma.invoice.update({ where: { id: "fac-inv-s" }, data: { status: "MANUAL" } });
+    await prisma.invoice.update({ where: { id: "fac-inv-q" }, data: { authorizationClaimedUntil: later } });
+
+    expect((await repository.claimForAuthorization("fac-inv-q", now, later)).kind).toBe("IN_PROGRESS");
+    expect((await repository.claimForAuthorization("fac-inv-r", now, later)).kind).toBe("ALREADY_AUTHORIZED");
+    expect((await repository.claimForAuthorization("fac-inv-s", now, later)).kind).toBe("MANUAL");
+    for (const id of ["q", "r", "s"]) expect(await prisma.rechargeTransaction.findUniqueOrThrow({ where: { id: `fac-tx-${id}` } })).toMatchObject(frozen);
+
+    expect((await repository.claimForAuthorization("fac-inv-q", later, new Date(later.getTime() + 1000))).kind).toBe("CLAIMED");
+    expect(await prisma.rechargeTransaction.findUniqueOrThrow({ where: { id: "fac-tx-q" } })).toMatchObject({ billingName: "Cliente Factura" });
+  });
+
+  it("una recarga anterior a la copia, sin datos congelados, se sigue facturando con la ficha", async () => {
+    await invoice("p");
+    expect(await prisma.rechargeTransaction.findUniqueOrThrow({ where: { id: "fac-tx-p" } })).toMatchObject({ billingName: null });
+    expect((await repository.loadDocumentSource("fac-inv-p"))?.request.customer).toEqual({ name: "Cliente Factura", ruc: "1790012345001", email: "factura@example.test", address: null, phone: null });
+  });
+
+  async function invoice(id: string, invoiceNumber = `FAC-TX-FAC-${id}`, billing: Partial<Prisma.RechargeTransactionUncheckedCreateInput> = {}) {
     const issuedAt = new Date(now.getTime() + id.charCodeAt(0));
     await prisma.rechargeTransaction.create({ data: {
       id: `fac-tx-${id}`, code: `TX-FAC-${id}`, idempotencyKey: `fac-${id}`, clientId: "fac-client", accountId: "fac-account",
       accountTypeSnapshot: AccountType.POSTPAID, creditDaysSnapshot: 30, rechargeStatus: TransactionRechargeStatus.COMPLETED,
-      pautaAmount: 25, isdAmount: 1.25, agencyFeeAmount: 2.5, vatBaseAmount: 28.75, vatAmount: 4.31, totalAmount: 33.06, completedAt: issuedAt,
+      pautaAmount: 25, isdAmount: 1.25, agencyFeeAmount: 2.5, vatBaseAmount: 28.75, vatAmount: 4.31, totalAmount: 33.06, completedAt: issuedAt, ...billing,
       details: { create: { id: `fac-${id}-detail`, pautaId: "fac-meta", platformSnapshot: AdvertisingPlatform.META, requestedAmount: 25,
         isdAmount: 1.25, agencyFeeAmount: 2.5, vatBaseAmount: 28.75, vatAmount: 4.31, totalAmount: 33.06, status: TransactionDetailStatus.COMPLETED } },
       invoice: { create: { id: `fac-inv-${id}`, invoiceNumber, status: "ISSUED", issuedAt,

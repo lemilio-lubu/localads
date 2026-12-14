@@ -140,6 +140,17 @@ describe("RequestPrepaidTransaction", () => {
     expect(receiptCalls()).toBe(1);
     expect(persistence.saved?.transaction.details).toHaveLength(3);
     expect(persistence.saved?.payment.expectedAmount.toSafeNumber()).toBe(1322.5);
+    expect(persistence.saved?.billingProfileId).toBeNull();
+  });
+
+  it("pasa a la persistencia los datos de facturación elegidos; vacíos se rechazan antes de guardar el archivo", async () => {
+    const { useCase, persistence, receiptCalls } = setup();
+    await useCase.execute({ ...command, billingProfileId: "profile-1" });
+    expect(persistence.saved?.billingProfileId).toBe("profile-1");
+    persistence.saved = null;
+    await expect(useCase.execute({ ...command, idempotencyKey: "otra-clave", billingProfileId: " " })).rejects.toMatchObject({ code: "BILLING_PROFILE_REQUIRED" });
+    expect(persistence.saved).toBeNull();
+    expect(receiptCalls()).toBe(1);
   });
 
   it("devuelve la transaccion existente despues de resolver el owner y antes de almacenar el archivo", async () => {

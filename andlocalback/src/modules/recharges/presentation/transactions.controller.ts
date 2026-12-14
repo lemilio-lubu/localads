@@ -61,6 +61,7 @@ export class TransactionsController {
     const transaction = await this.requestPrepaidTransaction.execute({
       accountId: await requireOwnAccount(this.access, user, body.accountId),
       idempotencyKey,
+      ...(body.billingProfileId ? { billingProfileId: body.billingProfileId } : {}),
       details: body.details.map((detail) => ({
         pautaId: detail.pautaId,
         platform: detail.platform,
@@ -90,6 +91,7 @@ export class TransactionsController {
     const transaction = await this.requestPostpaidTransaction.execute({
       accountId: await requireOwnAccount(this.access, user, body.accountId),
       idempotencyKey,
+      ...(body.billingProfileId ? { billingProfileId: body.billingProfileId } : {}),
       details: body.details.map((detail) => ({
         pautaId: detail.pautaId,
         platform: detail.platform,

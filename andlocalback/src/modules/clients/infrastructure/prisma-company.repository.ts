@@ -8,6 +8,7 @@ import { CompanyChanges, CompanyNames, CompanyRepository, CompanyView } from "..
 import { PreparedCredentials } from "../application/ports/client-credentials.port";
 import { ClientProfileInput } from "../domain/client-profile";
 import { clientInclude, createClientRecord, handlePersistenceError, toClientView } from "./prisma-client-admin.repository";
+import { moveBillingBookToCompany } from "../../billing/infrastructure/prisma-billing-book.repository";
 
 type Database = Prisma.TransactionClient;
 
@@ -65,6 +66,7 @@ export class PrismaCompanyRepository implements CompanyRepository {
       const company = await database.clientGroup.create({ data: { id: randomUUID(), name: names.name, legalName: names.legalName } });
       const moved = await database.client.updateMany({ where: { id: clientId, groupId: null }, data: { groupId: company.id, ...(branchName?.trim() && { name: branchName.trim() }) } });
       if (moved.count !== 1) throw new ApplicationError("CLIENT_ALREADY_IN_COMPANY", "Este cliente ya es sucursal de una empresa", 409);
+      await moveBillingBookToCompany(database, clientId, company.id);
       return company.id;
     });
     return companyId ? this.findById(companyId, {}) : null;

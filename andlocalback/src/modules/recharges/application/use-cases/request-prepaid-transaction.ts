@@ -24,6 +24,7 @@ export type RequestPrepaidTransactionCommand = Readonly<{
   clientId?: string;
   accountId: string;
   idempotencyKey: string;
+  billingProfileId?: string;
   details: readonly Readonly<{
     pautaId?: string;
     platform: AdvertisingPlatform;
@@ -43,6 +44,9 @@ export class RequestPrepaidTransaction {
   async execute(command: RequestPrepaidTransactionCommand): Promise<PrepaidTransactionView> {
     this.assertRequiredText(command.accountId, "ACCOUNT_REQUIRED", "La cuenta es obligatoria");
     this.assertRequiredText(command.idempotencyKey, "IDEMPOTENCY_KEY_REQUIRED", "La clave de idempotencia es obligatoria");
+    if (command.billingProfileId !== undefined) {
+      this.assertRequiredText(command.billingProfileId, "BILLING_PROFILE_REQUIRED", "Elige a qué datos se factura");
+    }
     if (command.clientId !== undefined) {
       this.assertRequiredText(command.clientId, "CLIENT_REQUIRED", "El cliente no puede estar vacio");
     }
@@ -119,7 +123,7 @@ export class RequestPrepaidTransaction {
     const receipt = await this.receiptProcessor.process(command.receipt);
     payment.sendToReview();
     transaction.markUnderReview();
-    return withFreshPaymentCode(this.paymentCodes, (receiptCode) => this.persistence.savePrepaid({ transaction, payment, receipt, receiptCode }));
+    return withFreshPaymentCode(this.paymentCodes, (receiptCode) => this.persistence.savePrepaid({ transaction, payment, receipt, receiptCode, billingProfileId: command.billingProfileId ?? null }));
   }
 
   private resolvePauta(

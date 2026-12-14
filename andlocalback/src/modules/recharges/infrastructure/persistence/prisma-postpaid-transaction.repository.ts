@@ -30,6 +30,7 @@ import {
   isUniqueConstraintError,
   monetaryAmountToDecimal,
 } from "./prisma-multi-recharge.repository";
+import { freezeBillingRecipient } from "./billing-snapshot";
 
 const postpaidTransactionInclude = {
   details: { orderBy: { createdAt: "asc" as const } },
@@ -155,6 +156,7 @@ export class PrismaPostpaidTransactionRepository implements PostpaidTransactionP
 
         await assertRechargePlatforms(database, transaction.clientId, transaction.accountId, transaction.details.map((detail) => detail.pautaSnapshot.pautaId));
         await appendBusinessEvents(database, { type: "recharge.postpaid_requested", transactionId: transaction.id });
+        const billing = await freezeBillingRecipient(database, transaction.clientId, record.billingProfileId);
         return database.rechargeTransaction.create({
           data: {
             id: transaction.id,
@@ -164,6 +166,7 @@ export class PrismaPostpaidTransactionRepository implements PostpaidTransactionP
             accountId: transaction.accountId,
             accountTypeSnapshot: transaction.accountTypeSnapshot,
             creditDaysSnapshot: creditDaysBetween(payment.createdAt, payment.dueDate),
+            ...billing,
             rechargeStatus: transaction.status,
             isdRateSnapshot: new Prisma.Decimal("0.05"),
             agencyFeeRateSnapshot: new Prisma.Decimal("0.10"),

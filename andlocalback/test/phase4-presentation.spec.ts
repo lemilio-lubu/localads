@@ -75,6 +75,21 @@ describe("Fase 4 - endpoint pospago", () => {
     expect(received()).not.toHaveProperty("receipt");
   });
 
+  it("pasa los datos de facturación elegidos, que el DTO acepta como texto", async () => {
+    const { controller, received } = setup();
+    await controller.requestPostpaid({
+      accountId: "account-postpaid",
+      billingProfileId: "profile-1",
+      details: [{ pautaId: "pauta-meta", platform: AdvertisingPlatform.META, amount: "500.00" }],
+    }, "postpaid-key-002");
+    expect(received()).toMatchObject({ billingProfileId: "profile-1" });
+
+    const details = [{ pautaId: "pauta-meta", platform: "META", amount: "1" }];
+    expect(await validate(plainToInstance(RequestPostpaidTransactionDto, { accountId: "a", billingProfileId: "profile-1", details }))).toEqual([]);
+    expect(await validate(plainToInstance(RequestPostpaidTransactionDto, { accountId: "a", billingProfileId: "", details }))).not.toEqual([]);
+    expect(await validate(plainToInstance(RequestPostpaidTransactionDto, { accountId: "a", billingProfileId: 5, details }))).not.toEqual([]);
+  });
+
   it("requiere una clave de idempotencia valida", async () => {
     const { controller, postpaid } = setup();
     await expect(controller.requestPostpaid({

@@ -13,6 +13,7 @@ import {
 import { InvoiceStatus } from "../../domain/model/domain-status";
 import { AccountType } from "../../domain/recharge.types";
 import { decimalToMonetaryAmount } from "./prisma-multi-recharge.repository";
+import { billingHolderSelect, billingSnapshotSelect, currentBillingRecipient, frozenBillingRecipient, retakeBillingRecipient } from "./billing-snapshot";
 import { appendBusinessEvents } from "../../../../common/events/outbox";
 import { INVOICE_STUCK_AFTER_ATTEMPTS } from "../../../../common/events/business-events";
 
@@ -32,7 +33,8 @@ const requestSelect = {
       clientId: true,
       accountTypeSnapshot: true,
       creditDaysSnapshot: true,
-      client: { select: { name: true, ruc: true, email: true, address: true, phone: true, managerId: true, group: { select: { legalName: true } } } },
+      ...billingSnapshotSelect,
+      client: { select: { ...billingHolderSelect, managerId: true } },
       details: {
         select: { platformSnapshot: true, requestedAmount: true, vatBaseAmount: true, vatAmount: true, totalAmount: true },
         orderBy: { id: "asc" as const },
@@ -45,19 +47,21 @@ const requestSelect = {
 export class PrismaInvoiceAuthorizationRepository implements InvoiceAuthorizationPersistencePort {
   constructor(private readonly prisma: PrismaService) {}
 
-  /* Reserva atómica: el UPDATE condicionado bloquea la fila y PostgreSQL
-     reevalúa la condición tras el bloqueo, así que de varios procesos
-     simultáneos solo uno ve count = 1. */
   async claimForAuthorization(invoiceId: string, now: Date, claimUntil: Date): Promise<InvoiceClaim> {
-    const claimed = await this.prisma.invoice.updateMany({
-      where: { id: invoiceId, status: InvoiceStatus.ISSUED, authorizationNumber: null, OR: [{ authorizationClaimedUntil: null }, { authorizationClaimedUntil: { lte: now } }] },
-      data: { authorizationClaimedUntil: claimUntil },
+    const claimed = await this.prisma.$transaction(async (database) => {
+      const [invoice] = await database.invoice.updateManyAndReturn({
+        where: { id: invoiceId, status: InvoiceStatus.ISSUED, authorizationNumber: null, OR: [{ authorizationClaimedUntil: null }, { authorizationClaimedUntil: { lte: now } }] },
+        data: { authorizationClaimedUntil: claimUntil },
+        select: { transactionId: true, externalReference: true },
+      });
+      if (invoice && invoice.externalReference === null) await retakeBillingRecipient(database, invoice.transactionId);
+      return invoice !== undefined;
     });
     const record = await this.prisma.invoice.findUnique({ where: { id: invoiceId }, select: requestSelect });
     if (!record) return { kind: "NOT_FOUND" };
     if (record.authorizationNumber) return { kind: "ALREADY_AUTHORIZED" };
     if (record.status === InvoiceStatus.MANUAL) return { kind: "MANUAL" };
-    if (claimed.count !== 1) return { kind: "IN_PROGRESS" };
+    if (!claimed) return { kind: "IN_PROGRESS" };
     return { kind: "CLAIMED", request: toRequest(record), attempts: record.authorizationAttempts };
   }
 
@@ -205,13 +209,14 @@ function invoicePaymentCode(record: PaymentCodeRecord): string | null {
   return receipts[0]?.code ?? null;
 }
 
-function invoiceCustomer(client: RequestRecord["transaction"]["client"]): InvoiceAuthorizationRequest["customer"] {
-  const contact = { ruc: client.ruc, email: client.email, address: client.address, phone: client.phone };
-  return client.group ? { ...contact, name: client.group.legalName, branch: client.name } : { ...contact, name: client.name };
+function invoiceCustomer(transaction: RequestRecord["transaction"]): InvoiceAuthorizationRequest["customer"] {
+  const recipient = frozenBillingRecipient(transaction) ?? currentBillingRecipient(transaction.client);
+  const contact = { name: recipient.name, ruc: recipient.idNumber, email: recipient.email, address: recipient.address, phone: recipient.phone };
+  return recipient.branch === null ? contact : { ...contact, branch: recipient.branch };
 }
 
 function toRequest(record: RequestRecord): InvoiceAuthorizationRequest {
-  const { client, accountTypeSnapshot, creditDaysSnapshot } = record.transaction;
+  const { accountTypeSnapshot, creditDaysSnapshot } = record.transaction;
   const postpaid = accountTypeSnapshot === AccountType.POSTPAID;
   return {
     invoiceId: record.id,
@@ -219,7 +224,7 @@ function toRequest(record: RequestRecord): InvoiceAuthorizationRequest {
     transactionCode: record.transaction.code,
     paymentCode: invoicePaymentCode(record),
     issuedAt: record.issuedAt,
-    customer: invoiceCustomer(client),
+    customer: invoiceCustomer(record.transaction),
     lines: record.transaction.details.map((detail) => ({
       platform: detail.platformSnapshot,
       description: `Recarga publicitaria ${platformNames[detail.platformSnapshot] ?? detail.platformSnapshot}`,

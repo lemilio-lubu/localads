@@ -76,6 +76,13 @@ describe("PrismaMultiRechargeRepository", () => {
     expect(await prisma.paymentReceiptAllocation.count({ where: { payment: { transaction: { clientId } } } })).toBe(1);
   });
 
+  it("la recarga prepago congela los datos de facturación que tenía el cliente al pedirla", async () => {
+    const stored = await prisma.rechargeTransaction.findUniqueOrThrow({ where: { id: "transaction-first" } });
+    expect(stored).toMatchObject({
+      billingName: "Cliente Phase 2", billingIdType: "RUC", billingId: null, billingEmail: "phase2@example.test", billingAddress: null, billingPhone: null, billingBranch: null,
+    });
+  });
+
   it("un código de pago repetido no se confunde con la idempotencia: avisa para reintentar", async () => {
     const taken = (await prisma.paymentReceipt.findFirst({ select: { code: true } }))!.code;
     const record = { ...createRecord("collision", "phase2-collision"), receiptCode: taken };
@@ -142,6 +149,7 @@ describe("PrismaMultiRechargeRepository", () => {
         createdAt: "2026-09-09T12:00:00.000Z",
       },
       receiptCode: `TX-P2${suffix.replace(/[^0-9A-Z]/gi, "").toUpperCase().slice(0, 6).padEnd(6, "0")}`,
+      billingProfileId: null as string | null,
     };
   }
 });

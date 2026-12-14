@@ -5,6 +5,7 @@ import {
   IsArray,
   IsEnum,
   IsNotEmpty,
+  IsOptional,
   IsString,
   Matches,
   MaxLength,
@@ -36,6 +37,12 @@ export class RequestPrepaidTransactionDto {
   @IsNotEmpty()
   @MaxLength(100)
   accountId!: string;
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  billingProfileId?: string;
 
   @Transform(({ value }) => {
     const parsed = parseDetails(value);
