@@ -64,8 +64,11 @@ function ReviewContent({ selected, destination, busy, error, onApprove, onReject
     let objectUrl = "";
     authenticatedFetch(resolveApiAssetUrl(selected.item.receiptContentUrl)).then(async (response) => {
       if (!response.ok) throw new Error("No fue posible cargar el comprobante");
-      objectUrl = URL.createObjectURL(await response.blob());
-      if (active) setPreviewUrl(objectUrl);
+      const blob = await response.blob();
+      /* Si la revisión ya se cerró, la limpieza pasó: crear la URL ahora la dejaría sin liberar. */
+      if (!active) return;
+      objectUrl = URL.createObjectURL(blob);
+      setPreviewUrl(objectUrl);
     }).catch((cause: unknown) => {
       if (active) setPreviewError(cause instanceof Error ? cause.message : "No fue posible mostrar el comprobante");
     }).finally(() => { if (active) setPreviewLoading(false); });

@@ -1,5 +1,6 @@
 import { apiErrorMessage } from "./api-error";
 import { authenticatedFetch, homeFor, type AuthUser } from "./auth-api";
+import { apiDayRange } from "./date-range";
 
 export type RechargePlatform = "META" | "GOOGLE" | "TIKTOK";
 export type AccountMode = "prepago" | "flex";
@@ -99,8 +100,11 @@ export const getMyPayments = (filters: MyPaymentFilters = {}) => {
   const query = new URLSearchParams({ page: String(filters.page ?? 1), limit: String(filters.limit ?? 20) });
   if (filters.search) query.set("search", filters.search);
   if (filters.platform) query.set("platform", filters.platform);
-  if (filters.from) query.set("from", `${filters.from}T00:00:00.000Z`);
-  if (filters.to) query.set("to", `${filters.to}T23:59:59.999Z`);
+  /* El día del filtro es el del cliente (Ecuador), no el de UTC: con la
+     medianoche UTC se perdían las cinco últimas horas del día elegido. */
+  const days = apiDayRange({ from: filters.from ?? "", to: filters.to ?? "" });
+  if (days.from) query.set("from", days.from);
+  if (days.to) query.set("to", days.to);
   if (filters.clientId) query.set("clientId", filters.clientId);
   return api<PageResponse<PaymentGroup>>(`/me/payments?${query.toString()}`);
 };

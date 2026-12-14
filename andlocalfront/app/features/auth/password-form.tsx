@@ -24,7 +24,7 @@ export default function PasswordForm({ currentLabel, differentFrom, onDone }: { 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (newPassword.length < minimum) { setError(`La contraseña nueva necesita al menos ${minimum} caracteres.`); return; }
-    if (newPassword === currentPassword) { setError("La contraseña nueva debe ser distinta de la actual."); return; }
+    if (newPassword === currentPassword) { setError(`La contraseña nueva debe ser distinta de la ${differentFrom}.`); return; }
     if (newPassword !== repeated) { setError("Las dos contraseñas no coinciden."); return; }
     setPending(true); setError("");
     try {

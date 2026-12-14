@@ -65,7 +65,7 @@ export default function PaymentDetailModal({ payment, onClose, onOpenRecharge }:
         <InvoicePicker open={choosingInvoice && issued.length > 1} invoices={issued} recharges={payment.recharges} anchor={documents} onPick={openInvoice} onClose={closePicker} />
       </div>
 
-      <p className={styles.count}>{payment.recharges.length} recargas{branches.length > 1 ? ` · ${branches.length} sucursales` : ""}</p>
+      <p className={styles.count}>{payment.recharges.length === 1 ? "1 recarga" : `${payment.recharges.length} recargas`}{branches.length > 1 ? ` · ${branches.length} sucursales` : ""}</p>
       {branches.map((branch) => <section key={branch.clientId} className={styles.branch} aria-labelledby={`branch-${branch.clientId}`}>
         <header>
           <h3 id={`branch-${branch.clientId}`}>{branch.name}</h3>
