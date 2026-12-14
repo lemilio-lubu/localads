@@ -7,7 +7,7 @@ import { authenticatedFetch, openAuthenticatedFile } from "../../lib/auth-api";
 import { getPaymentAccount, type PaymentAccount } from "../../lib/payment-account-api";
 import VerificationReviewModal from "./verification-review-modal";
 
-vi.mock("../../lib/auth-api", () => ({ authenticatedFetch: vi.fn(), openAuthenticatedFile: vi.fn() }));
+vi.mock("../../lib/auth-api", async (original) => ({ DownloadError: (await original<typeof import("../../lib/auth-api")>()).DownloadError, authenticatedFetch: vi.fn(), openAuthenticatedFile: vi.fn() }));
 vi.mock("../../lib/payment-account-api", async (importOriginal) => ({ ...(await importOriginal<typeof import("../../lib/payment-account-api")>()), getPaymentAccount: vi.fn() }));
 
 const account: PaymentAccount = { id: "pa1", bankName: "Produbanco", accountType: "Corriente", accountNumber: "02005405407", holderName: "AND", holderTaxId: "179", email: null, phone: null, updatedAt: "2026-11-20T15:00:00.000Z", updatedById: null };

@@ -1,14 +1,15 @@
 import { resolveInternalNames } from "./internal-user-names";
+import { paymentGroupDate, paymentGroupRows } from "./payment-groups";
 import { billingSnapshotSelect, frozenBillingRecipient } from "./billing-snapshot";
 import { clientOwnershipWhere, receiptOwnershipWhere } from "../../../../common/access/manager-scope";
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "../../../../database/prisma-client";
 import { PrismaService } from "../../../../database/prisma.service";
 import { containsIgnoringCase, containsPattern, idsMatchingText } from "../../../../database/text-search";
-import { AWAITING_RECEIPT_STATUSES } from "../../domain/policies/receipt-allocation.policy";
 import {
   AdminTransactionDetailView,
   BilledToView,
+  PaymentGroupInvoiceView,
   AdminTransactionFilters,
   AdminTransactionPage,
   ClientPaymentFilters,
@@ -251,12 +252,8 @@ export class PrismaPhase7QueryRepository implements Phase7QueryPort {
   async listPaymentsByClient(input: ClientPaymentFilters): Promise<PageResult<ClientPaymentGroupView>> {
     const term = input.search?.trim();
     const searchClientIds = term ? await idsMatchingText(this.prisma, "Client", ["name"], term) : [];
-    const awaiting = [...AWAITING_RECEIPT_STATUSES];
 
     const filters: Prisma.Sql[] = [Prisma.sql`t."clientId" IN (${Prisma.join([...input.clientIds])})`];
-    const awaitingReceipt = Prisma.sql`(p."status" IN (${Prisma.join(awaiting)}) AND t."rechargeStatus" <> ${TransactionRechargeStatus.REJECTED})`;
-    const rowKey = Prisma.sql`CASE WHEN ${awaitingReceipt} OR l."receiptId" IS NULL THEN 'recarga:' || t."id" ELSE l."receiptId" END`;
-    const rowDate = Prisma.sql`CASE WHEN ${awaitingReceipt} OR l."receiptId" IS NULL THEN t."createdAt" ELSE l."createdAt" END`;
     if (term) {
       const pattern = containsPattern(term);
       filters.push(Prisma.sql`(t."code" ILIKE ${pattern}
@@ -264,18 +261,10 @@ export class PrismaPhase7QueryRepository implements Phase7QueryPort {
         ${searchClientIds.length ? Prisma.sql`OR t."clientId" IN (${Prisma.join(searchClientIds)})` : Prisma.empty})`);
     }
     if (input.platform) filters.push(Prisma.sql`EXISTS (SELECT 1 FROM "TransactionDetail" d WHERE d."transactionId" = t."id" AND d."platformSnapshot" = ${input.platform})`);
-    if (input.dateFrom) filters.push(Prisma.sql`${rowDate} >= ${input.dateFrom}`);
-    if (input.dateTo) filters.push(Prisma.sql`${rowDate} <= ${input.dateTo}`);
+    if (input.dateFrom) filters.push(Prisma.sql`${paymentGroupDate} >= ${input.dateFrom}`);
+    if (input.dateTo) filters.push(Prisma.sql`${paymentGroupDate} <= ${input.dateTo}`);
 
-    const rows = Prisma.sql`
-      SELECT t."id" AS "transactionId", ${rowKey} AS "key", ${rowDate} AS "date"
-      FROM "RechargeTransaction" t
-      JOIN "Payment" p ON p."transactionId" = t."id"
-      LEFT JOIN LATERAL (
-        SELECT a."receiptId", r."createdAt" FROM "PaymentReceiptAllocation" a JOIN "PaymentReceipt" r ON r."id" = a."receiptId"
-        WHERE a."paymentId" = p."id" ORDER BY a."createdAt" DESC, a."id" DESC LIMIT 1
-      ) l ON TRUE
-      WHERE ${Prisma.join(filters, " AND ")}`;
+    const rows = paymentGroupRows(filters);
     const [pageRows, countRows] = await Promise.all([
       this.prisma.$queryRaw<{ transactionId: string; key: string; rank: bigint }[]>`
         WITH "rows" AS (${rows}),
@@ -291,7 +280,7 @@ export class PrismaPhase7QueryRepository implements Phase7QueryPort {
     const [records, receipts, invoices] = await Promise.all([
       this.prisma.rechargeTransaction.findMany({ where: { id: { in: transactionIds } }, select: transactionListSelect, orderBy: [{ createdAt: "asc" }, { id: "asc" }] }),
       this.prisma.paymentReceipt.findMany({ where: { id: { in: receiptIds } }, select: { id: true, code: true, originalName: true, createdAt: true } }),
-      this.prisma.invoice.findMany({ where: { transactionId: { in: transactionIds }, documentUrl: { not: null } }, select: { transactionId: true, invoiceNumber: true, documentUrl: true } }),
+      this.prisma.invoice.findMany({ where: { transactionId: { in: transactionIds }, documentUrl: { not: null } }, select: groupInvoiceSelect }),
     ]);
     const receiptById = new Map(receipts.map((receipt) => [receipt.id, receipt]));
     const keyOf = new Map(pageRows.map((row) => [row.transactionId, row.key]));
@@ -310,7 +299,7 @@ export class PrismaPhase7QueryRepository implements Phase7QueryPort {
         receipt: receipt ? { id: receipt.id, originalName: receipt.originalName } : null,
         invoices: invoices
           .filter((invoice) => members.some((record) => record.id === invoice.transactionId))
-          .map((invoice) => ({ transactionId: invoice.transactionId, invoiceNumber: invoice.invoiceNumber, documentUrl: invoice.documentUrl! })),
+          .map(toGroupInvoice),
       };
     });
     return page(groups, input.page, input.pageSize, Number(countRows[0]?.total ?? 0));
@@ -542,6 +531,25 @@ function toClientDetail(record: ClientDetailRecord): ClientTransactionDetailView
     invoice: record.invoice ? toInvoice(record.invoice) : null,
     verification: latestVerification(record.payment),
     billedTo: billedToOf(record),
+  };
+}
+
+const groupInvoiceSelect = {
+  transactionId: true,
+  invoiceNumber: true,
+  fiscalNumber: true,
+  documentUrl: true,
+  transaction: { select: { billingName: true, billingProfileId: true } },
+} satisfies Prisma.InvoiceSelect;
+
+function toGroupInvoice(invoice: Prisma.InvoiceGetPayload<{ select: typeof groupInvoiceSelect }>): PaymentGroupInvoiceView {
+  return {
+    transactionId: invoice.transactionId,
+    invoiceNumber: invoice.invoiceNumber,
+    fiscalNumber: invoice.fiscalNumber,
+    documentUrl: invoice.documentUrl!,
+    billedToName: invoice.transaction.billingName,
+    otherData: invoice.transaction.billingProfileId !== null,
   };
 }
 

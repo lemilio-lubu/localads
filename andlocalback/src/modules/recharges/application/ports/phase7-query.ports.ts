@@ -263,7 +263,16 @@ export type ClientPaymentGroupView = Readonly<{
   totalAmount: number;
   recharges: readonly TransactionListItemView[];
   receipt: Readonly<{ id: string; originalName: string }> | null;
-  invoices: readonly Readonly<{ transactionId: string; invoiceNumber: string; documentUrl: string }>[];
+  invoices: readonly PaymentGroupInvoiceView[];
+}>;
+
+export type PaymentGroupInvoiceView = Readonly<{
+  transactionId: string;
+  invoiceNumber: string;
+  fiscalNumber: string | null;
+  documentUrl: string;
+  billedToName: string | null;
+  otherData: boolean;
 }>;
 
 

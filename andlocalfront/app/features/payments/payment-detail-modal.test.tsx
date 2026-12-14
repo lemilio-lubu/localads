@@ -3,13 +3,15 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { paymentGroup, recharge } from "../../../test/fixtures";
 import { fetchAuthenticatedFile } from "../../lib/auth-api";
-import type { PaymentGroup } from "../../lib/recharges-api";
+import { downloadPaymentDocuments, type PaymentGroup } from "../../lib/recharges-api";
 import PaymentDetailModal from "./payment-detail-modal";
 
-vi.mock("../../lib/auth-api", () => ({ fetchAuthenticatedFile: vi.fn() }));
+vi.mock("../../lib/auth-api", async (original) => ({ DownloadError: (await original<typeof import("../../lib/auth-api")>()).DownloadError, fetchAuthenticatedFile: vi.fn() }));
+vi.mock("../../lib/recharges-api", async (original) => ({ ...await original<typeof import("../../lib/recharges-api")>(), downloadPaymentDocuments: vi.fn() }));
 
 beforeEach(() => {
   vi.mocked(fetchAuthenticatedFile).mockReset().mockResolvedValue(new Blob(["%PDF"], { type: "application/pdf" }));
+  vi.mocked(downloadPaymentDocuments).mockReset().mockResolvedValue(undefined);
   Object.assign(URL, { createObjectURL: vi.fn(() => "blob:documento"), revokeObjectURL: vi.fn() });
 });
 
@@ -72,22 +74,45 @@ describe("PaymentDetailModal: el círculo de facturas", () => {
   });
 
   it("una factura de una recarga: su número corto, y abrirla la pide al visor", async () => {
-    const payment = paymentGroup({ recharges: [recharge()], invoices: [{ transactionId: "r1", invoiceNumber: "001-001-000000123-TX-1", documentUrl: "/files/invoices/i1/content" }] });
+    const payment = paymentGroup({ recharges: [recharge()], invoices: [{ transactionId: "r1", invoiceNumber: "001-001-000000123-TX-1", fiscalNumber: null, documentUrl: "/files/invoices/i1/content", billedToName: null, otherData: false }] });
     setup(payment);
-    expect(screen.getByText("001-001-000000123…")).toHaveAttribute("title", "001-001-000000123-TX-1");
+    expect(within(screen.getByLabelText("Documentos del pago")).getByText("001-001-000000123…")).toHaveAttribute("title", "001-001-000000123-TX-1");
     expect(invoicesRing()).not.toHaveAttribute("aria-expanded");
     await userEvent.click(invoicesRing());
     expect(await screen.findByRole("dialog", { name: "Visor de factura 001-001-000000123-TX-1" })).toBeInTheDocument();
     expect(fetchAuthenticatedFile).toHaveBeenCalledWith("/api/v1/files/invoices/i1/content");
   });
 
-  it("una factura de varias recargas: dice cuántas van emitidas y abre esa directamente", async () => {
+  it("una factura de varias recargas: dice cuántas van emitidas y abre el menú, para poder bajarlas todas", async () => {
     const payment = paymentGroup();
     setup({ ...payment, invoices: payment.invoices.slice(0, 1) });
     expect(screen.getByText("1 de 3 emitidas")).toBeInTheDocument();
     await userEvent.click(invoicesRing());
-    expect(await screen.findByRole("dialog", { name: "Visor de factura 001-001-000001" })).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Facturas de este pago" })).not.toBeInTheDocument());
+    const menu = screen.getByRole("dialog", { name: "Facturas de este pago" });
+    expect(within(menu).getByText("1 factura de este pago")).toBeInTheDocument();
+    expect(within(menu).getByText("2 recargas todavía sin factura: llegan al acreditarse.")).toBeInTheDocument();
+    expect(within(menu).getByRole("button", { name: /descargar todo \(\.zip\)\s*1 factura \+ resumen del pago/ })).toBeInTheDocument();
+  });
+
+  it("descargar todo pide el .zip de esta transferencia con su código", async () => {
+    setup();
+    await userEvent.click(invoicesRing());
+    await userEvent.click(screen.getByRole("button", { name: /descargar todo/ }));
+    expect(downloadPaymentDocuments).toHaveBeenCalledWith("rc1", "TX-1", undefined);
+  });
+
+  it("con una sucursal elegida, el .zip trae solo lo de esa sucursal", async () => {
+    render(<PaymentDetailModal payment={paymentGroup()} onClose={vi.fn()} onOpenRecharge={vi.fn()} clientId="sur" />);
+    await userEvent.click(invoicesRing());
+    await userEvent.click(screen.getByRole("button", { name: /descargar todo/ }));
+    expect(downloadPaymentDocuments).toHaveBeenCalledWith("rc1", "TX-1", "sur");
+  });
+
+  it("sin comprobante o sin código no hay descarga del pago, aunque haya facturas", async () => {
+    setup(paymentGroup({ receipt: null }));
+    await userEvent.click(invoicesRing());
+    expect(screen.getByRole("dialog", { name: "Facturas de este pago" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /descargar todo/ })).not.toBeInTheDocument();
   });
 
   it("varias facturas, aún no todas: «2 de 3 emitidas»", () => {
@@ -153,17 +178,17 @@ describe("PaymentDetailModal: el círculo de la transferencia", () => {
 describe("PaymentDetailModal: un bloque por sucursal", () => {
   it("cuenta recargas y sucursales", () => {
     setup();
-    expect(screen.getByText("3 recargas · 2 sucursales")).toBeInTheDocument();
+    expect(screen.getByText("3 recargas · 2 sucursales · 3 facturas")).toBeInTheDocument();
   });
 
   it("de una sola sucursal no dice sucursales", () => {
-    setup(paymentGroup({ recharges: [recharge({ id: "r1" }), recharge({ id: "r2" })] }));
+    setup(paymentGroup({ recharges: [recharge({ id: "r1" }), recharge({ id: "r2" })], invoices: [] }));
     expect(screen.getByText("2 recargas")).toBeInTheDocument();
   });
 
   it("con una sola recarga dice «1 recarga», en singular", () => {
     setup(paymentGroup({ recharges: [recharge()] }));
-    expect(screen.getByText("1 recarga")).toBeInTheDocument();
+    expect(screen.getByText("1 recarga · 1 factura")).toBeInTheDocument();
   });
 
   it("cada sucursal dice cuántas recargas y su subtotal, sumado en centavos", () => {
@@ -176,12 +201,33 @@ describe("PaymentDetailModal: un bloque por sucursal", () => {
 
   it("cada fila nombra sus plataformas e importe y abre su recarga", async () => {
     const { onOpenRecharge } = setup();
-    const row = screen.getByRole("button", { name: /^Ver recarga de google, tiktok, meta, US\$\s838,47$/ });
+    const row = screen.getByRole("button", { name: /^Ver recarga de google, tiktok, meta, US\$\s838,47, factura 001-001-000001 a nombre de Grupo Migo$/ });
     expect(row).toHaveAttribute("aria-haspopup", "dialog");
     await userEvent.click(row);
     expect(onOpenRecharge).toHaveBeenCalledWith("r1");
     await userEvent.click(screen.getByRole("button", { name: /^Ver recarga de tiktok, google/ }));
     expect(onOpenRecharge).toHaveBeenLastCalledWith("r3");
+  });
+
+  it("cada recarga dice su factura del SRI y a nombre de quién va, con la marca si son otros datos", () => {
+    const payment = paymentGroup();
+    setup({ ...payment, invoices: [
+      { ...payment.invoices[0]!, fiscalNumber: "001-001-000000431" },
+      { ...payment.invoices[2]!, invoiceNumber: "FAC-REC-1-2-3", billedToName: "Inversiones Duarte", otherData: true },
+    ] });
+    const [first, second, third] = screen.getAllByRole("button", { name: /^Ver recarga/ });
+    expect(first).toHaveTextContent("factura 001-001-000000431 · Grupo Migo");
+    expect(first).not.toHaveTextContent("otros datos");
+    expect(second).toHaveTextContent("sin factura todavía · llega al acreditarse");
+    expect(second).toHaveAccessibleName(/sin factura todavía$/);
+    expect(third).toHaveTextContent("factura FAC-REC-1… · Inversiones Duarteotros datos");
+    expect(within(third!).getByTitle("FAC-REC-1-2-3")).toBeInTheDocument();
+    expect(third).toHaveAccessibleName(/factura FAC-REC-1… a nombre de Inversiones Duarte, otros datos$/);
+  });
+
+  it("una factura sin titular guardado solo dice su número", () => {
+    setup(paymentGroup({ recharges: [recharge()], invoices: [{ transactionId: "r1", invoiceNumber: "001-001-7", fiscalNumber: null, documentUrl: "/x", billedToName: null, otherData: false }] }));
+    expect(screen.getByRole("button", { name: /^Ver recarga/ })).toHaveTextContent(/factura 001-001-7US/);
   });
 
   it("abrir una recarga cierra el menú de facturas si estaba abierto", async () => {

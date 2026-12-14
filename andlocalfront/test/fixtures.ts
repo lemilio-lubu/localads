@@ -16,7 +16,7 @@ export function paymentGroup(overrides: Partial<PaymentGroup> = {}): PaymentGrou
   ];
   return {
     key: "TX-1", paymentCode: "TX-1", date: "2026-12-10T15:00:00.000Z", paymentStatus: "PAID", totalAmount: 1001.13, receipt: { id: "rc1", originalName: "WhatsApp Image 2026.jpeg" },
-    invoices: recharges.map((item, index) => ({ transactionId: item.id, invoiceNumber: `001-001-00000${index + 1}`, documentUrl: `/files/invoices/i${index + 1}/content` })),
+    invoices: recharges.map((item, index) => ({ transactionId: item.id, invoiceNumber: `001-001-00000${index + 1}`, fiscalNumber: null, documentUrl: `/files/invoices/i${index + 1}/content`, billedToName: "Grupo Migo", otherData: false })),
     ...overrides,
     recharges,
   };

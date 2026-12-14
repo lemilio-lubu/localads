@@ -5,7 +5,7 @@ import { AND_EMITTER } from "../and-emitter";
 import { readAccessKey, renderInvoicePdf } from "../invoice-pdf";
 import { AND_LOGO, svgPathToPdf } from "./and-logo";
 import { CODE128_PATTERNS, code128Bars, code128Values } from "./code128";
-import { helveticaWidth } from "./helvetica-metrics";
+import { courierWidth, helveticaWidth } from "./helvetica-metrics";
 import { PdfPage } from "./pdf-page";
 
 /* Clave real de la factura 001-001-000000664 que AND emitió en Migo. */
@@ -74,6 +74,14 @@ describe("texto del PDF", () => {
   it("una letra con tilde mide lo mismo que su base", () => {
     expect(helveticaWidth("Año Ñandú", 10, false)).toBe(helveticaWidth("Ano Nandu", 10, false));
     expect(helveticaWidth("Total", 10, true)).toBeGreaterThan(helveticaWidth("Total", 10, false));
+    expect(helveticaWidth("José", 10, false)).toBe(helveticaWidth("Jose\u0301", 10, false));
+    expect(courierWidth("Jose\u0301", 10)).toBe(courierWidth("José", 10));
+    expect(helveticaWidth("…—™‰", 10, false)).toBe(40);
+    expect(helveticaWidth("’", 10, false)).toBe(2.22);
+    expect(helveticaWidth("’", 10, true)).toBe(2.78);
+    expect(helveticaWidth("“”", 10, true)).toBe(10);
+    expect(helveticaWidth("•–€", 10, false)).toBe(14.62);
+    expect(helveticaWidth("a\u00a0b", 10, false)).toBe(helveticaWidth("a b", 10, false));
   });
 
   it("parte en líneas que caben, y corta una palabra que sola no cabe", () => {

@@ -67,3 +67,8 @@
 .reconciliation dl div { font-variant-numeric: tabular-nums; }
 .reconciliation dl div:last-child { border-bottom: 0; }
 .difference dt, .difference dd { font-weight: var(--font-weight-bold); }
+
+.documents { display: grid; justify-items: start; gap: var(--space-half); margin-top: var(--space-2); }
+.documents small { color: var(--color-text-muted); font-size: var(--font-size-caption); }
+.documentsError { margin: 0; color: var(--color-danger); font-size: var(--font-size-caption); }
+.documentsNotice { margin: 0; color: var(--color-text-muted); font-size: var(--font-size-caption); }

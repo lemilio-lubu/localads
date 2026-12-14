@@ -111,7 +111,7 @@ describe("lista del cliente por pagos", () => {
   it("el pago lleva su transferencia y solo las facturas que ya se pueden abrir", async () => {
     const result = await repository.listPaymentsByClient({ clientIds: both, page: 1, pageSize: 20 });
     expect(result.items[0]!.receipt).toEqual({ id: "rc-juntas", originalName: "pago.pdf" });
-    expect(result.items[0]!.invoices).toEqual([{ transactionId: "juntas-1", invoiceNumber: "FAC-juntas-1", documentUrl: "/f/juntas-1.pdf" }]);
+    expect(result.items[0]!.invoices).toEqual([{ transactionId: "juntas-1", invoiceNumber: "FAC-juntas-1", fiscalNumber: null, documentUrl: "/f/juntas-1.pdf", billedToName: null, otherData: false }]);
     expect(result.items[1]!.receipt).toBeNull();
   });
 

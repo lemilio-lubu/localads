@@ -6,10 +6,10 @@
 .button[data-weight="regular"] { font-weight: var(--font-weight-regular); }
 .button[data-underline="hover"] { text-decoration: none; }
 .button:has(> svg) { display: inline-flex; align-items: center; gap: var(--space-1); }
-.button:disabled { opacity: .5; cursor: wait; }
+.button:disabled, .button[aria-disabled="true"] { opacity: .5; cursor: wait; }
 .button:focus-visible { border-radius: 4px; outline: 2px solid currentcolor; outline-offset: 2px; }
 
 @media (hover: hover) and (pointer: fine) {
-  .button[data-underline="hover"]:not(:disabled):hover { text-decoration: underline; }
+  .button[data-underline="hover"]:not(:disabled):not([aria-disabled="true"]):hover { text-decoration: underline; }
   .button[data-tone="muted"]:hover { color: var(--color-brand); }
 }

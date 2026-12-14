@@ -111,6 +111,37 @@ export async function openAuthenticatedFile(url: string) {
   window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
 }
 
+export class DownloadError extends Error {
+  constructor(message: string, readonly code: string | null) {
+    super(message);
+  }
+}
+
+export async function downloadAuthenticatedFile(url: string, fallbackName: string, failure: string) {
+  const response = await authenticatedFetch(url, { cache: "no-store" });
+  if (!response.ok) {
+    const payload: unknown = await response.json().catch(() => null);
+    const code = payload && typeof payload === "object" && typeof (payload as { code?: unknown }).code === "string" ? (payload as { code: string }).code : null;
+    throw new DownloadError(apiErrorMessage(response, payload, failure), code);
+  }
+  const objectUrl = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = objectUrl;
+  link.download = attachmentName(response.headers.get("Content-Disposition")) ?? fallbackName;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+}
+
+export function attachmentName(disposition: string | null): string | null {
+  const encoded = disposition?.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+  if (!encoded) return null;
+  try {
+    return decodeURIComponent(encoded);
+  } catch {
+    return null;
+  }
+}
+
 export async function authenticatedFetch(input: string, init: RequestInit = {}) {
   if (!accessToken && !(await refreshSession())) return new Response(JSON.stringify({ message: "Debes iniciar sesión" }), { status: 401, headers: { "Content-Type": "application/json" } });
   const headers = new Headers(init.headers); headers.set("Authorization", `Bearer ${accessToken}`);

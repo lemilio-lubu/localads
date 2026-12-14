@@ -1,5 +1,5 @@
 import { apiErrorMessage } from "./api-error";
-import { authenticatedFetch, homeFor, type AuthUser } from "./auth-api";
+import { authenticatedFetch, downloadAuthenticatedFile, homeFor, type AuthUser } from "./auth-api";
 import { apiDayRange } from "./date-range";
 
 export type RechargePlatform = "META" | "GOOGLE" | "TIKTOK";
@@ -80,7 +80,8 @@ export type PayablePayment = { paymentId: string; transactionId: string; transac
 export const getMyPayablePayments = (clientId?: string) => api<PayablePayment[]>(`/me/payable-payments${forBranch(clientId)}`);
 export const getMyWallet = (clientId?: string) => api<WalletResponse>(`/me/wallet${forBranch(clientId)}`);
 export type MyTransactionFilters = { page?: number; limit?: number; search?: string; from?: string; to?: string; clientId?: string };
-export type PaymentGroup = { key: string; paymentCode: string | null; date: string; paymentStatus: string | null; totalAmount: number; recharges: TransactionListItem[]; receipt: { id: string; originalName: string } | null; invoices: Array<{ transactionId: string; invoiceNumber: string; documentUrl: string }> };
+export type PaymentGroup = { key: string; paymentCode: string | null; date: string; paymentStatus: string | null; totalAmount: number; recharges: TransactionListItem[]; receipt: { id: string; originalName: string } | null; invoices: PaymentGroupInvoice[] };
+export type PaymentGroupInvoice = { transactionId: string; invoiceNumber: string; fiscalNumber: string | null; documentUrl: string; billedToName: string | null; otherData: boolean };
 export type MyPaymentFilters = MyTransactionFilters & { platform?: RechargePlatform };
 export const getMyPayments = (filters: MyPaymentFilters = {}) => {
   const query = new URLSearchParams({ page: String(filters.page ?? 1), limit: String(filters.limit ?? 20) });
@@ -92,6 +93,8 @@ export const getMyPayments = (filters: MyPaymentFilters = {}) => {
   if (filters.clientId) query.set("clientId", filters.clientId);
   return api<PageResponse<PaymentGroup>>(`/me/payments?${query.toString()}`);
 };
+export const downloadPaymentDocuments = (receiptId: string, paymentCode: string, clientId?: string) =>
+  downloadAuthenticatedFile(`${apiUrl}/me/payments/${encodeURIComponent(receiptId)}/documents${clientId ? `?clientId=${encodeURIComponent(clientId)}` : ""}`, `pago-${paymentCode}.zip`, "No fue posible preparar la descarga");
 export const getMyTransactionDetail = (transactionId: string) => api<ClientTransactionDetail>(`/me/transactions/${encodeURIComponent(transactionId)}`);
 
 /* `idempotencyKey` la pone quien llama, una por intento (ver lib/idempotency):

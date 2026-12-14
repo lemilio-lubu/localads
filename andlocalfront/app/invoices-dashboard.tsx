@@ -200,7 +200,7 @@ function InvoicesContent({ accountType }: { accountType: AccountType }) {
 
       <Pagination page={pageNumber} totalPages={pageInfo.totalPages} disabled={loading} label="Paginación de recargas" onChange={setPageNumber} />
     </section>
-    <PaymentDetailModal payment={payment} onClose={() => setPayment(null)} onOpenRecharge={openRechargeFromPayment} />
+    <PaymentDetailModal payment={payment} onClose={() => setPayment(null)} onOpenRecharge={openRechargeFromPayment} clientId={clientId} />
     <InvoiceDetailModal transaction={detail} onClose={closeDetail} onReceiptUploaded={(code) => { setDetail(null); setReturnTo(null); paymentSent(code); }} />
   </>;
 }

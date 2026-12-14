@@ -24,3 +24,8 @@
 @media (prefers-reduced-motion: reduce) {
   .menu button, .chevron { transition-duration: 0ms; }
 }
+
+.downloadAll { margin-top: var(--space-half); border-top: 1px solid var(--color-border); padding-top: var(--space-half); }
+.downloadError { margin: 0; padding: 0 12px var(--space-1); color: var(--color-danger); font-size: var(--font-size-caption); }
+.downloadAll button[aria-disabled="true"] { cursor: progress; opacity: 0.7; }
+.downloadNotice { margin: 0; padding: 0 12px var(--space-1); color: var(--color-text-muted); font-size: var(--font-size-caption); }

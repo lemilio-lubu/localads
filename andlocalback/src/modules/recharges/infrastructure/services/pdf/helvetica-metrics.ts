@@ -1,7 +1,3 @@
-/* Anchos de Helvetica y Helvetica-Bold (AFM de Adobe, milésimas del cuerpo)
-   para los caracteres 32–126. Una letra con tilde mide lo mismo que la base
-   (á como a, Ñ como N), igual que en las métricas originales. */
-
 const REGULAR = [
   278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278,
   556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556,
@@ -20,22 +16,24 @@ const BOLD = [
   611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584,
 ];
 
-/* Fuera de ASCII y sin letra base: lo que aparece en una factura. */
-const EXTRA: Readonly<Record<string, number>> = { "·": 278, "º": 365, "ª": 370, "°": 400, "¿": 611, "¡": 333 };
+const EXTRA: Readonly<Record<string, readonly [number, number]>> = {
+  "·": [278, 278], "º": [365, 365], "ª": [370, 370], "°": [400, 400], "¿": [611, 611], "¡": [333, 333],
+  "…": [1000, 1000], "—": [1000, 1000], "™": [1000, 1000], "‰": [1000, 1000], "–": [556, 556], "€": [556, 556],
+  "‘": [222, 278], "’": [222, 278], "“": [333, 500], "”": [333, 500], "•": [350, 350], "\u00a0": [278, 278],
+};
 
 function charWidth(char: string, bold: boolean): number {
   const table = bold ? BOLD : REGULAR;
   const base = char.normalize("NFD")[0];
   const code = base.charCodeAt(0);
   if (code >= 32 && code <= 126) return table[code - 32];
-  return EXTRA[char] ?? 556;
+  return EXTRA[char]?.[bold ? 1 : 0] ?? 556;
 }
 
 export function helveticaWidth(text: string, size: number, bold: boolean): number {
   let total = 0;
-  for (const char of text) total += charWidth(char, bold);
+  for (const char of text.normalize("NFC")) total += charWidth(char, bold);
   return (total * size) / 1000;
 }
 
-/** Courier es monoespaciada: 600 milésimas por carácter. */
-export const courierWidth = (text: string, size: number) => ([...text].length * 600 * size) / 1000;
+export const courierWidth = (text: string, size: number) => ([...text.normalize("NFC")].length * 600 * size) / 1000;

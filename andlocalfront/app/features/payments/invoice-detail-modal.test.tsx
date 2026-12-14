@@ -7,7 +7,7 @@ import { uploadPaymentReceipt, type ClientTransactionDetail, type TransactionDet
 import InvoiceDetailModal from "./invoice-detail-modal";
 
 vi.mock("../../lib/recharges-api", async (importOriginal) => ({ ...(await importOriginal<typeof import("../../lib/recharges-api")>()), uploadPaymentReceipt: vi.fn() }));
-vi.mock("../../lib/auth-api", () => ({ fetchAuthenticatedFile: vi.fn() }));
+vi.mock("../../lib/auth-api", async (original) => ({ DownloadError: (await original<typeof import("../../lib/auth-api")>()).DownloadError, fetchAuthenticatedFile: vi.fn() }));
 vi.mock("../../lib/payment-account-api", async (importOriginal) => ({ ...(await importOriginal<typeof import("../../lib/payment-account-api")>()), getPaymentAccount: vi.fn() }));
 
 beforeEach(() => {

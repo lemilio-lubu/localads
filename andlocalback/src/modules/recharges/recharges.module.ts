@@ -15,6 +15,12 @@ import { RecoverUnreadReceipts } from "./application/use-cases/recover-unread-re
 import { AuthorizeInvoice } from "./application/use-cases/authorize-invoice";
 import { AuthorizePendingInvoices } from "./application/use-cases/authorize-pending-invoices";
 import { GetInvoiceDocument } from "./application/use-cases/get-invoice-document";
+import { DownloadPaymentDocuments } from "./application/use-cases/download-payment-documents";
+import { ARCHIVE_WRITER, ArchiveWriter, PAYMENT_DOCUMENTS_PERSISTENCE, PAYMENT_SUMMARY_RENDERER, PaymentDocumentsPort, PaymentSummaryRenderer } from "./application/ports/payment-documents.ports";
+import { PrismaPaymentDocumentsRepository } from "./infrastructure/persistence/prisma-payment-documents.repository";
+import { StoredZipWriter } from "./infrastructure/services/zip-writer";
+import { PaymentSummaryPdf } from "./infrastructure/services/payment-summary-pdf";
+import { AdminPaymentDocumentsController, ClientPaymentDocumentsController } from "./presentation/payment-documents.controller";
 import { ListUnauthorizedInvoices } from "./application/use-cases/list-unauthorized-invoices";
 import { RetryInvoiceAuthorization } from "./application/use-cases/retry-invoice-authorization";
 import { AdminInvoicesController } from "./presentation/admin-invoices.controller";
@@ -112,7 +118,7 @@ import { R2ReceiptProcessor } from "./infrastructure/services/r2-receipt-process
 @Module({
   imports: [AuthModule, StorageModule],
   exports: [TransactionsGateway, INVOICE_ISSUER],
-  controllers: [InvoiceDocumentsController, AdminInvoicesController, TransactionsController, TransactionVerificationsController, TransactionExecutionController, CampaignActivationRequestsController, AdminCampaignActivationRequestsController, MyRechargeQueriesController, AdminRechargeQueriesController],
+  controllers: [InvoiceDocumentsController, AdminInvoicesController, TransactionsController, TransactionVerificationsController, TransactionExecutionController, CampaignActivationRequestsController, AdminCampaignActivationRequestsController, MyRechargeQueriesController, AdminRechargeQueriesController, ClientPaymentDocumentsController, AdminPaymentDocumentsController],
   providers: [
     PrismaMultiRechargeRepository,
     PrismaPostpaidTransactionRepository,
@@ -121,6 +127,16 @@ import { R2ReceiptProcessor } from "./infrastructure/services/r2-receipt-process
     PrismaCampaignActivationRepository,
     PrismaPhase7QueryRepository,
     PrismaManagerScopeRepository,
+    PrismaPaymentDocumentsRepository,
+    { provide: PAYMENT_DOCUMENTS_PERSISTENCE, useExisting: PrismaPaymentDocumentsRepository },
+    { provide: ARCHIVE_WRITER, useValue: new StoredZipWriter() },
+    { provide: PAYMENT_SUMMARY_RENDERER, useValue: new PaymentSummaryPdf() },
+    {
+      provide: DownloadPaymentDocuments,
+      inject: [PAYMENT_DOCUMENTS_PERSISTENCE, INVOICE_AUTHORIZATION_PERSISTENCE, INVOICE_ISSUER, PAYMENT_SUMMARY_RENDERER, ARCHIVE_WRITER],
+      useFactory: (payments: PaymentDocumentsPort, invoices: InvoiceAuthorizationPersistencePort, issuer: InvoiceIssuer, summary: PaymentSummaryRenderer, archive: ArchiveWriter) =>
+        new DownloadPaymentDocuments(payments, invoices, issuer, summary, archive),
+    },
     TransactionsGateway,
     { provide: PLATFORM_REALTIME_PUBLISHER, useExisting: TransactionsGateway },
     { provide: REALTIME_CLIENT_LOOKUP, useExisting: PrismaManagerScopeRepository },

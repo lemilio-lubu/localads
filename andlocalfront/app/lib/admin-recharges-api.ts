@@ -1,6 +1,6 @@
 import { apiErrorMessage } from "./api-error";
 import type { ActivationRequest, ClientTransactionDetail, PageResponse, RechargePlatform, TransactionListItem } from "./recharges-api";
-import { authenticatedFetch } from "./auth-api";
+import { authenticatedFetch, downloadAuthenticatedFile } from "./auth-api";
 
 export type VerificationStatus = "EN_REVISION" | "VERIFICADA_AUTOMATICAMENTE" | "APROBADA" | "RECHAZADA";
 export type VerificationScope = "ALL" | "REVIEW" | "APPROVED" | "REJECTED";
@@ -22,6 +22,9 @@ export type AdminTransactionFilters = { owner?: "unassigned"; page?: number; lim
 export type AdminTransactionPage = PageResponse<TransactionListItem> & { totals: { pautaAmount: number; totalAmount: number; payments: number; unpaid: number } };
 
 const apiUrl = "/api/v1";
+
+export const downloadTeamPaymentDocuments = (receiptId: string, paymentCode: string) =>
+  downloadAuthenticatedFile(`${apiUrl}/admin/payments/${encodeURIComponent(receiptId)}/documents`, `pago-${paymentCode}.zip`, "No fue posible preparar la descarga");
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await authenticatedFetch(`${apiUrl}${path}`, { cache: "no-store", ...init });

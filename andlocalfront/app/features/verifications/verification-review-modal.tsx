@@ -1,12 +1,13 @@
 "use client";
 
 import Image from "next/image";
-import { Check, ExternalLink, RotateCw, ShieldAlert, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Check, Download, ExternalLink, RotateCw, ShieldAlert, X } from "lucide-react";
+import { useEffect, useId, useState } from "react";
 import StatusPill from "../../components/atoms/status-pill";
 import ModalShell from "../../components/organisms/modal-shell";
 import { authenticatedFetch, openAuthenticatedFile } from "../../lib/auth-api";
-import { coveredBranches, coveredLabel, type AdminVerification, type PendingVerification, type VerificationStatus } from "../../lib/admin-recharges-api";
+import { coveredBranches, coveredLabel, downloadTeamPaymentDocuments, type AdminVerification, type PendingVerification, type VerificationStatus } from "../../lib/admin-recharges-api";
+import { pendingDownloadLabel, usePendingDownload } from "../payments/use-pending-download";
 import { formatAmount, formatCalendarDay, formatDateTime, formatDay } from "../../lib/format";
 import { paymentDestinationLabel } from "../payments/payment-account-panel";
 import { usePaymentAccount } from "../../lib/use-payment-account";
@@ -136,6 +137,7 @@ function ReviewContent({ selected, destination, busy, error, onApprove, onReject
           <div><dt>Fecha detectada</dt><dd>{selected.detail.ocr?.detectedDate ? formatCalendarDay(selected.detail.ocr.detectedDate) : "No detectada"}</dd></div>
           <div><dt>Confianza OCR</dt><dd>{selected.detail.ocr?.confidence == null ? "—" : `${Math.round(selected.detail.ocr.confidence)}%`}</dd></div>
         </dl>
+        {invoicedStatuses.includes(selected.detail.status) && <PaymentDocumentsDownload receiptId={selected.detail.receipt.id} paymentCode={selected.detail.code} />}
         {selected.detail.decisionAudit && <div className={styles.audit}>
           <small>decisión registrada</small>
           <strong>{selected.detail.decisionAudit.decision === "APPROVE" ? "Aprobada" : selected.detail.decisionAudit.decision === "REVIEW" ? "En revisión" : "Rechazada"} por {selected.detail.decisionAudit.administratorUserId}</strong>
@@ -166,4 +168,18 @@ function ReviewContent({ selected, destination, busy, error, onApprove, onReject
       </section>
     </div>
   </>;
+}
+
+const invoicedStatuses: readonly VerificationStatus[] = ["APROBADA", "VERIFICADA_AUTOMATICAMENTE"];
+
+function PaymentDocumentsDownload({ receiptId, paymentCode }: { receiptId: string; paymentCode: string }) {
+  const { state, start } = usePendingDownload(() => downloadTeamPaymentDocuments(receiptId, paymentCode));
+  const errorId = useId();
+  return <div className={styles.documents}>
+    <TextButton size="body-sm" underline="hover" aria-disabled={state.status === "preparing"} aria-describedby={state.status === "error" ? errorId : undefined} onClick={() => void start()}>
+      <Download size={15} aria-hidden="true" /><span aria-live="polite">{pendingDownloadLabel(state, "descargar facturas del pago (.zip)")}</span>
+    </TextButton>
+    <small>facturas emitidas + resumen del pago</small>
+    {state.status === "error" && <p id={errorId} role="alert" className={state.retryable ? styles.documentsError : styles.documentsNotice}>{state.message}</p>}
+  </div>;
 }

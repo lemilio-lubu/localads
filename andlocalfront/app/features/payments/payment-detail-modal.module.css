@@ -40,3 +40,8 @@
   .documents { justify-content: center; }
   .recharge { grid-template-columns: minmax(0, 1fr) var(--space-12) var(--space-2); gap: var(--space-1); }
 }
+
+.body { display: grid; min-width: 0; gap: var(--space-half); }
+.invoice { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: var(--space-half); color: var(--color-text-muted); font-size: var(--font-size-caption); line-height: 1.35; }
+.invoice > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.invoiceNumber { font-family: var(--font-family-mono); }
