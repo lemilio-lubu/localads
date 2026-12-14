@@ -4,7 +4,7 @@ import { ManagerScope, clientOwnershipWhere } from "../../../common/access/manag
 import { ApplicationError } from "../../../common/errors/application.error";
 import { Prisma } from "../../../database/prisma-client";
 import { PrismaService } from "../../../database/prisma.service";
-import { CompanyChanges, CompanyRepository, CompanyView } from "../application/ports/company.repository";
+import { CompanyChanges, CompanyNames, CompanyRepository, CompanyView } from "../application/ports/company.repository";
 import { PreparedCredentials } from "../application/ports/client-credentials.port";
 import { ClientProfileInput } from "../domain/client-profile";
 import { clientInclude, createClientRecord, handlePersistenceError, toClientView } from "./prisma-client-admin.repository";
@@ -33,10 +33,10 @@ async function soleAccessUser(database: Pick<Database, "authUser">, companyId: s
 export class PrismaCompanyRepository implements CompanyRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(name: string, branches: readonly ClientProfileInput[], credentials: Pick<PreparedCredentials, "username" | "passwordHash">, managerId: string | null) {
+  async create(names: CompanyNames, branches: readonly ClientProfileInput[], credentials: Pick<PreparedCredentials, "username" | "passwordHash">, managerId: string | null) {
     try {
       const companyId = await this.prisma.$transaction(async (database) => {
-        const company = await database.clientGroup.create({ data: { id: randomUUID(), name: name.trim() } });
+        const company = await database.clientGroup.create({ data: { id: randomUUID(), name: names.name, legalName: names.legalName } });
         const created = [];
         for (const [index, branch] of branches.entries()) created.push(await createBranchRecord(database, branch, managerId, company.id, index));
         const first = created[0]!;
@@ -63,12 +63,12 @@ export class PrismaCompanyRepository implements CompanyRepository {
     }
   }
 
-  async convert(clientId: string, name: string, branchName?: string) {
+  async convert(clientId: string, names: CompanyNames, branchName?: string) {
     const companyId = await this.prisma.$transaction(async (database) => {
       const client = await database.client.findUnique({ where: { id: clientId }, select: { groupId: true } });
       if (!client) return null;
       if (client.groupId) throw new ApplicationError("CLIENT_ALREADY_IN_COMPANY", "Este cliente ya es sucursal de una empresa", 409);
-      const company = await database.clientGroup.create({ data: { id: randomUUID(), name: name.trim() } });
+      const company = await database.clientGroup.create({ data: { id: randomUUID(), name: names.name, legalName: names.legalName } });
       /* Solo si sigue suelto: dos conversiones a la vez no crean dos empresas
          para el mismo cliente. */
       const moved = await database.client.updateMany({ where: { id: clientId, groupId: null }, data: { groupId: company.id, ...(branchName?.trim() && { name: branchName.trim() }) } });
@@ -107,6 +107,7 @@ export class PrismaCompanyRepository implements CompanyRepository {
     return {
       id: company.id,
       name: company.name,
+      legalName: company.legalName,
       accessUsername: access?.username ?? null,
       /* Todas sus sucursales están en el alcance de quien consulta. */
       manageable: company.clients.length === company._count.clients,
@@ -120,7 +121,9 @@ export class PrismaCompanyRepository implements CompanyRepository {
       return await this.prisma.$transaction(async (database) => {
         const company = await database.clientGroup.findUnique({ where: { id: companyId }, select: { id: true } });
         if (!company) return false;
-        if (changes.name !== undefined) await database.clientGroup.update({ where: { id: companyId }, data: { name: changes.name.trim() } });
+        if (changes.name !== undefined || changes.legalName !== undefined) {
+          await database.clientGroup.update({ where: { id: companyId }, data: { ...(changes.name !== undefined && { name: changes.name }), ...(changes.legalName !== undefined && { legalName: changes.legalName }) } });
+        }
         if (changes.accessUsername !== undefined) {
           const user = await soleAccessUser(database, companyId);
           if (!user) throw new ApplicationError("COMPANY_LOGIN_NOT_FOUND", "La empresa no tiene acceso al portal", 409);

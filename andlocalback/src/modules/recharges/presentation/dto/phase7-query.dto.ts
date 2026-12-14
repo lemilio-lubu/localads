@@ -4,7 +4,7 @@ import {
   TransactionPaymentStatus,
   TransactionRechargeStatus,
 } from "../../domain/model/domain-status";
-import { AccountType, VerificationStatus } from "../../domain/recharge.types";
+import { AccountType, AdvertisingPlatform, VerificationStatus } from "../../domain/recharge.types";
 
 export enum VerificationScopeDto { ALL = "ALL", REVIEW = "REVIEW", APPROVED = "APPROVED", REJECTED = "REJECTED" }
 
@@ -56,6 +56,31 @@ export class MyTransactionsQueryDto extends TransactionFiltersQueryDto {
   @MinLength(1)
   @MaxLength(128)
   search?: string;
+}
+
+/* La lista del cliente por pagos: los mismos filtros que la de recargas,
+   más la plataforma, que ahora filtra el servidor y no solo la página. */
+export class MyPaymentsQueryDto extends PaginationQueryDto {
+  @IsOptional() @IsString() @MaxLength(128) clientId?: string;
+
+  @IsOptional()
+  @Transform(trimmedOptionalString)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(128)
+  search?: string;
+
+  @IsOptional()
+  @IsEnum(AdvertisingPlatform)
+  platform?: AdvertisingPlatform;
+
+  @IsOptional()
+  @IsDateString({ strict: true })
+  from?: string;
+
+  @IsOptional()
+  @IsDateString({ strict: true })
+  to?: string;
 }
 
 export class AdminTransactionsQueryDto extends TransactionFiltersQueryDto {

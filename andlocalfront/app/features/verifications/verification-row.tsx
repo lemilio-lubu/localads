@@ -18,9 +18,9 @@ export default function VerificationRow({ item, busy, onOpen }: { item: PendingV
     <span className={styles.transferIcon}><Image src="/figma/admin-transfer.svg" alt="" width={54} height={54} /><small>transf.</small></span>
     <DateCell value={item.createdAt} />
     <div className={`${styles.cell} ${styles.codeCell}`}><strong>cliente</strong><TruncatedText className={styles.clientName}>{item.clientName}</TruncatedText>
-      {item.payments.length === 1
-        ? <CopyCode code={item.payments[0].transactionCode} tone="strong" size="small" mono />
-        : <span className={styles.covered}>{coveredLabel(item.payments)}</span>}
+      {/* El código de la transferencia: el que el cliente le dio al admin. */}
+      <CopyCode code={item.code} tone="strong" size="small" mono />
+      {item.payments.length > 1 && <span className={styles.covered}>{coveredLabel(item.payments)}</span>}
     </div>
     <ListCell className={styles.cell} label="banco de origen"><TruncatedText>{item.bank ?? "No identificado"}</TruncatedText></ListCell>
     <ListCell className={styles.cell} label="a verificar / a recargar"><span className={styles.expected}>{formatAmount(item.expectedTransferAmount)}</span><span className={styles.detected}>recarga {formatAmount(item.requestedPautaAmount)}</span></ListCell>

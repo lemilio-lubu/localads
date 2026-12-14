@@ -9,20 +9,23 @@ export type VerificationScope = "ALL" | "REVIEW" | "APPROVED" | "REJECTED";
 export type VerificationPayment = { paymentId: string; transactionId: string; transactionCode: string; clientId: string; clientName: string; expectedAmount: number; pautaAmount: number; dueDate: string | null };
 /* De cuántas sucursales son los pagos que cubre una transferencia. */
 export const coveredBranches = (payments: readonly VerificationPayment[]) => new Set(payments.map((payment) => payment.clientId)).size;
-/* Cómo se nombra la transferencia en listas y cabeceras: el código si paga una
-   recarga, cuántas si paga varias y, si son de varias sucursales, de cuántas. */
+/* Cómo se nombra la transferencia en listas y cabeceras: cuántas recargas paga
+   y, si son de varias sucursales, de cuántas. Nunca el código de la recarga:
+   en las anteriores a REC- empieza por TX- y se leía como el del pago. */
 export const coveredLabel = (payments: readonly VerificationPayment[]) => {
-  if (payments.length === 1) return payments[0].transactionCode;
+  if (payments.length === 1) return "1 recarga";
   const branches = coveredBranches(payments);
   return branches > 1 ? `${payments.length} recargas de ${branches} sucursales` : `${payments.length} recargas`;
 };
-export type PendingVerification = { id: string; payments: VerificationPayment[]; clientId: string; clientName: string; status: VerificationStatus; reviewReason: string | null; requestedPautaAmount: number; expectedTransferAmount: number; detectedTransferAmount: number | null; amountDifference: number | null; amountMatches: boolean | null; bank: string | null; bankReference: string | null; confidence: number | null; issues: string[]; receiptId: string; receiptContentUrl: string; receiptMimeType: string; decidedAt: string | null; decidedBy: string | null; decidedByName: string | null; createdAt: string };
-export type AdminVerification = { id: string; status: VerificationStatus; reviewReason: string | null; updatedAt?: string; expectedAmount: number; detectedAmount: number | null; amountMatches: boolean | null; issues: string[]; requiresManualReview: boolean; decidedBy: string | null; decidedAt: string | null; decisionNotes: string | null; rejectionReason: string | null; decisionAudit: null | { previousStatus: string; resultingStatus: string; decision: "APPROVE" | "REJECT" | "REVIEW"; administratorUserId: string; notes: string | null; reviewReason: string | null; rejectionReason: string | null; createdAt: string }; receipt: { id: string; originalName: string; mimeType: string; size: number; url: string; status: string; checksum: string; createdAt: string }; ocr: null | { id: string; bank: string | null; detectedAmount: number | null; detectedDate: string | null; transactionCode: string | null; originator: string | null; confidence: number | null; rawText: string | null; failureReason: string | null; createdAt: string }; createdAt: string };
+export type PendingVerification = { id: string; code: string; payments: VerificationPayment[]; clientId: string; clientName: string; status: VerificationStatus; reviewReason: string | null; requestedPautaAmount: number; expectedTransferAmount: number; detectedTransferAmount: number | null; amountDifference: number | null; amountMatches: boolean | null; bank: string | null; bankReference: string | null; confidence: number | null; issues: string[]; receiptId: string; receiptContentUrl: string; receiptMimeType: string; decidedAt: string | null; decidedBy: string | null; decidedByName: string | null; createdAt: string };
+export type AdminVerification = { id: string; code: string; status: VerificationStatus; reviewReason: string | null; updatedAt?: string; expectedAmount: number; detectedAmount: number | null; amountMatches: boolean | null; issues: string[]; requiresManualReview: boolean; decidedBy: string | null; decidedAt: string | null; decisionNotes: string | null; rejectionReason: string | null; decisionAudit: null | { previousStatus: string; resultingStatus: string; decision: "APPROVE" | "REJECT" | "REVIEW"; administratorUserId: string; notes: string | null; reviewReason: string | null; rejectionReason: string | null; createdAt: string }; receipt: { id: string; code: string; originalName: string; mimeType: string; size: number; url: string; status: string; checksum: string; createdAt: string }; ocr: null | { id: string; bank: string | null; detectedAmount: number | null; detectedDate: string | null; transactionCode: string | null; originator: string | null; confidence: number | null; rawText: string | null; failureReason: string | null; createdAt: string }; createdAt: string };
 export type AdminTransactionDetail = ClientTransactionDetail & { clientName: string; verifications: AdminVerification[] };
 export type AdminTransactionFilters = { owner?: "unassigned"; page?: number; limit?: number; search?: string; clientId?: string; accountType?: "PREPAGO" | "POSTPAGO"; rechargeStatus?: string; paymentStatus?: string; from?: string; to?: string };
 /* Los totales vienen del servidor y describen el filtro entero, no la página:
    sumarlos en el navegador haría que el resumen contradijera al listado. */
-export type AdminTransactionPage = PageResponse<TransactionListItem> & { totals: { pautaAmount: number; totalAmount: number } };
+/* payments: transferencias distintas que pagan las recargas del filtro (sin
+   las rechazadas); unpaid: recargas sin transferencia, las «por pagar». */
+export type AdminTransactionPage = PageResponse<TransactionListItem> & { totals: { pautaAmount: number; totalAmount: number; payments: number; unpaid: number } };
 
 const apiUrl = "/api/v1";
 

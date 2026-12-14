@@ -8,6 +8,7 @@ import { GetMyPautas } from "../application/use-cases/get-my-pautas";
 import { GetRechargeContext } from "../application/use-cases/get-recharge-context";
 import { GetMyTransactionDetail } from "../application/use-cases/get-my-transaction-detail";
 import { GetMyTransactions } from "../application/use-cases/get-my-transactions";
+import { GetMyPayments } from "../application/use-cases/get-my-payments";
 import { GetWalletOverview } from "../application/use-cases/get-wallet-overview";
 import { GetMyPayablePayments } from "../application/use-cases/get-my-payable-payments";
 import { ListAdminTransactions } from "../application/use-cases/list-admin-transactions";
@@ -18,6 +19,7 @@ import { ClientAccessPolicy } from "../../auth/client-access.policy";
 import {
   AdminTransactionsQueryDto,
   AdminVerificationsQueryDto,
+  MyPaymentsQueryDto,
   MyTransactionsQueryDto,
 } from "./dto/phase7-query.dto";
 
@@ -32,6 +34,7 @@ export class MyRechargeQueriesController {
     private readonly getTransactions: GetMyTransactions,
     private readonly getTransactionDetail: GetMyTransactionDetail,
     private readonly getPayablePayments: GetMyPayablePayments,
+    private readonly getPayments: GetMyPayments,
     private readonly access: ClientAccessPolicy,
   ) {}
 
@@ -77,6 +80,24 @@ export class MyRechargeQueriesController {
       search: query.search,
       rechargeStatus: query.rechargeStatus,
       paymentStatus: query.paymentStatus,
+      dateFrom: toDate(query.from),
+      dateTo: toDate(query.to),
+    });
+  }
+
+  /* La lista del cliente: lo que debe y sus pagos, una fila por transferencia.
+     Sin ?clientId=, de todas sus sucursales. */
+  @Get("payments")
+  async payments(
+    @CurrentUser() user: AuthPrincipal | string | undefined,
+    @Query() query: MyPaymentsQueryDto,
+  ) {
+    return this.getPayments.execute({
+      clientIds: await this.scopeOf(user, query.clientId),
+      page: query.page,
+      pageSize: query.limit,
+      search: query.search,
+      platform: query.platform,
       dateFrom: toDate(query.from),
       dateTo: toDate(query.to),
     });

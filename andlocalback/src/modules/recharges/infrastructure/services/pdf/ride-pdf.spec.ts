@@ -15,6 +15,7 @@ const request: InvoiceAuthorizationRequest = {
   invoiceId: "invoice-1",
   invoiceNumber: "FAC-TX-1",
   transactionCode: "TX-1",
+  paymentCode: "TX-1",
   issuedAt: new Date("2026-11-05T15:00:00.000Z"),
   customer: { name: "Cliente Uno S.A.", ruc: "1790012345001", email: "uno@example.test" },
   lines: [{ platform: "META", description: "Servicio de Intermediación por Pauta Meta", amount: money("800.00"), vatBaseAmount: money("920.00"), vatAmount: money("138.00"), totalAmount: money("1058.00") }],
@@ -106,5 +107,17 @@ describe("RIDE", () => {
   it("el prepago no lleva plazo", () => {
     const text = pdfText(renderInvoicePdf({ ...request, payment: { mode: "PREPAID", creditDays: null } }, { authorizationNumber: ACCESS_KEY, authorizedAt: new Date(), fiscalNumber: null }, { test: false, provider: null }).content);
     expect(text).not.toContain("Plazo");
+  });
+  it("lleva «Transacción» con el código del pago y, si es largo, lo achica para que quepa", () => {
+    const authorization = { authorizationNumber: ACCESS_KEY, authorizedAt: new Date("2026-11-05T20:42:00.000Z"), fiscalNumber: null };
+    const text = pdfText(renderInvoicePdf({ ...request, paymentCode: "TX-7K3M9QX2" }, authorization, { test: false, provider: null }).content);
+    expect(text).toContain("(Transacci");
+    expect(text).toContain("(TX-7K3M9QX2)");
+    expect(text).toMatch(/\/F1 8\.5 Tf [\d.]+ [\d.]+ Td \(TX-7K3M9QX2\)/);
+    const legacy = pdfText(renderInvoicePdf({ ...request, paymentCode: "TX-3f2a9c1e-7b4d-4e21-9a6f-0c8d5e1b2a47" }, authorization, { test: false, provider: null }).content);
+    const size = Number(/\/F1 ([\d.]+) Tf [\d.]+ [\d.]+ Td \(TX-3f2a9c1e/.exec(legacy)?.[1]);
+    expect(size).toBeLessThan(8.5);
+    const none = pdfText(renderInvoicePdf({ ...request, paymentCode: null }, authorization, { test: false, provider: null }).content);
+    expect(none).not.toContain("Transacci");
   });
 });

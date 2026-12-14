@@ -129,7 +129,7 @@ export default function AllBranchesAssets() {
           <button type="button" className={styles.toggle} aria-expanded={open} aria-label={open ? `Cerrar ${branch.name}` : `Abrir ${branch.name}`} onClick={() => setSelected((current) => current === branch.clientId ? null : branch.clientId)} />
           <span className={styles.head}>
             <span className={styles.who}>
-              <Avatar name={branch.name} />
+              <Avatar name={branch.name} kind="branch" />
               <span><strong>{branch.name}</strong><span className={styles.chip} data-late={late || undefined}>{late ? "pago vencido" : branch.accountType === "POSTPAGO" ? "pospago" : "prepago"}</span></span>
             </span>
             <span className={styles.balance}>

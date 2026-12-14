@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { Store } from "lucide-react";
 import styles from "./avatar.module.css";
 
 const tones = 5;
@@ -23,9 +24,11 @@ function toneOf(name: string) {
   return (hash % tones) + 1;
 }
 
-/** Foto o logo; sin él, las iniciales. Decorativo: el nombre va escrito al lado. */
-export default function Avatar({ name, src = null, size = "regular" }: { name: string; src?: string | null; size?: "regular" | "large" }) {
+/** Foto o logo; sin él, las iniciales. Decorativo: el nombre va escrito al lado.
+    kind="branch": una sucursal no es una persona ni tiene foto que poner, así
+    que va un icono de tienda; el color, según el nombre, las sigue distinguiendo. */
+export default function Avatar({ name, src = null, size = "regular", kind = "person" }: { name: string; src?: string | null; size?: "regular" | "large"; kind?: "person" | "branch" }) {
   return <span className={styles.avatar} data-size={size} data-tone={toneOf(name)} data-image={src ? "" : undefined} aria-hidden="true">
-    {src ? <Image src={src} alt="" width={256} height={256} unoptimized /> : initialsOf(name)}
+    {kind === "branch" ? <Store className={styles.icon} strokeWidth={1.75} /> : src ? <Image src={src} alt="" width={256} height={256} unoptimized /> : initialsOf(name)}
   </span>;
 }

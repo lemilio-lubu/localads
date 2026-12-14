@@ -19,6 +19,8 @@ export class CompanyBranchDto {
 
 export class CreateCompanyDto {
   @IsString() @MinLength(2) @MaxLength(80) name!: string;
+  /* Razón social del RUC que comparten las sucursales: va en sus facturas. */
+  @IsString() @MinLength(2) @MaxLength(300) legalName!: string;
   /* Con este correo entra la persona de la empresa a todas las sucursales. */
   @IsEmail() accessEmail!: string;
   /* El tope real lo da el caso de uso, con un mensaje que explica qué hacer. */
@@ -34,11 +36,13 @@ export class AddBranchDto extends CompanyBranchDto {
 export class ConvertToCompanyDto {
   @IsString() @MaxLength(60) clientId!: string;
   @IsString() @MinLength(2) @MaxLength(80) name!: string;
+  @IsString() @MinLength(2) @MaxLength(300) legalName!: string;
   /* Nombre que toma el cliente como sucursal; sin él conserva el suyo. */
   @IsOptional() @IsString() @MinLength(2) @MaxLength(80) branchName?: string;
 }
 
 export class UpdateCompanyDto {
   @IsOptional() @IsString() @MinLength(2) @MaxLength(80) name?: string;
+  @IsOptional() @IsString() @MinLength(2) @MaxLength(300) legalName?: string;
   @IsOptional() @IsEmail() accessEmail?: string;
 }

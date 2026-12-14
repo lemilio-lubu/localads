@@ -9,6 +9,7 @@ import {
   AdvertisingPlatform,
   ClientStatus,
 } from "../../domain/recharge.types";
+import { rechargeCode } from "../../domain/value-objects/codes";
 import { MonetaryAmount } from "../../domain/value-objects/monetary-amount";
 import { IdGenerator } from "../ports/recharge.ports";
 import {
@@ -96,7 +97,7 @@ export class RequestPostpaidTransaction {
     const transactionId = this.ids.generate();
     const transaction = Transaction.create({
       id: transactionId,
-      code: `TX-${transactionId}`,
+      code: rechargeCode(transactionId),
       idempotencyKey: command.idempotencyKey,
       clientId,
       accountId: context.account.id,

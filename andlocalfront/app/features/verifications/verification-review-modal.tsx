@@ -17,6 +17,7 @@ import styles from "./verification-review-modal.module.css";
 import { TextArea } from "../../components/atoms/text-field";
 import Button from "../../components/atoms/button";
 import TextButton from "../../components/atoms/text-button";
+import CopyCode from "../../components/molecules/copy-code";
 
 export type VerificationSelection = { item: PendingVerification; detail: AdminVerification };
 
@@ -112,7 +113,9 @@ function ReviewContent({ selected, destination, busy, error, onApprove, onReject
             sola recarga se queda como siempre, con sus dos filas. */}
         {payments.length > 1 && <div className={styles.reconciliation} aria-label="Conciliación de la transferencia">
           <ul>{payments.map((payment) => <li key={payment.paymentId}>
-            <span>{coveredBranches(payments) > 1 && <strong className={styles.paymentCode}>{payment.clientName}</strong>}<span className={styles.paymentCode}>{payment.transactionCode}</span>{payment.dueDate && <small>vence {formatDay(payment.dueDate)}</small>}</span>
+            {/* Sin el código de la recarga: las anteriores a REC- lo tienen con
+                TX- y se leían como cinco pagos. El único TX- es el del pago, abajo. */}
+            <span><strong className={styles.paymentCode}>{coveredBranches(payments) > 1 ? payment.clientName : "Recarga"}</strong>{payment.dueDate && <small>vence {formatDay(payment.dueDate)}</small>}</span>
             <span>{formatAmount(payment.expectedAmount)}</span>
           </li>)}</ul>
           <dl>
@@ -126,6 +129,7 @@ function ReviewContent({ selected, destination, busy, error, onApprove, onReject
             <div><dt>Valor esperado</dt><dd>{formatAmount(selected.detail.expectedAmount)}</dd></div>
             <div><dt>Valor detectado</dt><dd data-match={selected.detail.amountMatches}>{selected.detail.detectedAmount == null ? "No detectado" : formatAmount(selected.detail.detectedAmount)}</dd></div>
           </>}
+          <div><dt>Código del pago</dt><dd><CopyCode code={selected.detail.code} contained /></dd></div>
           <div><dt>Banco</dt><dd>{selected.detail.ocr?.bank ?? "No identificado"}</dd></div>
           <div><dt>Cuenta de cobro</dt><dd>{destination}</dd></div>
           <div><dt>N.º del banco</dt><dd>{selected.detail.ocr?.transactionCode ?? "No identificado"}</dd></div>

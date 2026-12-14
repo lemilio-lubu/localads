@@ -10,6 +10,8 @@ export type TransactionReceiptSnapshot = Readonly<{
   id: string;
   /* El cliente dueño de la transferencia. */
   clientId: string;
+  /* El código del pago («TX-…»): el que ve el cliente y con el que se busca. */
+  code: string;
   originalName: string;
   mimeType: string;
   size: number;
@@ -195,6 +197,7 @@ export interface PaymentReceiptPersistencePort {
     payments: readonly Readonly<{ id: string; expectedVersion: number }>[];
     receipt: Readonly<{
       id: string;
+      code: string;
       originalName: string;
       mimeType: string;
       size: number;

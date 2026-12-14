@@ -76,6 +76,13 @@ describe("PrismaMultiRechargeRepository", () => {
     expect(await prisma.paymentReceiptAllocation.count({ where: { payment: { transaction: { clientId } } } })).toBe(1);
   });
 
+  it("un código de pago repetido no se confunde con la idempotencia: avisa para reintentar", async () => {
+    const taken = (await prisma.paymentReceipt.findFirst({ select: { code: true } }))!.code;
+    const record = { ...createRecord("collision", "phase2-collision"), receiptCode: taken };
+    await expect(repository.savePrepaid(record)).rejects.toMatchObject({ code: "PAYMENT_CODE_TAKEN", status: 409 });
+    expect(await prisma.rechargeTransaction.count({ where: { idempotencyKey: "phase2-collision" } })).toBe(0);
+  });
+
   it("ante P2002 por idempotencia devuelve el ganador sin duplicar datos", async () => {
     const competingRecord = createRecord("competitor", "phase2-idempotency");
     const winner = await repository.savePrepaid(competingRecord);
@@ -134,6 +141,7 @@ describe("PrismaMultiRechargeRepository", () => {
         checksum: `checksum-${suffix}`,
         createdAt: "2026-09-09T12:00:00.000Z",
       },
+      receiptCode: `TX-P2${suffix.replace(/[^0-9A-Z]/gi, "").toUpperCase().slice(0, 6).padEnd(6, "0")}`,
     };
   }
 });

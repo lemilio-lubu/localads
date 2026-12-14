@@ -70,7 +70,7 @@ export default function BranchPicker() {
 
   return <div className={styles.area} ref={area}>
     <button ref={trigger} type="button" className={styles.trigger} aria-expanded={open} aria-haspopup="listbox" aria-controls={listId} onClick={() => setOpen((value) => !value)}>
-      {branch ? <Avatar name={branch.name} /> : <AllIcon />}
+      {branch ? <Avatar name={branch.name} kind="branch" /> : <AllIcon />}
       <span className={styles.label}><small>estás viendo</small><strong>{branch?.name ?? "Todas las sucursales"}</strong></span>
       <ChevronDown size={16} aria-hidden="true" />
     </button>
@@ -108,7 +108,7 @@ function AllIcon() {
 
 function Option({ selected, name, title, detail, onSelect }: { selected: boolean; name: string | null; title: string; detail: string; onSelect: () => void }) {
   return <button type="button" role="option" aria-selected={selected} className={styles.option} onClick={onSelect}>
-    {name ? <Avatar name={name} /> : <AllIcon />}
+    {name ? <Avatar name={name} kind="branch" /> : <AllIcon />}
     <span className={styles.optionText}><strong>{title}</strong><small>{detail}</small></span>
     {selected && <Check size={18} className={styles.check} aria-hidden="true" />}
   </button>;

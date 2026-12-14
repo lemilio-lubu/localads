@@ -158,6 +158,9 @@ model Client {
 model ClientGroup {
   id        String   @id
   name      String
+  // Razón social del RUC que comparten sus sucursales: a este nombre salen
+  // sus facturas. «name» es solo cómo se la llama en pantalla.
+  legalName String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   clients   Client[]
@@ -331,6 +334,8 @@ model PaymentReceipt {
   // Multicuenta: la empresa, si la transferencia cubre pagos de varias de sus
   // sucursales (null: todos los pagos son de clientId).
   groupId           String?
+  // El código que el cliente ve y con el que se busca el pago («TX-…»).
+  code              String                     @unique
   originalName      String
   mimeType          String
   size              Int

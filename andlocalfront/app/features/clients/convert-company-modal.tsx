@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, KeyRound, UserRound } from "lucide-react";
+import { Building2, FileText, KeyRound, UserRound } from "lucide-react";
 import { FormEvent, useState } from "react";
 import Button from "../../components/atoms/button";
 import { TextInput } from "../../components/atoms/text-field";
@@ -21,20 +21,23 @@ type Props = { client: AdminClient; onClose: () => void; onConverted: (company: 
    con todo lo suyo, y sigue entrando con su correo y su contraseña. */
 export default function ConvertCompanyModal({ client, onClose, onConverted }: Props) {
   const [name, setName] = useState(client.name);
+  /* Hasta ahora sus facturas salían con su nombre: es el punto de partida. */
+  const [legalName, setLegalName] = useState(client.name);
   const [branchName, setBranchName] = useState(client.name);
   const [submitted, setSubmitted] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const nameError = name.trim().length < 2 ? "Escribe el nombre de la empresa." : "";
+  const legalNameError = legalName.trim().length < 2 ? "Escribe la razón social, como aparece en el RUC." : "";
   const branchError = branchName.trim().length < 2 ? "Escribe el nombre de esta sucursal." : "";
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSubmitted(true);
-    if (nameError || branchError) return;
+    if (nameError || legalNameError || branchError) return;
     setPending(true); setError("");
     try {
-      onConverted(await convertToCompany({ clientId: client.id, name: name.trim(), ...(branchName.trim() !== client.name && { branchName: branchName.trim() }) }));
+      onConverted(await convertToCompany({ clientId: client.id, name: name.trim(), legalName: legalName.trim(), ...(branchName.trim() !== client.name && { branchName: branchName.trim() }) }));
       onClose();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "No fue posible convertir el cliente");
@@ -49,6 +52,9 @@ export default function ConvertCompanyModal({ client, onClose, onConverted }: Pr
           <div className={form.grid}>
             <Field label="Nombre de la empresa" Icon={Building2} error={submitted ? nameError : undefined}>
               {({ id, describedBy, invalid }) => <TextInput id={id} value={name} onChange={(event) => { setName(event.target.value); setError(""); }} maxLength={80} aria-invalid={invalid} aria-describedby={describedBy} />}
+            </Field>
+            <Field label="Razón social" Icon={FileText} error={submitted ? legalNameError : undefined} hint="A este nombre salen las facturas de todas sus sucursales">
+              {({ id, describedBy, invalid }) => <TextInput id={id} value={legalName} onChange={(event) => { setLegalName(event.target.value); setError(""); }} maxLength={300} aria-invalid={invalid} aria-describedby={describedBy} />}
             </Field>
             <Field label="Esta cuenta pasa a llamarse" Icon={UserRound} error={submitted ? branchError : undefined} hint="Será su primera sucursal">
               {({ id, describedBy, invalid }) => <TextInput id={id} value={branchName} onChange={(event) => { setBranchName(event.target.value); setError(""); }} maxLength={80} placeholder={`Ej. ${client.name} Matriz`} aria-invalid={invalid} aria-describedby={describedBy} />}

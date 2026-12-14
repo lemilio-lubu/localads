@@ -1,8 +1,9 @@
 import { ApplicationError } from "../../../../common/errors/application.error";
 import { DomainError } from "../../domain/core/domain-error";
+import { withFreshPaymentCode } from "../with-fresh-payment-code";
 import { ReceiptAllocationPolicy } from "../../domain/policies/receipt-allocation.policy";
 import { ReceiptUpload } from "../../domain/recharge.types";
-import { ReceiptProcessor } from "../ports/recharge.ports";
+import { PaymentCodeGenerator, ReceiptProcessor } from "../ports/recharge.ports";
 import {
   PaymentReceiptPersistencePort,
   TransactionReceiptSnapshot,
@@ -22,6 +23,7 @@ export class UploadPaymentReceipt {
   constructor(
     private readonly persistence: PaymentReceiptPersistencePort,
     private readonly receiptProcessor: ReceiptProcessor,
+    private readonly paymentCodes: PaymentCodeGenerator,
     private readonly policy = new ReceiptAllocationPolicy(),
   ) {}
 
@@ -49,7 +51,7 @@ export class UploadPaymentReceipt {
     }
 
     const stored = await this.receiptProcessor.process(command.file);
-    return this.persistence.saveUploadedReceipt({
+    return withFreshPaymentCode(this.paymentCodes, (code) => this.persistence.saveUploadedReceipt({
       /* Dueña: la sucursal de la primera recarga, la de la referencia de pago
          que el cliente vio al pagar. */
       clientId: ordered[0]!.clientId,
@@ -58,13 +60,14 @@ export class UploadPaymentReceipt {
       payments: ordered.map((payment) => ({ id: payment.id, expectedVersion: payment.version })),
       receipt: {
         id: stored.id,
+        code,
         originalName: stored.originalName,
         mimeType: stored.mimeType,
         size: stored.size,
         url: stored.url,
         checksum: stored.checksum,
       },
-    });
+    }));
   }
 
   private assertRequired(value: string, code: string, message: string): void {

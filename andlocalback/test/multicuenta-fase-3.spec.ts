@@ -59,7 +59,7 @@ describe("Multicuenta fase 3 - el portal decide por membresías", () => {
   async function companyWithTwo() {
     const ruc = validRuc();
     const accessEmail = `${randomUUID()}@example.test`;
-    const company = await companies.create({ name: "Bogati", accessEmail, branches: [branch({ name: "Norte", ruc }), branch({ name: "Sur", ruc, accountType: AccountType.POSTPAID, creditDays: 15, creditLimit: 500 })] }, {});
+    const company = await companies.create({ name: "Bogati", legalName: "Bogati S.A.", accessEmail, branches: [branch({ name: "Norte", ruc }), branch({ name: "Sur", ruc, accountType: AccountType.POSTPAID, creditDays: 15, creditLimit: 500 })] }, {});
     const [north, south] = company.branches;
     return { user: await principalOf(accessEmail), north: north!, south: south! };
   }

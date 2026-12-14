@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { isPaymentCodeCollision, paymentCodeTaken } from "./payment-code-collision";
 import { Prisma } from "../../../../database/prisma-client";
 import { PrismaService } from "../../../../database/prisma.service";
 import { assertRechargePlatforms } from "./platform-lifecycle";
@@ -82,7 +83,7 @@ export class PrismaMultiRechargeRepository implements MultiRechargePersistencePo
   }
 
   async savePrepaid(record: PrepaidTransactionRecord): Promise<PrepaidTransactionView> {
-    const { transaction, payment, receipt } = record;
+    const { transaction, payment, receipt, receiptCode } = record;
     try {
       const saved = await this.prisma.$transaction(async (database) => {
         const replay = await database.rechargeTransaction.findUnique({ where: { clientId_idempotencyKey: { clientId: transaction.clientId, idempotencyKey: transaction.idempotencyKey } }, include: prepaidTransactionInclude });
@@ -142,6 +143,7 @@ export class PrismaMultiRechargeRepository implements MultiRechargePersistencePo
                   receipt: {
                     create: {
                       id: receipt.id,
+                      code: receiptCode,
                       client: { connect: { id: transaction.clientId } },
                       originalName: receipt.originalName,
                       mimeType: receipt.mimeType,
@@ -162,6 +164,7 @@ export class PrismaMultiRechargeRepository implements MultiRechargePersistencePo
       });
       return toPrepaidTransactionView(saved);
     } catch (error: unknown) {
+      if (isPaymentCodeCollision(error)) throw paymentCodeTaken();
       if (!isUniqueConstraintError(error)) throw error;
 
       // A concurrent request may have passed the application pre-check. The
@@ -239,6 +242,7 @@ function toPrepaidTransactionView(record: PrepaidTransactionRecordFromPrisma): P
     },
     receipt: {
       id: receipt.id,
+      code: receipt.code,
       originalName: receipt.originalName,
       mimeType: receipt.mimeType,
       size: receipt.size,

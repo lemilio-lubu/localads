@@ -1,3 +1,4 @@
+import { AdvertisingPlatform } from "../src/modules/recharges/domain/recharge.types";
 import "reflect-metadata";
 import { tokenClientAccess } from "./support/client-access";
 import { plainToInstance } from "class-transformer";
@@ -85,6 +86,7 @@ describe("Fase 7 - endpoints de lectura", () => {
     const getAdminTransactionDetail = { execute: vi.fn(async () => ({ id: "tx-1" })) };
     const listVerifications = { execute: vi.fn(async () => ({ items: [] })) };
     const getPayablePayments = { execute: vi.fn(async () => []) };
+    const getMyPayments = { execute: vi.fn(async () => ({ items: [] })) };
     const getRechargeContext = { execute: vi.fn(async () => ({ account: { id: "account-1" }, rates: {}, pautas: [] })) };
 
     return {
@@ -95,6 +97,7 @@ describe("Fase 7 - endpoints de lectura", () => {
         getMyTransactions as never,
         getMyTransactionDetail as never,
         getPayablePayments as never,
+        getMyPayments as never,
         tokenClientAccess(),
       ),
       admin: new AdminRechargeQueriesController(
@@ -106,6 +109,7 @@ describe("Fase 7 - endpoints de lectura", () => {
       getWallet,
       getMyTransactions,
       getMyTransactionDetail,
+      getMyPayments,
       listAdminTransactions,
       getAdminTransactionDetail,
       listVerifications,
@@ -126,6 +130,12 @@ describe("Fase 7 - endpoints de lectura", () => {
     const { client } = setup();
     await expect(client.pautas(undefined)).rejects.toThrowError(ApplicationError);
     await expect(client.wallet("client forged")).rejects.toThrowError(ApplicationError);
+  });
+
+  it("la lista por pagos toma las sucursales del token y pasa la plataforma", async () => {
+    const { client, getMyPayments } = setup();
+    await client.payments("client-1", { page: 2, limit: 10, platform: AdvertisingPlatform.META, search: "TX-1" });
+    expect(getMyPayments.execute).toHaveBeenCalledWith(expect.objectContaining({ clientIds: ["client-1"], page: 2, pageSize: 10, platform: "META", search: "TX-1" }));
   });
 
   it("pagina las transacciones propias y aplica ownership al detalle", async () => {

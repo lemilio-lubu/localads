@@ -9,6 +9,7 @@ export function presentPrepaidTransaction(record: PrepaidTransactionRecord): Pre
     ...presentPostpaidTransaction(record),
     receipt: {
       id: receipt.id,
+      code: record.receiptCode,
       originalName: receipt.originalName,
       mimeType: receipt.mimeType,
       size: receipt.size,

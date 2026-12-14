@@ -62,7 +62,7 @@ const verificationIssueLabels: Labels = {
   COMPROBANTE_DUPLICADO: "El comprobante ya fue utilizado",
   REFERENCIA_BANCARIA_DUPLICADA: "El N.º del banco ya fue usado",
   POSIBLE_TRANSFERENCIA_REPETIDA: "Puede estar repetida: el cliente ya subió otra transferencia con el mismo monto y fecha",
-  CODIGO_TRANSACCION_NO_ENCONTRADO: "No menciona el TX ni la referencia AND",
+  CODIGO_TRANSACCION_NO_ENCONTRADO: "No menciona la referencia AND",
 };
 
 export const rechargeStatusLabel = (value: string | null | undefined) => translate(value, rechargeLabels, "Sin estado");

@@ -7,7 +7,7 @@ import Checkbox from "../../components/molecules/checkbox";
 import TextButton from "../../components/atoms/text-button";
 import PaymentAccountPanel from "./payment-account-panel";
 import { getMyPayablePayments, uploadGroupedPaymentReceipt, type PayablePayment } from "../../lib/recharges-api";
-import { dueLabel, formatAmount } from "../../lib/format";
+import { dueLabel, formatAmount, formatDay } from "../../lib/format";
 import type { VerificationRealtimeEvent } from "../../lib/transaction-realtime";
 import { subscribeRealtime } from "../../lib/realtime-socket";
 import styles from "./grouped-payment.module.css";
@@ -29,7 +29,7 @@ const branchCount = (payments: readonly PayablePayment[]) => new Set(payments.ma
  * `clientId`: la sucursal elegida, o null con «Todas»: entonces junta lo que
  * deben todas, y una transferencia puede cubrir varias sucursales.
  */
-export default function GroupedPayment({ clientId, refresh, onPaid }: { clientId: string | null; refresh: number; onPaid: () => void }) {
+export default function GroupedPayment({ clientId, refresh, onPaid }: { clientId: string | null; refresh: number; onPaid: (paymentCode: string) => void }) {
   const [payments, setPayments] = useState<PayablePayment[]>([]);
   const [reloads, setReloads] = useState(0);
   const [preselected, setPreselected] = useState<string[] | null>(null);
@@ -45,29 +45,31 @@ export default function GroupedPayment({ clientId, refresh, onPaid }: { clientId
   /* Un pago aprobado o rechazado cambia lo que se debe. */
   useEffect(() => subscribeRealtime<VerificationRealtimeEvent>("verification:changed", () => setReloads((value) => value + 1)), []);
 
-  /* Con una sola recarga por pagar no hay nada que juntar: se paga como
-     siempre, desde su detalle. La tarjeta habla de pagar, no de deber, para no
-     leerse como un permiso de pedir más recargas. */
-  if (payments.length < 2) return null;
+  /* Desde una sola recarga: es el resumen de lo que se debe, ahora que la
+     lista no tiene una sección aparte. Con una se paga ella sola (el mismo
+     flujo, N = 1). La tarjeta habla de pagar, no de deber, para no leerse como
+     un permiso de pedir más recargas. */
+  if (payments.length === 0) return null;
+  const single = payments.length === 1;
   return <>
     <section className={styles.summary} aria-labelledby="pay-together-title">
       <div className={styles.copy}>
-        <p id="pay-together-title" className={styles.debt}>Tienes {payments.length} recargas por pagar{branchCount(payments) > 1 ? ` en ${branchCount(payments)} sucursales` : ""} · <strong>{formatAmount(totalOf(payments))}</strong></p>
-        <p className={styles.hint}>Puedes pagarlas juntas con una sola transferencia.</p>
+        <p id="pay-together-title" className={styles.debt}>Tienes {single ? "1 recarga" : `${payments.length} recargas`} por pagar{branchCount(payments) > 1 ? ` en ${branchCount(payments)} sucursales` : ""} · <strong>{formatAmount(totalOf(payments))}</strong></p>
+        <p className={styles.hint}>{single ? "Págala con una transferencia y sube su comprobante." : "Puedes pagarlas juntas con una sola transferencia."}</p>
       </div>
-      <Button size="compact" className={styles.pay} onClick={() => openWith(payments.map((payment) => payment.paymentId))}>pagar juntas</Button>
+      <Button size="compact" className={styles.pay} onClick={() => openWith(payments.map((payment) => payment.paymentId))}>{single ? "pagar" : "pagar juntas"}</Button>
     </section>
     <GroupedPaymentModal
       key={opening}
       payments={payments}
       preselected={preselected}
       onClose={() => setPreselected(null)}
-      onPaid={() => { setPreselected(null); setReloads((value) => value + 1); onPaid(); }}
+      onPaid={(paymentCode) => { setPreselected(null); setReloads((value) => value + 1); onPaid(paymentCode); }}
     />
   </>;
 }
 
-function GroupedPaymentModal({ payments, preselected, onClose, onPaid }: { payments: PayablePayment[]; preselected: string[] | null; onClose: () => void; onPaid: () => void }) {
+function GroupedPaymentModal({ payments, preselected, onClose, onPaid }: { payments: PayablePayment[]; preselected: string[] | null; onClose: () => void; onPaid: (paymentCode: string) => void }) {
   const open = preselected !== null;
   const [selected, setSelected] = useState<Set<string>>(() => new Set(preselected ?? []));
   const [uploading, setUploading] = useState(false);
@@ -91,8 +93,8 @@ function GroupedPaymentModal({ payments, preselected, onClose, onPaid }: { payme
     if (!file || chosen.length === 0) return;
     setUploading(true); setError("");
     try {
-      await uploadGroupedPaymentReceipt(chosen.map((payment) => payment.paymentId), file);
-      onPaid();
+      const uploaded = await uploadGroupedPaymentReceipt(chosen.map((payment) => payment.paymentId), file);
+      onPaid(uploaded.code);
     } catch (reason: unknown) {
       setError(reason instanceof Error ? reason.message : "No fue posible cargar el comprobante");
     } finally {
@@ -102,17 +104,19 @@ function GroupedPaymentModal({ payments, preselected, onClose, onPaid }: { payme
   }
 
   return <ModalShell open={open} labelledBy="grouped-payment-title" className={styles.modal} onClose={onClose}>
-    <h2 id="grouped-payment-title">Pagar recargas</h2>
-    <p className={styles.lead}>Elige qué recargas pagas, haz una sola transferencia por el total y sube su comprobante.</p>
-    <div className={styles.listHeader}>
+    <h2 id="grouped-payment-title">{payments.length > 1 ? "Pagar recargas" : "Pagar recarga"}</h2>
+    <p className={styles.lead}>{payments.length > 1 ? "Elige qué recargas pagas, haz una sola transferencia por el total y sube su comprobante." : "Haz una transferencia por el total y sube su comprobante."}</p>
+    {payments.length > 1 && <div className={styles.listHeader}>
       <span>{chosen.length} de {payments.length} elegidas</span>
       <TextButton onClick={() => setSelected(allChosen ? new Set() : new Set(payments.map((payment) => payment.paymentId)))}>{allChosen ? "quitar todas" : "elegir todas"}</TextButton>
-    </div>
+    </div>}
     <ul className={styles.list}>
       {payments.map((payment) => <li key={payment.paymentId}>
         <Checkbox className={`${styles.row} ${manyBranches ? styles.withBranch : ""}`} checked={selected.has(payment.paymentId)} onChange={(checked) => toggle(payment.paymentId, checked)}>
           {manyBranches && <span className={styles.branch}>{payment.clientName}</span>}
-          <span className={styles.code}>{payment.transactionCode}</span>
+          {/* La recarga se reconoce por su fecha: su código es interno y el del
+              pago nace al subir esta transferencia. */}
+          <span className={styles.code}>recarga del {formatDay(payment.createdAt)}</span>
           {payment.dueDate && <span className={`${styles.due} ${payment.status === "OVERDUE" ? styles.overdue : ""}`}>{dueLabel(payment.dueDate)}</span>}
           <strong className={styles.amount}>{formatAmount(payment.expectedAmount)}</strong>
         </Checkbox>

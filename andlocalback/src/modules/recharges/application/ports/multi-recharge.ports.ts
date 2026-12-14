@@ -70,6 +70,8 @@ export type PrepaidTransactionView = Readonly<{
   }>;
   receipt: Readonly<{
     id: string;
+    /* El código del pago: el que ve el cliente. */
+    code: string;
     originalName: string;
     mimeType: string;
     size: number;
@@ -83,6 +85,7 @@ export type PrepaidTransactionRecord = Readonly<{
   transaction: Transaction;
   payment: Payment;
   receipt: StoredReceipt;
+  receiptCode: string;
 }>;
 
 /**

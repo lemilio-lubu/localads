@@ -1,3 +1,4 @@
+import { RECHARGE_CODE_PREFIX } from "../../domain/value-objects/codes";
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "../../../../database/prisma-client";
 import { PrismaService } from "../../../../database/prisma.service";
@@ -17,16 +18,23 @@ import { INVOICE_STUCK_AFTER_ATTEMPTS } from "../../../../common/events/business
 
 const platformNames: Record<string, string> = { META: "Meta", GOOGLE: "Google", TIKTOK: "TikTok" };
 
+/* Lo que hace falta para saber qué «Transacción» lleva la factura. */
+const paymentCodeSelect = {
+  code: true,
+  // Las rechazadas no cuentan: ese pago no se hizo con ellas.
+  payment: { select: { receiptAllocations: { where: { receipt: { status: { not: "REJECTED" } } }, select: { receipt: { select: { code: true, createdAt: true } } } } } },
+} as const;
+
 const requestSelect = {
   id: true, invoiceNumber: true, status: true, issuedAt: true, authorizationAttempts: true, authorizationNumber: true, authorizedAt: true, externalReference: true, fiscalNumber: true,
   pautaSubtotal: true, isdAmount: true, agencyFeeAmount: true, vatBaseAmount: true, vatAmount: true, totalAmount: true,
   transaction: {
     select: {
-      code: true,
+      ...paymentCodeSelect,
       clientId: true,
       accountTypeSnapshot: true,
       creditDaysSnapshot: true,
-      client: { select: { name: true, ruc: true, email: true, address: true, phone: true, managerId: true } },
+      client: { select: { name: true, ruc: true, email: true, address: true, phone: true, managerId: true, group: { select: { legalName: true } } } },
       details: {
         select: { platformSnapshot: true, requestedAmount: true, vatBaseAmount: true, vatAmount: true, totalAmount: true },
         orderBy: { id: "asc" as const },
@@ -136,7 +144,8 @@ export class PrismaInvoiceAuthorizationRepository implements InvoiceAuthorizatio
       select: {
         id: true, invoiceNumber: true, totalAmount: true, createdAt: true, externalReference: true, fiscalNumber: true,
         authorizationError: true, authorizationAttempts: true, authorizationNextAttemptAt: true,
-        transaction: { select: { code: true, client: { select: { name: true } } } },
+        issuedAt: true,
+        transaction: { select: { ...paymentCodeSelect, client: { select: { name: true } } } },
       },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       take: limit,
@@ -144,7 +153,7 @@ export class PrismaInvoiceAuthorizationRepository implements InvoiceAuthorizatio
     return records.map((record) => ({
       invoiceId: record.id,
       invoiceNumber: record.invoiceNumber,
-      transactionCode: record.transaction.code,
+      paymentCode: invoicePaymentCode(record),
       clientName: record.transaction.client.name,
       totalAmount: decimalToMonetaryAmount(record.totalAmount).toMajorUnits(),
       createdAt: record.createdAt,
@@ -188,6 +197,27 @@ export class PrismaInvoiceAuthorizationRepository implements InvoiceAuthorizatio
 
 type RequestRecord = Prisma.InvoiceGetPayload<{ select: typeof requestSelect }>;
 
+/* Siempre el mismo para una factura, la descargue quien la descargue y cuando
+   sea: la transferencia más reciente (no rechazada) subida hasta su emisión. Una posterior
+   (el pospago que se paga después) no cambia lo que ya autorizó el SRI. */
+type PaymentCodeRecord = Readonly<{ issuedAt: Date; transaction: Prisma.RechargeTransactionGetPayload<{ select: typeof paymentCodeSelect }> }>;
+
+function invoicePaymentCode(record: PaymentCodeRecord): string | null {
+  const { code, payment } = record.transaction;
+  if (!code.startsWith(RECHARGE_CODE_PREFIX)) return code;
+  const receipts = (payment?.receiptAllocations ?? []).map((allocation) => allocation.receipt).filter((receipt) => receipt.createdAt <= record.issuedAt);
+  receipts.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  return receipts[0]?.code ?? null;
+}
+
+/* A quién se factura. Una sucursal comparte el RUC de su empresa, y el SRI
+   pide la razón social del dueño del RUC: la factura va a nombre de la
+   empresa y el local queda dicho en «Sucursal». Un cliente suelto, al suyo. */
+function invoiceCustomer(client: RequestRecord["transaction"]["client"]): InvoiceAuthorizationRequest["customer"] {
+  const contact = { ruc: client.ruc, email: client.email, address: client.address, phone: client.phone };
+  return client.group ? { ...contact, name: client.group.legalName, branch: client.name } : { ...contact, name: client.name };
+}
+
 function toRequest(record: RequestRecord): InvoiceAuthorizationRequest {
   const { client, accountTypeSnapshot, creditDaysSnapshot } = record.transaction;
   const postpaid = accountTypeSnapshot === AccountType.POSTPAID;
@@ -195,8 +225,9 @@ function toRequest(record: RequestRecord): InvoiceAuthorizationRequest {
     invoiceId: record.id,
     invoiceNumber: record.invoiceNumber,
     transactionCode: record.transaction.code,
+    paymentCode: invoicePaymentCode(record),
     issuedAt: record.issuedAt,
-    customer: { name: client.name, ruc: client.ruc, email: client.email, address: client.address, phone: client.phone },
+    customer: invoiceCustomer(client),
     lines: record.transaction.details.map((detail) => ({
       platform: detail.platformSnapshot,
       description: `Recarga publicitaria ${platformNames[detail.platformSnapshot] ?? detail.platformSnapshot}`,

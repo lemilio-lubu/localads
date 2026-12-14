@@ -148,7 +148,12 @@ function RechargeForm({ accountType, branch, canChange }: { accountType: Account
         ? await createPrepaidTransaction(accountId, lines, receipt, idempotencyKey)
         : await createPostpaidTransaction(accountId, lines, idempotencyKey);
       attemptKeys.settle();
-      setMessage(`Transacción ${transaction.code} creada con ${transaction.details.length} ${transaction.details.length === 1 ? "pauta" : "pautas"}. Estado del pago: ${paymentStatusLabel(transaction.payment.status).toLowerCase()}.`);
+      /* El código que se muestra es el del pago: el que el cliente le pasa al
+         admin o al gestor. En pospago aún no hay pago, solo la recarga. */
+      const pautas = `${transaction.details.length} ${transaction.details.length === 1 ? "pauta" : "pautas"}`;
+      setMessage(transaction.receipt?.code
+        ? `Pago ${transaction.receipt.code} enviado: recarga de ${pautas}. Estado del pago: ${paymentStatusLabel(transaction.payment.status).toLowerCase()}.`
+        : `Recarga de ${pautas} creada. Estado del pago: ${paymentStatusLabel(transaction.payment.status).toLowerCase()}.`);
       setAmounts({ META: "", GOOGLE: "", TIKTOK: "" }); setAcceptedTerms(false); setReceipt(null);
       if (fileInput.current) fileInput.current.value = "";
       setConfirmStep("done");

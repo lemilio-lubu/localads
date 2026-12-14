@@ -11,6 +11,7 @@ import { presentPrepaidTransaction } from "../src/modules/recharges/application/
 import { Pauta } from "../src/modules/recharges/domain/entities/pauta";
 import { MonetaryAmount } from "../src/modules/recharges/domain/value-objects/monetary-amount";
 import { PautaStatus, TransactionPaymentStatus, TransactionRechargeStatus } from "../src/modules/recharges/domain/model/domain-status";
+import { paymentCodes } from "./support/payment-codes";
 import {
   AccountStatus,
   AccountType,
@@ -94,6 +95,7 @@ function setup(context = activeContext()) {
     persistence,
     { process: async () => { receiptCalls += 1; return storedReceipt; } },
     { generate: () => generated.shift() ?? "unexpected-id" },
+    paymentCodes("TX-PREPAGO1"),
   );
   return { persistence, useCase, receiptCalls: () => receiptCalls };
 }
@@ -116,7 +118,9 @@ describe("RequestPrepaidTransaction", () => {
     const result = await useCase.execute(command);
 
     expect(result.id).toBe("transaction-1");
-    expect(result.code).toBe("TX-transaction-1");
+    // La recarga lleva su código interno; el que ve el cliente es el del pago.
+    expect(result.code).toBe("REC-transaction-1");
+    expect(result.receipt.code).toBe("TX-PREPAGO1");
     expect(result.status).toBe(TransactionRechargeStatus.UNDER_REVIEW);
     expect(result.details).toHaveLength(3);
     expect(result.totals).toMatchObject({

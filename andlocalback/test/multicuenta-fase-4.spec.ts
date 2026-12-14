@@ -56,7 +56,7 @@ describe("Multicuenta fase 4 - avisos con sucursal", () => {
   async function companyWithTwo() {
     const ruc = validRuc();
     const accessEmail = `${randomUUID()}@example.test`;
-    const company = await companies.create({ name: "Bogati", accessEmail, branches: [branch({ name: "Norte", ruc }), branch({ name: "Sur", ruc, accountType: AccountType.POSTPAID, creditDays: 15, creditLimit: 500 })] }, {});
+    const company = await companies.create({ name: "Bogati", legalName: "Bogati S.A.", accessEmail, branches: [branch({ name: "Norte", ruc }), branch({ name: "Sur", ruc, accountType: AccountType.POSTPAID, creditDays: 15, creditLimit: 500 })] }, {});
     const [north, south] = company.branches;
     const user = await prisma.authUser.findUniqueOrThrow({ where: { username: accessEmail } });
     return { user, accessEmail, north: north!, south: south! };

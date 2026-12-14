@@ -57,12 +57,15 @@ describe("Multicuenta fase 2 - empresas contra la base", () => {
     const accessEmail = `${randomUUID()}@example.test`;
     const created = await companies.create({
       name: "Bogati",
+      legalName: "  Comercial   Bogati S.A.  ",
       accessEmail,
       branches: [branch({ name: "Bogati Norte", ruc, email: billing }), branch({ name: "Bogati Sur", ruc, email: billing, accountType: AccountType.POSTPAID, creditDays: 15, creditLimit: 500 })],
     }, {});
 
     expect(created.credentials).toEqual({ username: accessEmail, temporaryPassword: "Abcd2345Wxyz" });
     expect(created.accessUsername).toBe(accessEmail);
+    // La razón social se guarda limpia: va tal cual en las facturas.
+    expect(created.legalName).toBe("Comercial Bogati S.A.");
     expect(created.branches.map((item) => [item.name, item.ruc, item.account.type, item.company?.name])).toEqual([
       ["Bogati Norte", ruc, "PREPAGO", "Bogati"],
       ["Bogati Sur", ruc, "POSTPAGO", "Bogati"],
@@ -75,11 +78,11 @@ describe("Multicuenta fase 2 - empresas contra la base", () => {
   it("el RUC o el correo de una empresa no los puede usar un cliente suelto ni otra empresa", async () => {
     const ruc = validRuc();
     const email = `${randomUUID()}@example.test`;
-    await companies.create({ name: "Primera", accessEmail: `${randomUUID()}@example.test`, branches: [branch({ ruc, email })] }, {});
+    await companies.create({ name: "Primera", legalName: "Primera S.A.", accessEmail: `${randomUUID()}@example.test`, branches: [branch({ ruc, email })] }, {});
 
     await expect(clients.create(branch({ ruc }), {})).rejects.toMatchObject({ code: "CLIENT_RUC_EXISTS", status: 409 });
     await expect(clients.create(branch({ email }), {})).rejects.toMatchObject({ code: "CLIENT_EMAIL_EXISTS", status: 409 });
-    await expect(companies.create({ name: "Otra", accessEmail: `${randomUUID()}@example.test`, branches: [branch({ ruc })] }, {})).rejects.toMatchObject({ code: "CLIENT_RUC_EXISTS" });
+    await expect(companies.create({ name: "Otra", legalName: "Otra S.A.", accessEmail: `${randomUUID()}@example.test`, branches: [branch({ ruc })] }, {})).rejects.toMatchObject({ code: "CLIENT_RUC_EXISTS" });
   });
 
   it("todo o nada: si una sucursal choca, no queda ni la empresa ni el acceso", async () => {
@@ -87,7 +90,7 @@ describe("Multicuenta fase 2 - empresas contra la base", () => {
     const accessEmail = `${randomUUID()}@example.test`;
     const before = await prisma.clientGroup.count();
 
-    await expect(companies.create({ name: "A medias", accessEmail, branches: [branch(), branch({ ruc: taken.ruc! })] }, {})).rejects.toMatchObject({ code: "CLIENT_RUC_EXISTS", details: { branch: 1, field: "ruc" } });
+    await expect(companies.create({ name: "A medias", legalName: "A medias S.A.", accessEmail, branches: [branch(), branch({ ruc: taken.ruc! })] }, {})).rejects.toMatchObject({ code: "CLIENT_RUC_EXISTS", details: { branch: 1, field: "ruc" } });
 
     expect(await prisma.clientGroup.count()).toBe(before);
     expect(await prisma.authUser.findUnique({ where: { username: accessEmail } })).toBeNull();
@@ -106,7 +109,7 @@ describe("Multicuenta fase 2 - empresas contra la base", () => {
   it("añadir sucursal no crea acceso: la ve quien ya entra a la empresa", async () => {
     const accessEmail = `${randomUUID()}@example.test`;
     const ruc = validRuc();
-    const company = await companies.create({ name: "Con dos", accessEmail, branches: [branch({ ruc })] }, {});
+    const company = await companies.create({ name: "Con dos", legalName: "Con dos S.A.", accessEmail, branches: [branch({ ruc })] }, {});
     const users = await prisma.authUser.count();
 
     const added = await companies.addBranch(company.id, branch({ name: "Nueva", ruc }), {});
@@ -121,19 +124,20 @@ describe("Multicuenta fase 2 - empresas contra la base", () => {
     const email = `${randomUUID()}@example.test`;
     const client = await clients.create(branch({ email, name: "Cliente de siempre" }), {});
 
-    const company = await companies.convert(client.id, { name: "Grupo", branchName: "Matriz" }, {});
+    const company = await companies.convert(client.id, { name: "Grupo", legalName: "Cliente de siempre S.A.", branchName: "Matriz" }, {});
 
     expect(company.accessUsername).toBe(email);
+    expect(company.legalName).toBe("Cliente de siempre S.A.");
     expect(company.branches.map((item) => [item.id, item.name])).toEqual([[client.id, "Matriz"]]);
     const added = await companies.addBranch(company.id, branch({ ruc: client.ruc! }), {});
     const user = await userOf(email);
     expect((await clientAccessesOf(prisma as PrismaService, user.id)).map((access) => access.clientId)).toEqual([client.id, added.id]);
-    await expect(companies.convert(client.id, { name: "Otra vez" }, {})).rejects.toMatchObject({ code: "CLIENT_ALREADY_IN_COMPANY", status: 409 });
+    await expect(companies.convert(client.id, { name: "Otra vez", legalName: "Otra vez S.A." }, {})).rejects.toMatchObject({ code: "CLIENT_ALREADY_IN_COMPANY", status: 409 });
   });
 
   it("en una sucursal, cambiar el correo es solo el de facturación; el acceso se cambia desde la empresa", async () => {
     const accessEmail = `${randomUUID()}@example.test`;
-    const company = await companies.create({ name: "Correos", accessEmail, branches: [branch()] }, {});
+    const company = await companies.create({ name: "Correos", legalName: "Correos S.A.", accessEmail, branches: [branch()] }, {});
     const first = company.branches[0]!;
 
     await clients.update(first.id, { email: `${randomUUID()}@example.test` }, {});
@@ -141,9 +145,10 @@ describe("Multicuenta fase 2 - empresas contra la base", () => {
 
     const renamed = `${randomUUID()}@example.test`;
     await prisma.refreshSession.create({ data: { userId: user.id, tokenHash: randomUUID(), familyId: randomUUID(), expiresAt: new Date(Date.now() + 60_000) } });
-    const updated = await companies.update(company.id, { name: "Correos SA", accessEmail: renamed }, {});
+    const updated = await companies.update(company.id, { name: "Correos SA", legalName: "Correos del Ecuador S.A.", accessEmail: renamed }, {});
 
-    expect(updated).toMatchObject({ name: "Correos SA", accessUsername: renamed });
+    expect(updated).toMatchObject({ name: "Correos SA", legalName: "Correos del Ecuador S.A.", accessUsername: renamed });
+    await expect(companies.update(company.id, { legalName: " x " }, {})).rejects.toMatchObject({ code: "INVALID_LEGAL_NAME", status: 400 });
     const after = await prisma.authUser.findUniqueOrThrow({ where: { id: user.id } });
     expect(after.username).toBe(renamed);
     expect(after.tokenVersion).toBe(user.tokenVersion + 1);
@@ -152,7 +157,7 @@ describe("Multicuenta fase 2 - empresas contra la base", () => {
 
   it("la clave de una sucursal se restablece desde la empresa", async () => {
     const accessEmail = `${randomUUID()}@example.test`;
-    const company = await companies.create({ name: "Claves", accessEmail, branches: [branch()] }, {});
+    const company = await companies.create({ name: "Claves", legalName: "Claves S.A.", accessEmail, branches: [branch()] }, {});
 
     await expect(clients.resetPassword(company.branches[0]!.id, {})).rejects.toMatchObject({ code: "CLIENT_USES_COMPANY_ACCESS", status: 409 });
 
@@ -163,7 +168,7 @@ describe("Multicuenta fase 2 - empresas contra la base", () => {
 
   it("un gestor ve la empresa si alguna sucursal es suya, y solo esas sucursales", async () => {
     const ruc = validRuc();
-    const company = await companies.create({ name: "Repartida", accessEmail: `${randomUUID()}@example.test`, branches: [branch({ ruc })] }, { managerId: gestorId });
+    const company = await companies.create({ name: "Repartida", legalName: "Repartida S.A.", accessEmail: `${randomUUID()}@example.test`, branches: [branch({ ruc })] }, { managerId: gestorId });
     await companies.addBranch(company.id, branch({ ruc }), {});
 
     const seen = await companies.get(company.id, { managerId: gestorId });
@@ -176,7 +181,7 @@ describe("Multicuenta fase 2 - empresas contra la base", () => {
      una sucursal no los toca, porque la clave nueva también abre las ajenas. */
   it("un gestor con solo algunas sucursales no cambia la empresa; con todas, sí", async () => {
     const ruc = validRuc();
-    const company = await companies.create({ name: "Compartida", accessEmail: `${randomUUID()}@example.test`, branches: [branch({ ruc })] }, { managerId: gestorId });
+    const company = await companies.create({ name: "Compartida", legalName: "Compartida S.A.", accessEmail: `${randomUUID()}@example.test`, branches: [branch({ ruc })] }, { managerId: gestorId });
     expect((await companies.get(company.id, { managerId: gestorId })).manageable).toBe(true);
     await companies.update(company.id, { name: "Toda mía" }, { managerId: gestorId });
 
@@ -198,7 +203,7 @@ describe("Multicuenta fase 2 - empresas contra la base", () => {
   });
 
   it("una empresa sin sucursales o con demasiadas no llega a crear nada", async () => {
-    await expect(companies.create({ name: "Vacía", accessEmail: `${randomUUID()}@example.test`, branches: [] }, {})).rejects.toMatchObject({ code: "COMPANY_WITHOUT_BRANCHES" });
-    await expect(companies.create({ name: "Enorme", accessEmail: `${randomUUID()}@example.test`, branches: Array.from({ length: 21 }, () => branch()) }, {})).rejects.toMatchObject({ code: "TOO_MANY_BRANCHES" });
+    await expect(companies.create({ name: "Vacía", legalName: "Vacía S.A.", accessEmail: `${randomUUID()}@example.test`, branches: [] }, {})).rejects.toMatchObject({ code: "COMPANY_WITHOUT_BRANCHES" });
+    await expect(companies.create({ name: "Enorme", legalName: "Enorme S.A.", accessEmail: `${randomUUID()}@example.test`, branches: Array.from({ length: 21 }, () => branch()) }, {})).rejects.toMatchObject({ code: "TOO_MANY_BRANCHES" });
   });
 });

@@ -4,7 +4,7 @@ import {
   MultiRechargePersistencePort,
 } from "./application/ports/multi-recharge.ports";
 import {
-  ID_GENERATOR, IdGenerator, OCR_PROCESSOR, OcrProcessor, RECEIPT_PROCESSOR, ReceiptProcessor,
+  ID_GENERATOR, IdGenerator, PAYMENT_CODE_GENERATOR, PaymentCodeGenerator, OCR_PROCESSOR, OcrProcessor, RECEIPT_PROCESSOR, ReceiptProcessor,
 } from "./application/ports/recharge.ports";
 import { RequestPrepaidTransaction } from "./application/use-cases/request-prepaid-transaction";
 import { TransactionReceiptOcrDispatcher } from "./application/services/transaction-receipt-ocr-dispatcher";
@@ -54,6 +54,7 @@ import { GetMyPautas } from "./application/use-cases/get-my-pautas";
 import { GetRechargeContext } from "./application/use-cases/get-recharge-context";
 import { GetMyTransactionDetail } from "./application/use-cases/get-my-transaction-detail";
 import { GetMyTransactions } from "./application/use-cases/get-my-transactions";
+import { GetMyPayments } from "./application/use-cases/get-my-payments";
 import { GetWalletOverview } from "./application/use-cases/get-wallet-overview";
 import { GetMyPayablePayments } from "./application/use-cases/get-my-payable-payments";
 import { ListAdminTransactions } from "./application/use-cases/list-admin-transactions";
@@ -86,6 +87,7 @@ import { PrismaPhase7QueryRepository } from "./infrastructure/persistence/prisma
 import { PrismaManagerScopeRepository } from "./infrastructure/persistence/prisma-manager-scope.repository";
 import { AssertManagerScope, MANAGER_SCOPE_QUERY, ManagerScopeQueryPort } from "./application/ports/manager-scope.ports";
 import { CryptoIdGenerator } from "./infrastructure/services/crypto-id-generator";
+import { CryptoPaymentCodeGenerator } from "./infrastructure/services/crypto-payment-code-generator";
 import { LocalReceiptProcessor } from "./infrastructure/services/local-receipt-processor";
 import { TesseractOcrProcessor } from "./infrastructure/services/tesseract-ocr-processor";
 import { LocalTransactionReceiptOcr } from "./infrastructure/services/local-transaction-receipt-ocr";
@@ -201,14 +203,16 @@ import { R2ReceiptProcessor } from "./infrastructure/services/r2-receipt-process
       useFactory: (ocr: OcrProcessor, storage: ReceiptObjectStorage) => new LocalTransactionReceiptOcr(ocr, storage),
     },
     { provide: ID_GENERATOR, useClass: CryptoIdGenerator },
+    { provide: PAYMENT_CODE_GENERATOR, useClass: CryptoPaymentCodeGenerator },
     {
       provide: RequestPrepaidTransaction,
-      inject: [MULTI_RECHARGE_PERSISTENCE, RECEIPT_PROCESSOR, ID_GENERATOR],
+      inject: [MULTI_RECHARGE_PERSISTENCE, RECEIPT_PROCESSOR, ID_GENERATOR, PAYMENT_CODE_GENERATOR],
       useFactory: (
         persistence: MultiRechargePersistencePort,
         processor: ReceiptProcessor,
         ids: IdGenerator,
-      ) => new RequestPrepaidTransaction(persistence, processor, ids),
+        paymentCodes: PaymentCodeGenerator,
+      ) => new RequestPrepaidTransaction(persistence, processor, ids, paymentCodes),
     },
     {
       provide: RequestPostpaidTransaction,
@@ -257,9 +261,9 @@ import { R2ReceiptProcessor } from "./infrastructure/services/r2-receipt-process
     },
     {
       provide: UploadPaymentReceipt,
-      inject: [PAYMENT_RECEIPT_PERSISTENCE, RECEIPT_PROCESSOR],
-      useFactory: (persistence: PaymentReceiptPersistencePort, processor: ReceiptProcessor) =>
-        new UploadPaymentReceipt(persistence, processor),
+      inject: [PAYMENT_RECEIPT_PERSISTENCE, RECEIPT_PROCESSOR, PAYMENT_CODE_GENERATOR],
+      useFactory: (persistence: PaymentReceiptPersistencePort, processor: ReceiptProcessor, paymentCodes: PaymentCodeGenerator) =>
+        new UploadPaymentReceipt(persistence, processor, paymentCodes),
     },
     {
       provide: StartTransactionRecharge,
@@ -321,6 +325,7 @@ import { R2ReceiptProcessor } from "./infrastructure/services/r2-receipt-process
       GetWalletOverview,
       GetMyPayablePayments,
       GetMyTransactions,
+      GetMyPayments,
       GetMyTransactionDetail,
       ListAdminTransactions,
       GetAdminTransactionDetail,

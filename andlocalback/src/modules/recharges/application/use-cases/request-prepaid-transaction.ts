@@ -2,6 +2,8 @@ import { ApplicationError } from "../../../../common/errors/application.error";
 import { Payment } from "../../domain/entities/payment";
 import { Pauta } from "../../domain/entities/pauta";
 import { Transaction } from "../../domain/entities/transaction";
+import { withFreshPaymentCode } from "../with-fresh-payment-code";
+import { rechargeCode } from "../../domain/value-objects/codes";
 import { MonetaryAmount } from "../../domain/value-objects/monetary-amount";
 import {
   AccountStatus,
@@ -11,7 +13,7 @@ import {
   ReceiptUpload,
 } from "../../domain/recharge.types";
 import { PautaStatus } from "../../domain/model/domain-status";
-import { IdGenerator, ReceiptProcessor } from "../ports/recharge.ports";
+import { IdGenerator, PaymentCodeGenerator, ReceiptProcessor } from "../ports/recharge.ports";
 import {
   MultiRechargePersistencePort,
   PrepaidTransactionView,
@@ -35,6 +37,7 @@ export class RequestPrepaidTransaction {
     private readonly persistence: MultiRechargePersistencePort,
     private readonly receiptProcessor: ReceiptProcessor,
     private readonly ids: IdGenerator,
+    private readonly paymentCodes: PaymentCodeGenerator,
   ) {}
 
   async execute(command: RequestPrepaidTransactionCommand): Promise<PrepaidTransactionView> {
@@ -91,7 +94,7 @@ export class RequestPrepaidTransaction {
     const transactionId = this.ids.generate();
     const transaction = Transaction.create({
       id: transactionId,
-      code: `TX-${transactionId}`,
+      code: rechargeCode(transactionId),
       idempotencyKey: command.idempotencyKey,
       clientId,
       accountId: context.account.id,
@@ -116,7 +119,7 @@ export class RequestPrepaidTransaction {
     const receipt = await this.receiptProcessor.process(command.receipt);
     payment.sendToReview();
     transaction.markUnderReview();
-    return this.persistence.savePrepaid({ transaction, payment, receipt });
+    return withFreshPaymentCode(this.paymentCodes, (receiptCode) => this.persistence.savePrepaid({ transaction, payment, receipt, receiptCode }));
   }
 
   private resolvePauta(

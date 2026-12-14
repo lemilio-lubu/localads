@@ -12,7 +12,7 @@ import { NewClientProfiles } from "./new-client-profiles";
    empresa con más se completa con «añadir sucursal». */
 export const MAX_BRANCHES_PER_COMPANY_FORM = 20;
 
-export type NewCompany = Readonly<{ name: string; accessEmail: string; branches: readonly ClientProfileInput[] }>;
+export type NewCompany = Readonly<{ name: string; legalName: string; accessEmail: string; branches: readonly ClientProfileInput[] }>;
 
 /* Empresas: varias sucursales con un mismo acceso (multicuenta, fase 2).
    Mismo alcance que los clientes: el admin sobre todas, el gestor ve las que
@@ -43,14 +43,14 @@ export class ManageCompanies {
      elige gestor o las deja sin asignar, como en el alta de un cliente. La
      clave temporal sale en claro solo aquí. */
   async create(input: NewCompany, scope: ManagerScope, requestedManagerId?: string | null) {
-    const name = companyName(input.name);
+    const names = { name: companyName(input.name), legalName: legalName(input.legalName) };
     if (!input.branches.length) throw new ApplicationError("COMPANY_WITHOUT_BRANCHES", "Añade al menos una sucursal", 400);
     if (input.branches.length > MAX_BRANCHES_PER_COMPANY_FORM) throw new ApplicationError("TOO_MANY_BRANCHES", `Como mucho ${MAX_BRANCHES_PER_COMPANY_FORM} sucursales a la vez. Añade el resto después desde la empresa.`, 400);
     const branches = [];
     for (const branch of input.branches) branches.push(await this.newProfiles.prepare(branch));
     const managerId = scope.managerId ?? (requestedManagerId?.trim() || null);
     const { username, temporaryPassword, passwordHash } = await this.credentials.prepare(input.accessEmail);
-    const company = await this.companies.create(name, branches, { username, passwordHash }, managerId);
+    const company = await this.companies.create(names, branches, { username, passwordHash }, managerId);
     await this.audit.record({ action: "COMPANY_CREATED", outcome: "SUCCESS", target: { type: "COMPANY", id: company.id }, detail: { branches: company.branches.length, managerId } });
     for (const branch of company.branches) {
       await this.audit.record({ action: "CLIENT_CREATED", outcome: "SUCCESS", target: { type: "CLIENT", id: branch.id }, detail: { accountType: branch.account.type, managerId, companyId: company.id } });
@@ -59,10 +59,10 @@ export class ManageCompanies {
   }
 
   /* El cliente pasa a ser la primera sucursal y sigue entrando con su acceso. */
-  async convert(clientId: string, input: Readonly<{ name: string; branchName?: string }>, scope: ManagerScope) {
+  async convert(clientId: string, input: Readonly<{ name: string; legalName: string; branchName?: string }>, scope: ManagerScope) {
     const client = await this.clients.findById(clientId, scope);
     if (!client) throw new ApplicationError("CLIENT_NOT_FOUND", "El cliente no existe", 404);
-    const company = await this.companies.convert(clientId, companyName(input.name), input.branchName);
+    const company = await this.companies.convert(clientId, { name: companyName(input.name), legalName: legalName(input.legalName) }, input.branchName);
     if (!company) throw new ApplicationError("CLIENT_NOT_FOUND", "El cliente no existe", 404);
     await this.audit.record({ action: "COMPANY_CREATED", outcome: "SUCCESS", target: { type: "COMPANY", id: company.id }, detail: { branches: 1, fromClientId: clientId } });
     return company;
@@ -86,15 +86,16 @@ export class ManageCompanies {
     return company;
   }
 
-  /* Nombre de la empresa y correo con el que entra su persona. */
-  async update(companyId: string, changes: Readonly<{ name?: string; accessEmail?: string }>, scope: ManagerScope) {
+  /* Nombre, razón social y correo con el que entra su persona. */
+  async update(companyId: string, changes: Readonly<{ name?: string; legalName?: string; accessEmail?: string }>, scope: ManagerScope) {
     await this.manage(companyId, scope);
     const found = await this.companies.update(companyId, {
       ...(changes.name !== undefined && { name: companyName(changes.name) }),
+      ...(changes.legalName !== undefined && { legalName: legalName(changes.legalName) }),
       ...(changes.accessEmail !== undefined && { accessUsername: changes.accessEmail }),
     });
     if (!found) throw new ApplicationError("COMPANY_NOT_FOUND", "La empresa no existe", 404);
-    const fields = (["name", "accessEmail"] as const).filter((field) => changes[field] !== undefined);
+    const fields = (["name", "legalName", "accessEmail"] as const).filter((field) => changes[field] !== undefined);
     if (fields.length) await this.audit.record({ action: "COMPANY_UPDATED", outcome: "SUCCESS", target: { type: "COMPANY", id: companyId }, detail: { fields } });
     return this.get(companyId, scope);
   }
@@ -112,5 +113,12 @@ export class ManageCompanies {
 function companyName(value: string) {
   const name = value.trim();
   if (name.length < 2 || name.length > 80) throw new ApplicationError("INVALID_COMPANY_NAME", "El nombre de la empresa debe tener entre 2 y 80 caracteres", 400);
+  return name;
+}
+
+/* La del SRI admite hasta 300 caracteres. */
+function legalName(value: string) {
+  const name = value.trim().replace(/\s+/g, " ");
+  if (name.length < 2 || name.length > 300) throw new ApplicationError("INVALID_LEGAL_NAME", "La razón social debe tener entre 2 y 300 caracteres", 400);
   return name;
 }

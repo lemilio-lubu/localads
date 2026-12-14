@@ -11,6 +11,7 @@ import { PrismaPostpaidTransactionRepository } from "../src/modules/recharges/in
 import { PrismaTransactionVerificationRepository } from "../src/modules/recharges/infrastructure/persistence/prisma-transaction-verification.repository";
 import { createTestDatabase } from "./support/postgres-test-database";
 import { testPrismaClient } from "./support/prisma-client";
+import { paymentCodes, testPaymentCode } from "./support/payment-codes";
 
 describe("persistencia POSTPAGO fase 4", () => {
   let database: Awaited<ReturnType<typeof createTestDatabase>>;
@@ -229,7 +230,7 @@ describe("persistencia POSTPAGO fase 4", () => {
     const paymentId = `payment-${transactionSuffix}`;
     const payment = await prisma.payment.update({ where: { id: paymentId }, data: { status: "UNDER_REVIEW", dueDate } });
     await prisma.paymentReceipt.create({ data: {
-      id: `receipt-${suffix}`, clientId, allocations: { create: { paymentId, amount: payment.expectedAmount } }, originalName: "receipt.png", mimeType: "image/png", size: 10,
+      id: `receipt-${suffix}`, code: testPaymentCode(), clientId, allocations: { create: { paymentId, amount: payment.expectedAmount } }, originalName: "receipt.png", mimeType: "image/png", size: 10,
       url: `/receipt-${suffix}.png`, checksum: `hash-${suffix}`, status: receiptStatus,
     } });
     await prisma.transactionVerification.create({ data: {

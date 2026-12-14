@@ -1,3 +1,4 @@
+import { isPaymentCodeCollision, paymentCodeTaken } from "./payment-code-collision";
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "../../../../database/prisma-client";
 import { ApplicationError } from "../../../../common/errors/application.error";
@@ -364,6 +365,15 @@ implements TransactionVerificationPersistencePort, PaymentReceiptPersistencePort
   }
 
   async saveUploadedReceipt(input: Parameters<PaymentReceiptPersistencePort["saveUploadedReceipt"]>[0]) {
+    try {
+      return await this.saveUploadedReceiptOnce(input);
+    } catch (error) {
+      if (isPaymentCodeCollision(error)) throw paymentCodeTaken();
+      throw error;
+    }
+  }
+
+  private async saveUploadedReceiptOnce(input: Parameters<PaymentReceiptPersistencePort["saveUploadedReceipt"]>[0]) {
     return this.prisma.$transaction(async (database) => {
       // Reclama todos los pagos con su versión: si otro comprobante se llevó
       // alguno entre la lectura y aquí, no se guarda nada.
@@ -498,11 +508,11 @@ async function assertProcessingContext(database: Prisma.TransactionClient, conte
 }
 
 function toReceiptSnapshot(record: {
-  id: string; clientId: string; originalName: string; mimeType: string; size: number;
+  id: string; clientId: string; code: string; originalName: string; mimeType: string; size: number;
   url: string; checksum: string; status: string; version: number;
 }): TransactionReceiptSnapshot {
   return {
-    id: record.id, clientId: record.clientId, originalName: record.originalName, mimeType: record.mimeType, size: record.size,
+    id: record.id, clientId: record.clientId, code: record.code, originalName: record.originalName, mimeType: record.mimeType, size: record.size,
     url: record.url, checksum: record.checksum, status: record.status as TransactionReceiptSnapshot["status"], version: record.version,
   };
 }

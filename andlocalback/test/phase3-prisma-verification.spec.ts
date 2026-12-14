@@ -7,6 +7,7 @@ import { PrismaPhase7QueryRepository } from "../src/modules/recharges/infrastruc
 import { PrismaTransactionVerificationRepository } from "../src/modules/recharges/infrastructure/persistence/prisma-transaction-verification.repository";
 import { createTestDatabase } from "./support/postgres-test-database";
 import { testPrismaClient } from "./support/prisma-client";
+import { paymentCodes, testPaymentCode } from "./support/payment-codes";
 
 describe("PrismaTransactionVerificationRepository", () => {
   let testDatabase: Awaited<ReturnType<typeof createTestDatabase>>;
@@ -96,7 +97,7 @@ describe("PrismaTransactionVerificationRepository", () => {
       clientIds: [payment!.clientId],
       groupId: null,
       payments: [{ id: payment!.id, expectedVersion: payment!.version }],
-      receipt: { id: "receipt-upload-2", originalName: "nuevo.pdf", mimeType: "application/pdf", size: 42, url: "/nuevo.pdf", checksum: "hash-nuevo" },
+      receipt: { id: "receipt-upload-2", code: testPaymentCode(), originalName: "nuevo.pdf", mimeType: "application/pdf", size: 42, url: "/nuevo.pdf", checksum: "hash-nuevo" },
     });
 
     expect(receipt).toMatchObject({ id: "receipt-upload-2", status: "LOADED", version: 0 });
@@ -109,8 +110,24 @@ describe("PrismaTransactionVerificationRepository", () => {
       clientIds: [payment!.clientId],
       groupId: null,
       payments: [{ id: payment!.id, expectedVersion: payment!.version }],
-      receipt: { id: "receipt-upload-3", originalName: "otro.pdf", mimeType: "application/pdf", size: 42, url: "/otro.pdf", checksum: "hash-otro" },
+      receipt: { id: "receipt-upload-3", code: testPaymentCode(), originalName: "otro.pdf", mimeType: "application/pdf", size: 42, url: "/otro.pdf", checksum: "hash-otro" },
     })).rejects.toMatchObject({ code: "PAYMENT_DOES_NOT_ACCEPT_RECEIPT" });
+  });
+
+  it("un código de pago repetido no guarda nada y avisa para reintentar", async () => {
+    await createPending("code-taken", "hash-code-taken");
+    const taken = (await prisma.paymentReceipt.findFirst({ select: { code: true } }))!.code;
+    await prisma.payment.update({ where: { id: "payment-code-taken" }, data: { status: "REJECTED" } });
+    const [payment] = await repository.loadPaymentsForReceipt(["payment-code-taken"]);
+    await expect(repository.saveUploadedReceipt({
+      clientId: payment!.clientId,
+      clientIds: [payment!.clientId],
+      groupId: null,
+      payments: [{ id: payment!.id, expectedVersion: payment!.version }],
+      receipt: { id: "receipt-code-taken-2", code: taken, originalName: "n.pdf", mimeType: "application/pdf", size: 1, url: "/n.pdf", checksum: "hash-code-taken-2" },
+    })).rejects.toMatchObject({ code: "PAYMENT_CODE_TAKEN", status: 409 });
+    // La transacción se deshizo: el pago sigue admitiendo comprobante.
+    expect(await prisma.payment.findUnique({ where: { id: "payment-code-taken" }, select: { status: true } })).toEqual({ status: "REJECTED" });
   });
 
   it("detecta checksum y codigo bancario usados solo en pagos confirmados y excluye la transferencia actual", async () => {
@@ -387,7 +404,7 @@ describe("PrismaTransactionVerificationRepository", () => {
     }
 
     function receiptData(id: string, checksum: string) {
-      return { id, originalName: "transferencia.png", mimeType: "image/png", size: 10, url: `/${id}.png`, checksum };
+      return { id, code: testPaymentCode(), originalName: "transferencia.png", mimeType: "image/png", size: 10, url: `/${id}.png`, checksum };
     }
   });
 
@@ -399,7 +416,7 @@ describe("PrismaTransactionVerificationRepository", () => {
         rechargeStatus: "UNDER_REVIEW", pautaAmount: 100, isdAmount: 5, agencyFeeAmount: 10,
         vatBaseAmount: 115, vatAmount: 17.25, totalAmount: 132.25,
         details: { create: { id: `detail-${suffix}`, pautaId: "p3-pauta", platformSnapshot: "META", requestedAmount: 100, isdAmount: 5, agencyFeeAmount: 10, vatBaseAmount: 115, vatAmount: 17.25, totalAmount: 132.25 } },
-        payment: { create: { id: `payment-${suffix}`, status: "UNDER_REVIEW", expectedAmount: 132.25, receiptAllocations: { create: { amount: 132.25, receipt: { create: { id: `receipt-${suffix}`, client: { connect: { id: "p3-client" } }, originalName: "receipt.png", mimeType: "image/png", size: 10, url: "/receipt.png", checksum } } } } } },
+        payment: { create: { id: `payment-${suffix}`, status: "UNDER_REVIEW", expectedAmount: 132.25, receiptAllocations: { create: { amount: 132.25, receipt: { create: { id: `receipt-${suffix}`, code: testPaymentCode(), client: { connect: { id: "p3-client" } }, originalName: "receipt.png", mimeType: "image/png", size: 10, url: "/receipt.png", checksum } } } } } },
       },
     });
   }

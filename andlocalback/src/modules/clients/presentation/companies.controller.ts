@@ -21,7 +21,7 @@ export class CompaniesController {
   /* Un cliente que ya existe pasa a ser la primera sucursal. Va antes de :id
      para que «from-client» no se lea como un id. */
   @Post("from-client") fromClient(@Body() body: ConvertToCompanyDto, @CurrentUser() user: AuthPrincipal) {
-    return this.companies.convert(body.clientId, { name: body.name, branchName: body.branchName }, scopeFor(user));
+    return this.companies.convert(body.clientId, { name: body.name, legalName: body.legalName, branchName: body.branchName }, scopeFor(user));
   }
 
   @Get(":id") get(@Param("id") id: string, @CurrentUser() user: AuthPrincipal) { return this.companies.get(id, scopeFor(user)); }

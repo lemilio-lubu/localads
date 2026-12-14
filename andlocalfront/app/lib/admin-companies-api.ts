@@ -7,6 +7,9 @@ import type { AdminClient, SaveAdminClient } from "./admin-clients-api";
 export type AdminCompany = {
   id: string;
   name: string;
+  /* Razón social del RUC que comparten sus sucursales: a este nombre salen
+     sus facturas. */
+  legalName: string;
   /* El correo con el que entra la persona de la empresa. */
   accessUsername: string | null;
   /* Si quien la ve alcanza todas sus sucursales; si no, no puede cambiar su
@@ -42,7 +45,7 @@ async function request<T>(path: string, init?: RequestInit) {
 }
 
 /* La clave temporal del acceso viaja una sola vez, en esta respuesta. */
-export function createAdminCompany(input: { name: string; accessEmail: string; branches: SaveCompanyBranch[]; managerId?: string | null }) {
+export function createAdminCompany(input: { name: string; legalName: string; accessEmail: string; branches: SaveCompanyBranch[]; managerId?: string | null }) {
   return request<AdminCompanyWithCredentials>("/admin/companies", { method: "POST", headers: json, body: JSON.stringify(input) });
 }
 
@@ -51,7 +54,7 @@ export function getAdminCompany(id: string) {
 }
 
 /* El cliente pasa a ser la primera sucursal y sigue entrando con su acceso. */
-export function convertToCompany(input: { clientId: string; name: string; branchName?: string }) {
+export function convertToCompany(input: { clientId: string; name: string; legalName: string; branchName?: string }) {
   return request<AdminCompany>("/admin/companies/from-client", { method: "POST", headers: json, body: JSON.stringify(input) });
 }
 
@@ -60,7 +63,7 @@ export function addCompanyBranch(companyId: string, input: SaveAdminClient) {
   return request<AdminClient>(`/admin/companies/${encodeURIComponent(companyId)}/branches`, { method: "POST", headers: json, body: JSON.stringify(input) });
 }
 
-export function updateAdminCompany(id: string, input: { name?: string; accessEmail?: string }) {
+export function updateAdminCompany(id: string, input: { name?: string; legalName?: string; accessEmail?: string }) {
   return request<AdminCompany>(`/admin/companies/${encodeURIComponent(id)}`, { method: "PATCH", headers: json, body: JSON.stringify(input) });
 }
 

@@ -32,7 +32,6 @@
    Va antes de los media queries: al final del archivo pisaba la versión de una
    columna y en móvil la tarjeta de pago tapaba el resumen. */
 .withPayment { grid-template-rows: auto auto 1fr; grid-template-areas: "summary documents" "summary pay" "summary platforms"; }
-.withFooter .platformGrid { align-self: start; }
 .subtitle { margin: calc(var(--space-1) * -1) 0 var(--space-2); color: var(--color-text); font-size: var(--font-size-body); font-weight: var(--font-weight-bold); }
 /* Acciones del equipo dentro de la tarjeta de cada plataforma. */
 .cardActions { display: grid; gap: var(--space-1); margin-top: var(--space-2); border-top: 1px solid var(--color-border); padding-top: var(--space-2); }
@@ -71,15 +70,10 @@
 .traceability li time, .traceability li small { margin-top: 2px; font-size: var(--font-size-caption); }
 
 .documentActions { grid-area: documents; display: flex; justify-self: end; gap: var(--space-8); padding-right: var(--space-6); }
-.documentAction { display: flex; width: var(--document-action-size); flex-direction: column; align-items: center; gap: var(--space-1); border: 0; background: transparent; color: var(--color-text); font: inherit; text-align: center; text-decoration: none; cursor: pointer; }
-.documentAction:disabled { color: var(--color-text-subtle); cursor: not-allowed; }
-.documentAction small { min-height: var(--space-4); font-size: var(--font-size-caption); line-height: var(--space-2); }
-.documentCircle { position: relative; display: grid; width: var(--icon-size-lg); height: var(--icon-size-lg); place-items: center; border-radius: 50%; transition: box-shadow var(--duration-fast) var(--ease-out); }
-.documentCircle img { z-index: 0; }
-.documentCircle span { position: relative; z-index: 1; font-size: var(--font-size-caption); }
-.documentAction:focus-visible { border-radius: var(--radius-menu); outline: 3px solid rgb(11 89 1 / 18%); outline-offset: 2px; }
 
-.platformGrid { grid-area: platforms; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-2); align-self: end; }
+/* Arriba, bajo los documentos, para todos. Pegadas abajo (align-self: end)
+   dejaban un hueco vacío en el cliente cuando el resumen era alto. */
+.platformGrid { grid-area: platforms; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-2); align-self: start; }
 .platformCard { min-height: var(--platform-detail-height); border-radius: var(--radius-card); background: var(--color-surface-raised); padding: var(--space-3) var(--space-2); }
 .platformCard header { display: flex; align-items: center; gap: var(--space-1); }
 .platformIcon { position: relative; display: block; width: var(--icon-size-md); height: var(--icon-size-sm); }
@@ -92,10 +86,6 @@
 .meta { color: var(--color-meta); }
 .google { color: var(--color-google-text); }
 .tiktok { color: var(--color-tiktok); }
-
-@media (hover: hover) and (pointer: fine) {
-  .documentAction:not(:disabled):hover .documentCircle { box-shadow: var(--shadow-card); }
-}
 
 @media (max-width: 900px) {
   .modal {
@@ -122,10 +112,6 @@
   .transactionData div { grid-template-columns: 1fr; gap: var(--space-1); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .documentCircle { transition-duration: 0ms; }
-}
-
 /* Fase 3: cerrar el ciclo del pago pospago desde el propio detalle. */
 /* La primera fila mide lo mismo que los círculos de factura y transferencia y el botón se centra en ella. Sin esto el botón se estiraba hasta la altura de toda la fila (≈70px) y pesaba más que los documentos que acompaña. */
 .uploadReceipt { display: grid; grid-template-rows: var(--icon-size-lg) auto; align-content: start; align-items: center; justify-items: center; gap: var(--space-1); text-align: center; }
@@ -134,3 +120,6 @@
 
 .payDetails { grid-area: pay; min-width: 0; align-self: start; }
 .paySummary { color: var(--color-text); font-size: var(--font-size-body-sm); font-weight: var(--font-weight-bold); }
+
+/* El código interno de la recarga, bajo el del pago: solo en la vista del equipo. */
+.rechargeCode { display: block; overflow: hidden; margin-top: var(--space-half); color: var(--color-text-muted); font-size: var(--font-size-caption); text-overflow: ellipsis; white-space: nowrap; }

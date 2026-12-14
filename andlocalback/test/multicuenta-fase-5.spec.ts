@@ -19,6 +19,7 @@ import { SecureFilesController } from "../src/modules/auth/secure-files.controll
 import { validRuc } from "./ruc-fixture";
 import { createTestDatabase } from "./support/postgres-test-database";
 import { testPrismaClient } from "./support/prisma-client";
+import { paymentCodes, testPaymentCode } from "./support/payment-codes";
 import { recordingAudit } from "./support/security-audit";
 
 /* Multicuenta, fase 5: una transferencia paga recargas pospago de varias
@@ -77,7 +78,7 @@ describe("Multicuenta fase 5 - una transferencia para varias sucursales", () => 
      paga juntas, ya leída y en revisión. */
   async function companyTransfer() {
     const ruc = validRuc();
-    const company = await companies.create({ name: "Bogati", accessEmail: `${randomUUID()}@example.test`, branches: [postpaid("Norte", ruc), postpaid("Sur", ruc)] }, {});
+    const company = await companies.create({ name: "Bogati", legalName: "Bogati S.A.", accessEmail: `${randomUUID()}@example.test`, branches: [postpaid("Norte", ruc), postpaid("Sur", ruc)] }, {});
     const north = company.branches[0]!;
     const south = company.branches[1]!;
     const group = await prisma.client.findUniqueOrThrow({ where: { id: north.id }, select: { groupId: true } });
@@ -86,7 +87,7 @@ describe("Multicuenta fase 5 - una transferencia para varias sucursales", () => 
 
     const receiptId = randomUUID();
     const stored = { id: receiptId, originalName: "transferencia.png", mimeType: "image/png", size: 10, url: `/${receiptId}.png`, checksum: receiptId };
-    await new UploadPaymentReceipt(receipts, { process: vi.fn().mockResolvedValue(stored) })
+    await new UploadPaymentReceipt(receipts, { process: vi.fn().mockResolvedValue(stored) }, paymentCodes())
       .execute({ paymentIds: [southPayment, northPayment], clientIds: [north.id, south.id], file: { originalName: "t.png", mimeType: "image/png", size: 10, buffer: Buffer.from("x") } as never });
     const context = (await receipts.loadReceiptContext(receiptId))!;
     const verificationId = randomUUID();
@@ -167,7 +168,7 @@ describe("Multicuenta fase 5 - una transferencia para varias sucursales", () => 
 
   it("lo que hay por pagar, de todas las sucursales y con su nombre", async () => {
     const ruc = validRuc();
-    const company = await companies.create({ name: "Bogati", accessEmail: `${randomUUID()}@example.test`, branches: [postpaid("Norte", ruc), postpaid("Sur", ruc)] }, {});
+    const company = await companies.create({ name: "Bogati", legalName: "Bogati S.A.", accessEmail: `${randomUUID()}@example.test`, branches: [postpaid("Norte", ruc), postpaid("Sur", ruc)] }, {});
     const north = company.branches[0]!;
     const south = company.branches[1]!;
     await debt(north.id, 10);

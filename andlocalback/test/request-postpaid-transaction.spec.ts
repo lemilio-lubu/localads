@@ -136,7 +136,7 @@ describe("RequestPostpaidTransaction", () => {
     expect(result).not.toHaveProperty("receipt");
     expect(result).toMatchObject({
       id: "transaction-1",
-      code: "TX-transaction-1",
+      code: "REC-transaction-1",
       accountTypeSnapshot: AccountType.POSTPAID,
       status: TransactionRechargeStatus.APPROVED,
       createdAt: now.toISOString(),

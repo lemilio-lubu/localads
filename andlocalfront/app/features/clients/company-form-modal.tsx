@@ -1,6 +1,6 @@
 "use client";
 
-import { BadgeCheck, Building2, CalendarClock, CircleAlert, IdCard, KeyRound, Mail, PlusCircle, UserCog, UserRound, Wallet } from "lucide-react";
+import { BadgeCheck, Building2, FileText, CalendarClock, CircleAlert, IdCard, KeyRound, Mail, PlusCircle, UserCog, UserRound, Wallet } from "lucide-react";
 import Image from "next/image";
 import { FormEvent, useEffect, useState } from "react";
 import Button from "../../components/atoms/button";
@@ -46,6 +46,7 @@ export default function CompanyFormModal({ companyId, isAdmin = false, onClose, 
   const editing = companyId !== null;
   const [company, setCompany] = useState<AdminCompany | null>(null);
   const [name, setName] = useState("");
+  const [legalName, setLegalName] = useState("");
   const [accessEmail, setAccessEmail] = useState("");
   const [managerId, setManagerId] = useState("");
   const [managers, setManagers] = useState<TeamMember[]>([]);
@@ -68,7 +69,7 @@ export default function CompanyFormModal({ companyId, isAdmin = false, onClose, 
   useEffect(() => {
     if (!companyId) return;
     let active = true;
-    getAdminCompany(companyId).then((data) => { if (!active) return; setCompany(data); setName(data.name); setAccessEmail(data.accessUsername ?? ""); })
+    getAdminCompany(companyId).then((data) => { if (!active) return; setCompany(data); setName(data.name); setLegalName(data.legalName); setAccessEmail(data.accessUsername ?? ""); })
       .catch((reason: unknown) => { if (active) setLoadError(reason instanceof Error ? reason.message : "No fue posible consultar la empresa"); });
     return () => { active = false; };
   }, [companyId]);
@@ -87,6 +88,7 @@ export default function CompanyFormModal({ companyId, isAdmin = false, onClose, 
   }, [editing, isAdmin]);
 
   const nameError = name.trim().length < 2 ? "Escribe el nombre de la empresa." : "";
+  const legalNameError = legalName.trim().length < 2 ? "Escribe la razón social, como aparece en el RUC." : "";
   const emailError = validateTeamEmail(accessEmail);
   const allBranchErrors = branches.map(branchErrors);
 
@@ -126,7 +128,7 @@ export default function CompanyFormModal({ companyId, isAdmin = false, onClose, 
     setSubmitted(true);
     setFresh(new Set());
     const invalidBranch = editing ? -1 : allBranchErrors.findIndex((errors) => Object.keys(errors).length > 0);
-    if (nameError || emailError || invalidBranch >= 0) {
+    if (nameError || legalNameError || emailError || invalidBranch >= 0) {
       if (invalidBranch >= 0) setOpenBranch(invalidBranch);
       const element = event.currentTarget;
       requestAnimationFrame(() => (element.querySelector("[aria-invalid='true']") as HTMLElement | null)?.focus());
@@ -135,11 +137,12 @@ export default function CompanyFormModal({ companyId, isAdmin = false, onClose, 
     setPending(true); setError("");
     try {
       if (companyId) {
-        const changes = { ...(name.trim() !== company?.name && { name: name.trim() }), ...(accessEmail.trim().toLowerCase() !== company?.accessUsername && { accessEmail: accessEmail.trim() }) };
+        const changes = { ...(name.trim() !== company?.name && { name: name.trim() }), ...(legalName.trim() !== company?.legalName && { legalName: legalName.trim() }), ...(accessEmail.trim().toLowerCase() !== company?.accessUsername && { accessEmail: accessEmail.trim() }) };
         onSaved?.(Object.keys(changes).length ? await updateAdminCompany(companyId, changes) : company!);
       } else {
         onCreated?.(await createAdminCompany({
           name: name.trim(),
+          legalName: legalName.trim(),
           accessEmail: accessEmail.trim(),
           managerId: isAdmin ? managerId || null : undefined,
           branches: branches.map((branch) => ({
@@ -176,7 +179,7 @@ export default function CompanyFormModal({ companyId, isAdmin = false, onClose, 
 
   return (
     <ModalShell open labelledBy="company-form-title" className={clientStyles.modal} onClose={onClose}>
-      <FormHeader titleId="company-form-title" Icon={Building2} eyebrow="empresa" title={editing ? company?.name ?? "Empresa" : "Nueva empresa"} subtitle={editing ? "Editar nombre y acceso" : "Para un cliente con varias sucursales y una sola persona que entra a todas"} />
+      <FormHeader titleId="company-form-title" Icon={Building2} eyebrow="empresa" title={editing ? company?.name ?? "Empresa" : "Nueva empresa"} subtitle={editing ? "Editar nombre, razón social y acceso" : "Para un cliente con varias sucursales y una sola persona que entra a todas"} />
 
       {loadError ? <FormError message={loadError} /> : (
         <form className={`${form.form} ${styles.layout}`} onSubmit={submit} noValidate>
@@ -185,6 +188,11 @@ export default function CompanyFormModal({ companyId, isAdmin = false, onClose, 
             <div className={form.grid}>
               <Field label="Nombre de la empresa" Icon={Building2} error={submitted ? nameError : undefined}>
                 {({ id, describedBy, invalid }) => <TextInput id={id} value={name} readOnly={locked} onChange={(event) => { setName(event.target.value); setError(""); }} maxLength={80} autoComplete="organization" placeholder="Ej. Bogati" aria-invalid={invalid} aria-describedby={describedBy} />}
+              </Field>
+              {/* Las sucursales comparten el RUC de la empresa, y la factura va a
+                  nombre del dueño de ese RUC, no del local. */}
+              <Field label="Razón social" Icon={FileText} error={submitted ? legalNameError : undefined} hint="A este nombre salen las facturas de todas sus sucursales">
+                {({ id, describedBy, invalid }) => <TextInput id={id} value={legalName} readOnly={locked} onChange={(event) => { setLegalName(event.target.value); setError(""); }} maxLength={300} placeholder="Ej. Comercial Bogati S.A." aria-invalid={invalid} aria-describedby={describedBy} />}
               </Field>
               <Field label="Correo de acceso" Icon={Mail} error={submitted ? emailError : undefined} hint={accessChanged ? "Se cerrarán las sesiones abiertas: entrará con el correo nuevo y su misma contraseña" : count > 1 ? `Con este correo se entra a las ${count} sucursales` : "Con este correo se entra a todas sus sucursales"}>
                 {({ id, describedBy, invalid }) => <TextInput id={id} type="email" value={accessEmail} readOnly={locked} onChange={(event) => { setAccessEmail(event.target.value); setError(""); }} autoComplete="email" placeholder="dueno@empresa.ec" aria-invalid={invalid} aria-describedby={describedBy} />}

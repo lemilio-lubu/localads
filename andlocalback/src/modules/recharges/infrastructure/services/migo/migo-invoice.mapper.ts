@@ -141,7 +141,8 @@ export function buildMigoInvoice(
     }),
     payments: [payment(request, settings.payments, creditTermId)],
     additionalInfo: [
-      { label: "Transacción", value: request.transactionCode },
+      ...(request.paymentCode ? [{ label: "Transacción", value: request.paymentCode }] : []),
+      ...(request.customer.branch ? [{ label: "Sucursal", value: request.customer.branch }] : []),
       // Emitida otro día (reintentos): queda constancia de cuándo fue la recarga.
       ...(rechargeDate !== issueDate ? [{ label: "Fecha de la recarga", value: rechargeDate.split("-").reverse().join("/") }] : []),
       { label: "Pauta", value: `US$ ${totals.pautaAmount.toMajorUnits()}` },

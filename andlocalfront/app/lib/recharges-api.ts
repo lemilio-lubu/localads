@@ -6,11 +6,13 @@ export type AccountMode = "prepago" | "flex";
 
 export type PautaResponse = { id: string; platform: RechargePlatform; externalAccountId: string | null; status: "PENDING_ACTIVATION" | "ACTIVE" | "INACTIVE" | "SUSPENDED"; currentBalance: number; pendingAmount: number; activatedAt: string | null; lastRechargeAt: string | null };
 export type WalletResponse = { balanceTotal: number; pendingTotal: number; pautas: PautaResponse[] };
-export type TransactionListItem = { pausedDetails?: number; id: string; code: string; clientId: string; clientName: string; accountId: string; accountTypeSnapshot: "PREPAGO" | "POSTPAGO"; rechargeStatus: string; paymentStatus: string | null; pautaAmount: number; totalAmount: number; platforms: RechargePlatform[]; dueDate: string | null; createdAt: string };
+/* code es el de la recarga («REC-…», o «TX-<uuid>» en las antiguas) y solo lo usa el equipo;
+   paymentCode, el del pago que la cubre: el que ve el cliente y le pasa al admin. */
+export type TransactionListItem = { pausedDetails?: number; id: string; code: string; paymentCode: string | null; paymentRecharges?: number; clientId: string; clientName: string; accountId: string; accountTypeSnapshot: "PREPAGO" | "POSTPAGO"; rechargeStatus: string; paymentStatus: string | null; pautaAmount: number; totalAmount: number; platforms: RechargePlatform[]; dueDate: string | null; createdAt: string };
 export type TransactionDetail = { version?: number; pausedAt?: string | null; pautaStatus?: PautaResponse["status"]; id: string; pautaId: string; platform: RechargePlatform; externalAccountId: string | null; requestedAmount: number; isdAmount: number; agencyFeeAmount: number; vatBaseAmount: number; vatAmount: number; totalAmount: number; effectiveRechargeAmount: number | null; status: string; effectiveRechargeDate: string | null; completedAt: string | null };
-export type ClientTransactionDetail = { id: string; code: string; clientId: string; accountId: string; accountTypeSnapshot: "PREPAGO" | "POSTPAGO"; creditDaysSnapshot: number | null; rechargeStatus: string; pautaAmount: number; isdAmount: number; agencyFeeAmount: number; vatBaseAmount: number; vatAmount: number; totalAmount: number; isdRate: number; agencyFeeRate: number; vatRate: number; completedAt: string | null; createdAt: string; details: TransactionDetail[]; payment: null | { id: string; status: string; expectedAmount: number; confirmedAmount: number | null; dueDate: string | null; confirmedAt: string | null; createdAt: string; receipts: Array<{ id: string; originalName: string; mimeType: string; size: number; url: string; status: string; createdAt: string }> }; verification: null | { status: string; reviewReason: string | null; updatedAt: string }; invoice: null | { id: string; invoiceNumber: string; status: string; issuedAt: string; pautaSubtotal: number; isdAmount: number; agencyFeeAmount: number; vatBaseAmount: number; vatAmount: number; totalAmount: number; documentUrl: string | null; fiscalNumber?: string | null } };
+export type ClientTransactionDetail = { id: string; code: string; clientId: string; accountId: string; accountTypeSnapshot: "PREPAGO" | "POSTPAGO"; creditDaysSnapshot: number | null; rechargeStatus: string; pautaAmount: number; isdAmount: number; agencyFeeAmount: number; vatBaseAmount: number; vatAmount: number; totalAmount: number; isdRate: number; agencyFeeRate: number; vatRate: number; completedAt: string | null; createdAt: string; details: TransactionDetail[]; payment: null | { id: string; status: string; expectedAmount: number; confirmedAmount: number | null; dueDate: string | null; confirmedAt: string | null; createdAt: string; receipts: Array<{ id: string; code: string; originalName: string; mimeType: string; size: number; url: string; status: string; createdAt: string }> }; verification: null | { status: string; reviewReason: string | null; updatedAt: string }; invoice: null | { id: string; invoiceNumber: string; status: string; issuedAt: string; pautaSubtotal: number; isdAmount: number; agencyFeeAmount: number; vatBaseAmount: number; vatAmount: number; totalAmount: number; documentUrl: string | null; fiscalNumber?: string | null } };
 export type PageResponse<T> = { items: T[]; page: number; pageSize: number; totalItems: number; totalPages: number };
-export type CreatedTransaction = { id: string; code: string; clientId: string; accountId: string; accountTypeSnapshot: "PREPAGO" | "POSTPAGO"; status: string; createdAt: string; totals: { pautaAmount: number; isdAmount: number; agencyCommissionAmount: number; vatBaseAmount: number; vatAmount: number; totalAmount: number }; details: Array<{ id: string; pautaId: string; platform: RechargePlatform; requestedAmount: number; totalAmount: number; status: string }>; payment: { id: string; status: string; expectedAmount: number; dueDate: string | null }; receipt?: { id: string; originalName: string; status?: string } };
+export type CreatedTransaction = { id: string; code: string; clientId: string; accountId: string; accountTypeSnapshot: "PREPAGO" | "POSTPAGO"; status: string; createdAt: string; totals: { pautaAmount: number; isdAmount: number; agencyCommissionAmount: number; vatBaseAmount: number; vatAmount: number; totalAmount: number }; details: Array<{ id: string; pautaId: string; platform: RechargePlatform; requestedAmount: number; totalAmount: number; status: string }>; payment: { id: string; status: string; expectedAmount: number; dueDate: string | null }; receipt?: { id: string; code: string; originalName: string; status?: string } };
 export type ActivationRequest = { reviewedByName?: string | null; clientName?: string | null; clientRuc?: string | null; kind?: "ACTIVATION" | "REACTIVATION"; id: string; clientId: string; platform: RechargePlatform; requesterName: string; externalAccountId: string; phone: string; firstRechargeAmount: number; status: "PENDING" | "IN_REVIEW" | "APPROVED" | "REJECTED"; rejectionReason: string | null; pautaId: string | null; createdAt: string; updatedAt: string };
 export type RechargeLineInput = { pautaId: string; platform: RechargePlatform; amount: number };
 export type RechargeContext = {
@@ -60,7 +62,7 @@ export const getRechargeContext = (clientId?: string) => api<RechargeContext>(`/
 export function uploadPaymentReceipt(paymentId: string, receipt: File) {
   const body = new FormData();
   body.append("receipt", receipt);
-  return api<{ id: string; originalName: string; status: string }>(`/payments/${encodeURIComponent(paymentId)}/receipts`, { method: "POST", body });
+  return api<UploadedReceipt>(`/payments/${encodeURIComponent(paymentId)}/receipts`, { method: "POST", body });
 }
 /* Una transferencia que paga varias recargas pospago a la vez. El campo
    paymentIds se repite una vez por pago, que es como lo lee el servidor. */
@@ -68,7 +70,18 @@ export function uploadGroupedPaymentReceipt(paymentIds: readonly string[], recei
   const body = new FormData();
   body.append("receipt", receipt);
   for (const id of paymentIds) body.append("paymentIds", id);
-  return api<{ id: string; originalName: string; status: string }>("/payment-receipts", { method: "POST", body });
+  return api<UploadedReceipt>("/payment-receipts", { method: "POST", body });
+}
+/* La transferencia recién subida: code es el código del pago («TX-…»). */
+export type UploadedReceipt = { id: string; code: string; originalName: string; status: string };
+
+/* La transferencia más reciente de una recarga: si rechazaron una y el
+   cliente subió otra, la nueva. De ella salen el código del pago y el archivo
+   que se abre. Se elige por fecha y no por posición, porque el servidor las
+   ordena de la más nueva a la más antigua. null mientras no hay ninguna. */
+export function latestReceiptOf(transaction: Pick<ClientTransactionDetail, "payment">) {
+  const receipts = transaction.payment?.receipts ?? [];
+  return receipts.reduce<(typeof receipts)[number] | null>((newest, receipt) => !newest || receipt.createdAt > newest.createdAt ? receipt : newest, null);
 }
 /* Lo que el cliente pospago debe y puede pagar ahora: en crédito o vencido,
    sin comprobante en revisión. Vienen primero los vencidos. */
@@ -76,13 +89,20 @@ export type PayablePayment = { paymentId: string; transactionId: string; transac
 export const getMyPayablePayments = (clientId?: string) => api<PayablePayment[]>(`/me/payable-payments${forBranch(clientId)}`);
 export const getMyWallet = (clientId?: string) => api<WalletResponse>(`/me/wallet${forBranch(clientId)}`);
 export type MyTransactionFilters = { page?: number; limit?: number; search?: string; from?: string; to?: string; clientId?: string };
-export const getMyTransactions = (filters: MyTransactionFilters = {}) => {
+/* La lista del cliente por pagos, una sola y por fecha. Cada fila es una
+   transferencia con las recargas que cubre, o una recarga suelta (la que
+   espera transferencia, o una anulada): entonces paymentCode es null y el
+   código, si lo tiene, va en la recarga. */
+export type PaymentGroup = { key: string; paymentCode: string | null; date: string; paymentStatus: string | null; totalAmount: number; recharges: TransactionListItem[]; receipt: { id: string; originalName: string } | null; invoices: Array<{ transactionId: string; invoiceNumber: string; documentUrl: string }> };
+export type MyPaymentFilters = MyTransactionFilters & { platform?: RechargePlatform };
+export const getMyPayments = (filters: MyPaymentFilters = {}) => {
   const query = new URLSearchParams({ page: String(filters.page ?? 1), limit: String(filters.limit ?? 20) });
   if (filters.search) query.set("search", filters.search);
+  if (filters.platform) query.set("platform", filters.platform);
   if (filters.from) query.set("from", `${filters.from}T00:00:00.000Z`);
   if (filters.to) query.set("to", `${filters.to}T23:59:59.999Z`);
   if (filters.clientId) query.set("clientId", filters.clientId);
-  return api<PageResponse<TransactionListItem>>(`/me/transactions?${query.toString()}`);
+  return api<PageResponse<PaymentGroup>>(`/me/payments?${query.toString()}`);
 };
 export const getMyTransactionDetail = (transactionId: string) => api<ClientTransactionDetail>(`/me/transactions/${encodeURIComponent(transactionId)}`);
 

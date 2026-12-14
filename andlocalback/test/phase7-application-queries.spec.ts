@@ -1,3 +1,5 @@
+import { GetMyPayments } from "../src/modules/recharges/application/use-cases/get-my-payments";
+import { GetMyPayablePayments } from "../src/modules/recharges/application/use-cases/get-my-payable-payments";
 import { describe, expect, it, vi } from "vitest";
 import { GetAdminTransactionDetail } from "../src/modules/recharges/application/use-cases/get-admin-transaction-detail";
 import { GetMyPautas } from "../src/modules/recharges/application/use-cases/get-my-pautas";
@@ -30,7 +32,7 @@ const pautas = [
 ] as const;
 
 const listItem: TransactionListItemView = {
-  id: "tx1", code: "TX-1", clientId: "c1", clientName: "Cliente", accountId: "a1",
+  id: "tx1", code: "REC-1", paymentCode: "TX-PAGO0001", clientId: "c1", clientName: "Cliente", accountId: "a1",
   accountTypeSnapshot: AccountType.PREPAID, rechargeStatus: TransactionRechargeStatus.COMPLETED,
   paymentStatus: TransactionPaymentStatus.PAID, pautaAmount: 100, totalAmount: 132.25,
   platforms: [AdvertisingPlatform.META], dueDate: null, createdAt: "2026-09-10T00:00:00.000Z",
@@ -48,7 +50,7 @@ const detail: ClientTransactionDetailView = {
     effectiveRechargeDate: "2026-09-10T01:00:00.000Z", completedAt: "2026-09-10T01:00:00.000Z" }],
   payment: { id: "pay1", status: TransactionPaymentStatus.PAID, expectedAmount: 132.25, confirmedAmount: 132.25,
     dueDate: null, confirmedAt: "2026-09-10T00:30:00.000Z", createdAt: "2026-09-10T00:00:00.000Z",
-    receipts: [{ id: "r1", originalName: "receipt.png", mimeType: "image/png", size: 10, url: "/r1",
+    receipts: [{ id: "r1", code: "TX-PAGO0001", originalName: "receipt.png", mimeType: "image/png", size: 10, url: "/r1",
       status: "PROCESSED", createdAt: "2026-09-10T00:00:00.000Z" }] },
   invoice: { id: "i1", invoiceNumber: "F-1", status: InvoiceStatus.ISSUED, issuedAt: "2026-09-10T01:00:00.000Z",
     pautaSubtotal: 100, isdAmount: 5, agencyFeeAmount: 10, vatBaseAmount: 115, vatAmount: 17.25,
@@ -57,7 +59,7 @@ const detail: ClientTransactionDetailView = {
 };
 
 const page: PageResult<TransactionListItemView> = { items: [listItem], page: 1, pageSize: 20, totalItems: 1, totalPages: 1 };
-const adminPage: AdminTransactionPage = { ...page, totals: { pautaAmount: 100, totalAmount: 132.25 } };
+const adminPage: AdminTransactionPage = { ...page, totals: { pautaAmount: 100, totalAmount: 132.25, payments: 0, unpaid: 0 } };
 const adminDetail: AdminTransactionDetailView = { ...detail, clientName: "Cliente", verifications: [] };
 
 function port(overrides: Partial<Phase7QueryPort> = {}): Phase7QueryPort {
@@ -65,6 +67,7 @@ function port(overrides: Partial<Phase7QueryPort> = {}): Phase7QueryPort {
     listPautasByClient: vi.fn().mockResolvedValue(pautas),
     listPayablePaymentsByClients: vi.fn().mockResolvedValue([]),
     listTransactionsByClient: vi.fn().mockResolvedValue(page),
+    listPaymentsByClient: vi.fn().mockResolvedValue({ items: [], page: 1, pageSize: 20, totalItems: 0, totalPages: 0 }),
     findTransactionDetailByClient: vi.fn().mockResolvedValue(detail),
     listTransactions: vi.fn().mockResolvedValue(adminPage),
     findTransactionDetail: vi.fn().mockResolvedValue(adminDetail),
@@ -87,6 +90,29 @@ describe("Fase 7 - consultas de aplicacion", () => {
     expect(result.balanceTotal).toBe(100.3);
     expect(result.pendingTotal).toBe(0.3);
     expect(result.pautas).toHaveLength(3);
+  });
+
+  it("lo que hay por pagar se pide para todas las sucursales elegidas, sin vacías ni repetidas", async () => {
+    const payable = [{ paymentId: "pay1", transactionId: "t1", transactionCode: "REC-1", clientId: "norte", clientName: "Migo Norte", status: TransactionPaymentStatus.IN_CREDIT, expectedAmount: 59.51, dueDate: null, createdAt: "2026-12-10T00:00:00.000Z" }];
+    const repository = port({ listPayablePaymentsByClients: vi.fn().mockResolvedValue(payable) });
+    await expect(new GetMyPayablePayments(repository).execute({ clientIds: [" norte ", "sur", "norte", " "] })).resolves.toEqual(payable);
+    expect(repository.listPayablePaymentsByClients).toHaveBeenCalledWith(["norte", "sur"]);
+  });
+
+  it("sin sucursal no se consulta lo que hay por pagar", async () => {
+    const repository = port();
+    await expect(new GetMyPayablePayments(repository).execute({ clientIds: [] })).rejects.toMatchObject({ code: "CLIENT_REQUIRED", status: 400 });
+    expect(repository.listPayablePaymentsByClients).not.toHaveBeenCalled();
+  });
+
+  it("la lista por pagos normaliza el texto, pasa la plataforma y rechaza rangos al revés", async () => {
+    const repository = port();
+    await new GetMyPayments(repository).execute({ clientIds: [" c1 ", "c1", "c2"], search: "  TX-1 ", platform: AdvertisingPlatform.META, dateFrom: "2026-12-01" });
+    expect(repository.listPaymentsByClient).toHaveBeenCalledWith({
+      clientIds: ["c1", "c2"], page: 1, pageSize: 20, search: "TX-1", platform: "META", dateFrom: new Date("2026-12-01"), dateTo: undefined,
+    });
+    expect(() => new GetMyPayments(repository).execute({ clientIds: ["c1"], dateFrom: "2026-12-10", dateTo: "2026-12-01" })).toThrowError(expect.objectContaining({ code: "INVALID_DATE_RANGE" }));
+    expect(() => new GetMyPayments(repository).execute({ clientIds: [] })).toThrowError(expect.objectContaining({ code: "CLIENT_REQUIRED" }));
   });
 
   it("pagina exclusivamente las transacciones del cliente", async () => {
@@ -156,7 +182,7 @@ describe("Fase 7 - consultas de aplicacion", () => {
   it("admin busca por texto y recibe totales del filtro completo, no de la pagina", async () => {
     const repository = port();
     const result = await new ListAdminTransactions(repository).execute({ search: "  TX-1  ", pageSize: 1 });
-    expect(result.totals).toEqual({ pautaAmount: 100, totalAmount: 132.25 });
+    expect(result.totals).toEqual({ pautaAmount: 100, totalAmount: 132.25, payments: 0, unpaid: 0 });
     expect(repository.listTransactions).toHaveBeenCalledWith(expect.objectContaining({ search: "TX-1" }));
   });
 

@@ -1,3 +1,4 @@
+import { RECHARGE_CODE_PREFIX } from "../../domain/value-objects/codes";
 import { ApplicationError } from "../../../../common/errors/application.error";
 import { TransactionVerificationPolicy } from "../../domain/policies/transaction-verification.policy";
 import { ReceiptAllocationPolicy } from "../../domain/policies/receipt-allocation.policy";
@@ -82,9 +83,11 @@ export class ProcessTransactionReceiptOcr {
       receiptAlreadyConfirmed: duplicates.checksumUsed,
       bankReferenceAlreadyConfirmed: duplicates.transactionCodeUsed,
       similarTransferExists,
-      /* Vale cualquiera de los códigos de las recargas cubiertas o la referencia del cliente. */
+      /* Vale la referencia AND del cliente o el código antiguo (TX-<uuid>) de una
+         recarga cubierta. Los REC- no: el cliente nunca los ve, así que no puede
+         escribirlos en la transferencia. */
       acceptedReferences: [
-        ...context.payments.map((payment) => payment.transaction.code),
+        ...context.payments.map((payment) => payment.transaction.code).filter((code) => !code.startsWith(RECHARGE_CODE_PREFIX)),
         ...(context.clientReference ? [context.clientReference] : []),
       ],
       evaluatedAt,
@@ -141,7 +144,7 @@ export class ProcessTransactionReceiptOcr {
       [VerificationIssue.DUPLICATE_RECEIPT]: "El comprobante podría estar duplicado",
       [VerificationIssue.DUPLICATE_BANK_REFERENCE]: "La referencia bancaria podría estar duplicada",
       [VerificationIssue.POSSIBLE_REPEATED_TRANSFER]: "El cliente ya subió otra transferencia con el mismo monto y fecha",
-      [VerificationIssue.TRANSACTION_CODE_NOT_FOUND]: "El comprobante no menciona la referencia de pago ni el código de la transacción",
+      [VerificationIssue.TRANSACTION_CODE_NOT_FOUND]: "El comprobante no menciona la referencia de pago",
     };
     return issues.map((issue) => labels[issue]).join(". ");
   }

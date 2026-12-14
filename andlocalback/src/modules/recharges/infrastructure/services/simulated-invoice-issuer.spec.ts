@@ -8,6 +8,7 @@ const request: InvoiceAuthorizationRequest = {
   invoiceId: "invoice-1",
   invoiceNumber: "FAC-TX-1",
   transactionCode: "TX-1",
+  paymentCode: "TX-1",
   issuedAt: new Date("2026-10-21T20:00:00.000Z"),
   customer: { name: "Comercializadora Año Ñandú", ruc: "1790012345001", email: "uno@example.test" },
   lines: [{ platform: "META", description: "Recarga publicitaria Meta", amount: money("25.00"), vatBaseAmount: money("28.75"), vatAmount: money("4.31"), totalAmount: money("33.06") }],

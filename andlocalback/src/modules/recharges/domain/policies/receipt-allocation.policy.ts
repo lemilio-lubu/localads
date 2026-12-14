@@ -13,12 +13,15 @@ export type AllocatablePayment = Readonly<{
   status: string;
 }>;
 
-const ACCEPTS_RECEIPT = new Set<string>([
+/* Los estados en que un pago espera una transferencia: nunca tuvo una, o la
+   que tuvo se rechazó. La lista del cliente los pone en «por pagar». */
+export const AWAITING_RECEIPT_STATUSES: readonly TransactionPaymentStatus[] = [
   TransactionPaymentStatus.PENDING,
   TransactionPaymentStatus.IN_CREDIT,
   TransactionPaymentStatus.REJECTED,
   TransactionPaymentStatus.OVERDUE,
-]);
+];
+const ACCEPTS_RECEIPT = new Set<string>(AWAITING_RECEIPT_STATUSES);
 
 /**
  * Qué pagos puede cubrir una misma transferencia. Es el único sitio donde vive

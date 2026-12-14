@@ -23,6 +23,7 @@ const request: InvoiceAuthorizationRequest = {
   invoiceId: "invoice-1",
   invoiceNumber: "FAC-TX-1",
   transactionCode: "TX-1",
+  paymentCode: "TX-1",
   issuedAt: now,
   customer: { name: "Cliente Uno", ruc: "1790012345001", email: "uno@example.test" },
   lines: [{ platform: "META", description: "Recarga Meta", amount: money("25.00"), vatBaseAmount: money("28.75"), vatAmount: money("4.31"), totalAmount: money("33.06") }],
@@ -261,7 +262,7 @@ describe("reintento manual de una factura", () => {
 
 describe("facturas sin autorizar para el admin", () => {
   it("dice en qué está cada una: fallando con su motivo, esperando al SRI o en cola", async () => {
-    const base = { invoiceNumber: "FAC-1", transactionCode: "TX-1", clientName: "Cliente Uno", totalAmount: "33.06", fiscalNumber: null, attempts: 0, nextAttemptAt: null };
+    const base = { invoiceNumber: "FAC-1", paymentCode: "TX-1", clientName: "Cliente Uno", totalAmount: "33.06", fiscalNumber: null, attempts: 0, nextAttemptAt: null };
     const store = { ...persistence({ kind: "NOT_FOUND" }), listUnauthorized: vi.fn(async (): Promise<UnauthorizedInvoice[]> => [
       { ...base, invoiceId: "a", createdAt: new Date(now.getTime() - 26 * 3_600_000), externalReference: null, reason: "Migo 422 UNPROCESSABLE_ENTITY en POST /api/v1/invoices: Se encontraron errores de validación de negocio · [\"Debe seleccionar el término de pago para la forma de pago Cliente Crédito.\"]", attempts: 5, nextAttemptAt: minutesLater(60) },
       { ...base, invoiceId: "b", createdAt: new Date(now.getTime() - 90 * 60_000), externalReference: "4521", fiscalNumber: "001-001-000000677", reason: null },

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PrismaService } from "../src/database/prisma.service";
-import { TransactionDetailStatus, TransactionRechargeStatus } from "../src/modules/recharges/domain/model/domain-status";
+import { TransactionDetailStatus, TransactionPaymentStatus, TransactionRechargeStatus } from "../src/modules/recharges/domain/model/domain-status";
 import { AccountType, AdvertisingPlatform } from "../src/modules/recharges/domain/recharge.types";
 import { PrismaInvoiceAuthorizationRepository } from "../src/modules/recharges/infrastructure/persistence/prisma-invoice-authorization.repository";
 import { createTestDatabase } from "./support/postgres-test-database";
@@ -114,7 +114,7 @@ describe("persistencia de la autorización de facturas", () => {
     await repository.releaseAfterFailure({ invoiceId: "fac-inv-b", reason: "Migo 422: falta el plazo", nextAttemptAt });
 
     const listed = (await repository.listUnauthorized(50)).find((invoice) => invoice.invoiceId === "fac-inv-b");
-    expect(listed).toMatchObject({ reason: "Migo 422: falta el plazo", attempts: 3, nextAttemptAt, clientName: expect.any(String), transactionCode: expect.any(String), totalAmount: expect.stringMatching(/^\d+\.\d{2}$/) });
+    expect(listed).toMatchObject({ reason: "Migo 422: falta el plazo", attempts: 3, nextAttemptAt, clientName: expect.any(String), paymentCode: "TX-FAC-b", totalAmount: expect.stringMatching(/^\d+\.\d{2}$/) });
     expect((await repository.listUnauthorized(50)).map((invoice) => invoice.invoiceId)).not.toContain("fac-inv-a");
 
     expect(await repository.resetAuthorizationRetry("fac-inv-b")).toBe("RESET");
@@ -159,6 +159,55 @@ describe("persistencia de la autorización de facturas", () => {
     await invoice("g");
     expect(await repository.listPendingAuthorization(afterClaims, 10)).toContain("fac-inv-g");
     expect((await repository.claimForAuthorization("fac-inv-g", afterClaims, later)).kind).toBe("CLAIMED");
+  });
+
+  it("«Transacción» es el código del pago subido hasta la emisión; las recargas antiguas, su propio código", async () => {
+    const issuedAt = new Date("2026-12-10T15:00:00.000Z");
+    await prisma.rechargeTransaction.create({ data: {
+      id: "fac-tx-rec", code: "REC-fac-tx-rec", idempotencyKey: "fac-rec", clientId: "fac-client", accountId: "fac-account",
+      accountTypeSnapshot: AccountType.POSTPAID, creditDaysSnapshot: 30, rechargeStatus: TransactionRechargeStatus.COMPLETED,
+      pautaAmount: 25, isdAmount: 1.25, agencyFeeAmount: 2.5, vatBaseAmount: 28.75, vatAmount: 4.31, totalAmount: 33.06, completedAt: issuedAt,
+      invoice: { create: { id: "fac-inv-rec", invoiceNumber: "FAC-REC-fac-tx-rec", status: "ISSUED", issuedAt,
+        pautaSubtotal: 25, isdAmount: 1.25, agencyFeeAmount: 2.5, vatBaseAmount: 28.75, vatAmount: 4.31, totalAmount: 33.06 } },
+      payment: { create: { id: "fac-pay-rec", status: TransactionPaymentStatus.PENDING, expectedAmount: 33.06 } },
+    } });
+    const receipt = async (code: string, createdAt: Date, status = "LOADED") => prisma.paymentReceipt.create({ data: {
+      id: `fac-receipt-${code}`, clientId: "fac-client", code, status, originalName: "t.pdf", mimeType: "application/pdf", size: 1, url: "/t.pdf", checksum: code, createdAt,
+      allocations: { create: { paymentId: "fac-pay-rec", amount: 33.06 } },
+    } });
+    const code = async (invoiceId: string) => (await repository.loadDocumentSource(invoiceId))!.request.paymentCode;
+
+    // Pospago sin pagar al emitirla: sin «Transacción».
+    expect(await code("fac-inv-rec")).toBeNull();
+    // La transferencia que llega después no cambia la factura ya emitida.
+    await receipt("TX-DESPUES1", new Date("2026-12-11T15:00:00.000Z"));
+    expect(await code("fac-inv-rec")).toBeNull();
+    // De las subidas antes de emitirla, la más reciente.
+    await receipt("TX-ANTES001", new Date("2026-12-09T15:00:00.000Z"));
+    await receipt("TX-ANTES002", new Date("2026-12-10T14:00:00.000Z"));
+    expect(await code("fac-inv-rec")).toBe("TX-ANTES002");
+    // Una rechazada no cuenta, aunque sea la más reciente.
+    await receipt("TX-RECHAZO1", new Date("2026-12-10T14:30:00.000Z"), "REJECTED");
+    expect(await code("fac-inv-rec")).toBe("TX-ANTES002");
+    // Una recarga antigua conserva el TX-<uuid> que ya lleva su factura.
+    expect(await code("fac-inv-a")).toBe("TX-FAC-a");
+    // El panel de facturas sin emitir enseña la misma «Transacción» que la factura.
+    const listed = (await repository.listUnauthorized(50)).find((invoice) => invoice.invoiceId === "fac-inv-rec");
+    expect(listed?.paymentCode).toBe("TX-ANTES002");
+  });
+
+  it("una sucursal se factura a la razón social de su empresa, con la sucursal aparte", async () => {
+    await prisma.clientGroup.create({ data: { id: "fac-group", name: "Grupo Factura", legalName: "Comercial Factura S.A." } });
+    await prisma.client.update({ where: { id: "fac-client" }, data: { groupId: "fac-group" } });
+    try {
+      await invoice("z");
+      const claim = await repository.claimForAuthorization("fac-inv-z", now, later);
+      if (claim.kind !== "CLAIMED") throw new Error(`esperaba CLAIMED, llegó ${claim.kind}`);
+      // El RUC es el compartido; el nombre, el del dueño de ese RUC.
+      expect(claim.request.customer).toEqual({ name: "Comercial Factura S.A.", branch: "Cliente Factura", ruc: "1790012345001", email: "factura@example.test", address: null, phone: null });
+    } finally {
+      await prisma.client.update({ where: { id: "fac-client" }, data: { groupId: null } });
+    }
   });
 
   async function invoice(id: string, invoiceNumber = `FAC-TX-FAC-${id}`) {
