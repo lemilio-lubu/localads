@@ -1,0 +1,10 @@
+.options { display: grid; gap: var(--space-1); }
+.option { position: relative; display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: start; gap: var(--space-2); border: 1px solid var(--color-border-strong); border-radius: var(--radius-control); background: var(--color-surface-raised); padding: var(--space-choice-block) var(--space-choice-inline); cursor: pointer; transition: border-color var(--duration-fast) ease, background-color var(--duration-fast) ease; }
+.option input { position: absolute; opacity: 0; pointer-events: none; }
+.radio { width: 22px; height: 22px; margin-top: 1px; border: 2px solid var(--color-border-strong); border-radius: 50%; background: var(--color-surface-raised); }
+.option[data-selected="true"] { border-color: var(--color-brand-border-selected); background: var(--color-brand-surface-soft); box-shadow: var(--focus-ring); }
+.option[data-selected="true"] .radio { border: 7px solid var(--color-brand); }
+.option:has(input:focus-visible) { outline: 3px solid var(--color-brand-outline); outline-offset: 2px; }
+.option:has(input:disabled) { cursor: default; opacity: .7; }
+@media (max-width: 560px) { .option { padding: var(--space-1) var(--space-2); } }
+@media (prefers-reduced-motion: reduce) { .option { transition-duration: 0ms; } }

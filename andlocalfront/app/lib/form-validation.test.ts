@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeRuc, rucKind, validateClientFields, validateRuc, validateTeamEmail, validateTeamName } from "./form-validation";
+import { normalizeRuc, rucKind, validateBillingProfileFields, validateClientFields, validateRuc, validateTeamEmail, validateTeamName } from "./form-validation";
 
 const naturalRuc = "1710034065001";
 const publicRuc = "1760001550001";
@@ -107,5 +107,29 @@ describe("validateClientFields", () => {
 
   it("en prepago no se revisan días ni línea de crédito", () => {
     expect(validateClientFields({ ...valid, accountType: "PREPAGO", creditDays: 0, creditLimit: 0 })).toEqual({});
+  });
+});
+
+describe("datos de facturación de la libreta", () => {
+  const valid = { ruc: "1791122334001", name: "Inversiones Duarte", email: "contabilidad@duarte.ec", address: "", phone: "" };
+
+  it("con RUC, nombre y correo válidos no hay errores; dirección y teléfono son opcionales", () => {
+    expect(validateBillingProfileFields(valid)).toEqual({});
+    expect(validateBillingProfileFields({ ...valid, ruc: "1791-1223-34001", phone: "099-123-4567" })).toEqual({});
+  });
+
+  it("dice qué falta o falla en cada campo", () => {
+    expect(validateBillingProfileFields({ ruc: " ", name: "A", email: "", address: "x".repeat(301), phone: "12345" })).toEqual({
+      ruc: "Escribe el RUC.",
+      name: "Escribe el nombre o la razón social.",
+      email: "Escribe el correo: ahí llega la factura.",
+      address: "La dirección admite como mucho 300 caracteres.",
+      phone: "Escribe un teléfono de 7 a 15 dígitos.",
+    });
+    expect(validateBillingProfileFields({ ...valid, ruc: "179112233400", name: "x".repeat(301), email: "pagos@" })).toEqual({
+      ruc: "El RUC debe tener 13 dígitos; tiene 12.",
+      name: "El nombre admite como mucho 300 caracteres.",
+      email: "El correo no es válido.",
+    });
   });
 });

@@ -1,0 +1,5 @@
+.text { display: grid; min-width: 0; gap: var(--space-half); }
+.name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-half); color: var(--color-text); font-size: var(--font-size-body); line-height: 1.35; }
+.name strong { overflow-wrap: anywhere; }
+.detail { color: var(--color-text-muted); font-size: var(--font-size-caption); line-height: 1.45; overflow-wrap: anywhere; }
+.id { font-family: var(--font-family-mono); }

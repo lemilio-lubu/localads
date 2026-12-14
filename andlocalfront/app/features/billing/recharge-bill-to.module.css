@@ -1,0 +1,5 @@
+.billTo { display: grid; align-self: stretch; gap: var(--space-1); margin-top: var(--space-3); }
+.loading { align-self: stretch; margin: var(--space-3) 0 0; color: var(--color-text-muted); font-size: var(--font-size-caption); }
+.warning { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: var(--space-1); margin: 0; border: 1px solid var(--color-amber-border); border-radius: var(--radius-menu); background: var(--color-amber-surface); padding: var(--space-1) var(--space-2); color: var(--color-amber-text); font-size: var(--font-size-caption); line-height: 1.45; text-align: left; }
+.warning b { color: var(--color-amber-text-strong); }
+.warning svg { margin-top: 1px; }

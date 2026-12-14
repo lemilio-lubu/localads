@@ -86,3 +86,21 @@ export function validateClientFields(input: { name: string; email: string; ruc: 
   if (input.accountType === "POSTPAGO" && (!Number.isFinite(input.creditLimit) || input.creditLimit <= 0 || !Number.isSafeInteger(Math.round(input.creditLimit * 100)) || Math.abs(input.creditLimit * 100 - Math.round(input.creditLimit * 100)) > 1e-7)) errors.creditLimit = "Escribe una línea de crédito mayor que cero, con máximo dos decimales.";
   return errors;
 }
+
+export type BillingProfileField = "ruc" | "name" | "email" | "address" | "phone";
+
+export function validateBillingProfileFields(input: { ruc: string; name: string; email: string; address: string; phone: string }): Partial<Record<BillingProfileField, string>> {
+  const errors: Partial<Record<BillingProfileField, string>> = {};
+  const ruc = normalizeRuc(input.ruc) ? validateRuc(input.ruc) : "Escribe el RUC.";
+  if (ruc) errors.ruc = ruc;
+  const name = input.name.trim().replace(/\s+/g, " ");
+  if (name.length < 2) errors.name = "Escribe el nombre o la razón social.";
+  else if (name.length > 300) errors.name = "El nombre admite como mucho 300 caracteres.";
+  const email = input.email.trim();
+  if (!email) errors.email = "Escribe el correo: ahí llega la factura.";
+  else if (email.length > 120 || !emailPattern.test(email)) errors.email = "El correo no es válido.";
+  if (input.address.trim().length > 300) errors.address = "La dirección admite como mucho 300 caracteres.";
+  const phone = input.phone.replace(/[\s-]/g, "");
+  if (phone && !/^\+?\d{7,15}$/.test(phone)) errors.phone = "Escribe un teléfono de 7 a 15 dígitos.";
+  return errors;
+}

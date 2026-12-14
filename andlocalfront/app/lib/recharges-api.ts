@@ -95,15 +95,16 @@ export const getMyTransactionDetail = (transactionId: string) => api<ClientTrans
 
 /* `idempotencyKey` la pone quien llama, una por intento (ver lib/idempotency):
    así un reintento tras perder la respuesta no crea una segunda recarga. */
-export function createPrepaidTransaction(accountId: string, details: RechargeLineInput[], receipt: File, idempotencyKey: string) {
+export function createPrepaidTransaction(accountId: string, details: RechargeLineInput[], receipt: File, idempotencyKey: string, billingProfileId?: string) {
   const body = new FormData();
   body.append("accountId", accountId);
   body.append("details", JSON.stringify(details.map((detail) => ({ ...detail, amount: detail.amount.toFixed(2) }))));
+  if (billingProfileId) body.append("billingProfileId", billingProfileId);
   body.append("receipt", receipt);
   return api<CreatedTransaction>("/transactions/prepaid", { method: "POST", headers: { "Idempotency-Key": idempotencyKey }, body });
 }
 
-export const createPostpaidTransaction = (accountId: string, details: RechargeLineInput[], idempotencyKey: string) => api<CreatedTransaction>("/transactions/postpaid", { method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey }, body: JSON.stringify({ accountId, details: details.map((detail) => ({ ...detail, amount: detail.amount.toFixed(2) })) }) });
+export const createPostpaidTransaction = (accountId: string, details: RechargeLineInput[], idempotencyKey: string, billingProfileId?: string) => api<CreatedTransaction>("/transactions/postpaid", { method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey }, body: JSON.stringify({ accountId, details: details.map((detail) => ({ ...detail, amount: detail.amount.toFixed(2) })), ...(billingProfileId ? { billingProfileId } : {}) }) });
 
 export const createActivationRequest = (input: { accountId: string; platform: RechargePlatform; requesterName: string; externalAccountId: string; phone: string; firstRechargeAmount: number }) => api<ActivationRequest>("/campaign-activation-requests", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...input, firstRechargeAmount: input.firstRechargeAmount.toFixed(2) }) });
 export const getActivationRequests = (accountId: string) => api<ActivationRequest[]>(`/campaign-activation-requests?accountId=${encodeURIComponent(accountId)}`);

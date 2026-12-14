@@ -1,0 +1,9 @@
+.summary { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); border-radius: var(--radius-control); background: var(--color-surface-raised); padding: var(--space-choice-block) var(--space-3); text-align: left; }
+.icon { display: grid; width: 40px; height: 40px; place-items: center; border-radius: 50%; background: var(--color-brand-surface); color: var(--color-brand); }
+.body { display: grid; min-width: 0; gap: var(--space-half); }
+.body small { color: var(--color-text-muted); font-size: var(--font-size-caption); }
+.summary button { min-height: var(--hit-target); }
+@media (max-width: 480px) {
+  .summary { grid-template-columns: minmax(0, 1fr) auto; padding: var(--space-1) var(--space-2); }
+  .icon { display: none; }
+}

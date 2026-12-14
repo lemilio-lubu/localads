@@ -36,6 +36,13 @@ describe("AccountSettings: el marco de «mi cuenta»", () => {
     expect(screen.getByRole("link", { name: "seguridad" })).toHaveAttribute("href", "/cuenta/seguridad");
     expect(screen.getByRole("link", { name: "seguridad" })).not.toHaveAttribute("aria-current");
     expect(screen.getByRole("link", { name: "avisos" })).toHaveAttribute("href", "/cuenta/avisos");
+    expect(screen.queryByRole("link", { name: "facturación" })).not.toBeInTheDocument();
+  });
+
+  it("solo el cliente ve la pestaña de facturación", async () => {
+    vi.mocked(getCurrentUser).mockReturnValue(authUser({ role: "CLIENT", clientId: "c1" }));
+    render(<AccountSettings><Section /></AccountSettings>);
+    expect(await screen.findByRole("link", { name: "facturación" })).toHaveAttribute("href", "/cuenta/facturacion");
   });
 
   it("mientras resuelve la sesión dice que está cargando y no ofrece volver", () => {

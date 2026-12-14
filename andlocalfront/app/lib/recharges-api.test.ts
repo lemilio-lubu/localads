@@ -91,6 +91,16 @@ describe("recargas y comprobantes", () => {
     expect(form.get("accountId")).toBe("a1");
     expect(JSON.parse(String(form.get("details")))).toEqual([{ pautaId: "p1", platform: "META", amount: "50.00" }, { pautaId: "p2", platform: "TIKTOK", amount: "10.50" }]);
     expect((form.get("receipt") as File).name).toBe("comprobante.pdf");
+    expect(form.has("billingProfileId")).toBe(false);
+  });
+
+  it("las dos recargas llevan a quién se factura cuando el cliente lo eligió", async () => {
+    const api = spyApi(jsonResponse({ id: "t1" }), jsonResponse({ id: "t2" }));
+    await createPrepaidTransaction("a1", lines, new File(["x"], "comprobante.pdf"), "web-3", "own");
+    await createPostpaidTransaction("a1", lines, "web-4", "perfil-1");
+    const [prepaid, postpaid] = api.requests();
+    expect((prepaid!.body as FormData).get("billingProfileId")).toBe("own");
+    expect(JSON.parse(String(postpaid!.body))).toMatchObject({ accountId: "a1", billingProfileId: "perfil-1" });
   });
 
   it("la recarga pospago va en JSON con su clave", async () => {

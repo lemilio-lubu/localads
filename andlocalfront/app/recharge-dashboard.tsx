@@ -23,6 +23,10 @@ import { useBranch, useBranchHref } from "./lib/branch-selection";
 import BranchChooser from "./features/branches/branch-chooser";
 import type { Branch } from "./lib/recharges-api";
 import { platformLogo } from "./lib/platform-logos";
+import RechargeBillTo from "./features/billing/recharge-bill-to";
+import { billingBookLead, sharedBranchCount } from "./features/billing/billing-book-state";
+import { useBillingChoice } from "./lib/use-billing-choice";
+import type { BillingChoice } from "./lib/billing-profiles-api";
 
 const platforms: Array<{ id: RechargePlatform; label: string; icon: string }> = [
   { id: "META", label: "Meta", icon: platformLogo("META", "oscuro") },
@@ -47,6 +51,9 @@ function RechargeForm({ accountType, branch, canChange }: { accountType: Account
   const href = useBranchHref();
   const { clientId, accountId } = branch;
   const isPrepaid = accountType === "prepago";
+  const { branches } = useBranch();
+  const billing = useBillingChoice(clientId);
+  const [sentBilling, setSentBilling] = useState<BillingChoice | null>(null);
   const [paymentAccount, retryPaymentAccount] = usePaymentAccount(isPrepaid, clientId);
   const [pautas, setPautas] = useState<PautaResponse[]>([]);
   const [requests, setRequests] = useState<ActivationRequest[]>([]);
@@ -133,28 +140,31 @@ function RechargeForm({ accountType, branch, canChange }: { accountType: Account
     if (!canSubmit || confirmStep !== "confirm") return;
     setConfirmStep("sending"); setConfirmError("");
     setSubmitting(true);
+    const billingProfileId = billing.choice?.id;
+    setSentBilling(billing.choice);
     const signature = JSON.stringify({
-      accountId, isPrepaid,
+      accountId, isPrepaid, billingProfileId: billingProfileId ?? null,
       lines: lines.map((line) => [line.pautaId, line.platform, line.amount.toFixed(2)]),
       receipt: isPrepaid && receipt ? [receipt.name, receipt.size, receipt.lastModified, receipt.type] : null,
     });
     const idempotencyKey = attemptKeys.keyFor(signature);
     try {
       const transaction = isPrepaid && receipt
-        ? await createPrepaidTransaction(accountId, lines, receipt, idempotencyKey)
-        : await createPostpaidTransaction(accountId, lines, idempotencyKey);
+        ? await createPrepaidTransaction(accountId, lines, receipt, idempotencyKey, billingProfileId)
+        : await createPostpaidTransaction(accountId, lines, idempotencyKey, billingProfileId);
       attemptKeys.settle();
       const pautas = `${transaction.details.length} ${transaction.details.length === 1 ? "pauta" : "pautas"}`;
       setMessage(transaction.receipt?.code
         ? `Pago ${transaction.receipt.code} enviado: recarga de ${pautas}. Estado del pago: ${paymentStatusLabel(transaction.payment.status).toLowerCase()}.`
         : `Recarga de ${pautas} creada. Estado del pago: ${paymentStatusLabel(transaction.payment.status).toLowerCase()}.`);
-      setAmounts({ META: "", GOOGLE: "", TIKTOK: "" }); setAcceptedTerms(false); setReceipt(null);
+      setAmounts({ META: "", GOOGLE: "", TIKTOK: "" }); setAcceptedTerms(false); setReceipt(null); billing.resetToDefault();
       if (fileInput.current) fileInput.current.value = "";
       setConfirmStep("done");
     } catch (reason) {
       // El error se queda en la confirmación, junto al deslizador, para
       // reintentar sin volver a rellenar nada.
       setConfirmError(reason instanceof Error ? reason.message : "No fue posible procesar la recarga");
+      billing.retry();
       setConfirmStep("confirm");
     }
     finally { setSubmitting(false); }
@@ -223,6 +233,7 @@ function RechargeForm({ accountType, branch, canChange }: { accountType: Account
             <Image src="/figma/attachment.svg" alt="" width={36} height={36} /><span>{receipt?.name ?? "adjuntar comprobante"}</span><small className={styles.uploadHint}>JPG, PNG o PDF · hasta 5 MB</small>
           </button>}
 
+          <RechargeBillTo clientId={clientId} billing={billing} postpaid={!isPrepaid} creditOwner={branch.company ? branch.name : null} lead={billingBookLead(branch.company, sharedBranchCount(branches, branch.company), "picker")} disabled={submitting} />
           <Checkbox className={styles.terms} checked={acceptedTerms} onChange={setAcceptedTerms}>He leído términos y condiciones</Checkbox>
           <Button variant="elevated" size="cta" className={styles.submitButton} type="submit" disabled={!canSubmit}>{submitting ? "Procesando…" : "recargar"}</Button>
           {!canSubmit && !submitting && !loading && <p className={styles.submitHint}>{
@@ -236,7 +247,7 @@ function RechargeForm({ accountType, branch, canChange }: { accountType: Account
           {error && <p className={`${styles.formStatus} ${styles.error}`} role="alert">{error} <TextButton size="inherit" tone="inherit" onClick={retry}>reintentar</TextButton></p>}
         </form>
 
-        <RechargeConfirmModal step={confirmStep} lines={lines} prepaid={isPrepaid} destination={paymentAccount.status === "ready" ? paymentDestinationLabel(paymentAccount.data.account) : null} payHref={href(`/${accountType}/pagar`)} branchName={canChange ? branch.name : null} error={confirmError} onConfirm={() => void confirmRecharge()} onClose={() => { setConfirmStep(null); setConfirmError(""); }} />
+        <RechargeConfirmModal step={confirmStep} lines={lines} prepaid={isPrepaid} destination={paymentAccount.status === "ready" ? paymentDestinationLabel(paymentAccount.data.account) : null} payHref={href(`/${accountType}/pagar`)} branchName={canChange ? branch.name : null} billedTo={confirmStep === "confirm" ? billing.choice : sentBilling} error={confirmError} onConfirm={() => void confirmRecharge()} onClose={() => { setConfirmStep(null); setConfirmError(""); setSentBilling(null); }} />
         <ModalShell open={Boolean(activationPlatform)} labelledBy="activation-title" className={`${styles.activationModal} ${activationPlatform ? styles[activationPlatform.toLowerCase()] : ""}`} onClose={closeActivation}>
           {selectedPlatform && <form className={styles.activationPanel} onSubmit={submitActivation} aria-busy={submitting}>
             <header className={styles.activationHeading}>
