@@ -14,6 +14,7 @@ function books(overrides: Partial<BillingBookRepository> = {}) {
   return {
     holderOf: vi.fn(async (clientId: string): Promise<BillingBookHolder | null> => (clientId === "c1" ? holder : null)),
     list: vi.fn(async (_owner: BillingBookOwner) => [stored]),
+    branchEmails: vi.fn(async (_owner: BillingBookOwner, clientIds: readonly string[]) => clientIds.map((id) => ({ branch: `Bogati ${id}`, email: `${id}@bogati.ec` }))),
     create: vi.fn(async (_owner: BillingBookOwner, id: string, data: BillingProfileData, makeDefault: boolean, _limit: number): Promise<BillingProfile> => ({ ...data, id, isDefault: makeDefault })),
     update: vi.fn(async (_owner: BillingBookOwner, id: string, data: BillingProfileData): Promise<BillingProfile | null> => (id === "p1" ? { ...data, id, isDefault: true } : null)),
     archive: vi.fn(async (_owner: BillingBookOwner, id: string) => id === "p1"),
@@ -25,8 +26,15 @@ function books(overrides: Partial<BillingBookRepository> = {}) {
 describe("libreta de facturación: casos de uso", () => {
   it("muestra los datos propios, los otros y cuál es el predeterminado", async () => {
     const repository = books();
-    expect(await new GetBillingBook(repository).execute({ clientId: "c1" })).toEqual({ ownData, profiles: [stored], defaultProfileId: "p1" });
+    expect(await new GetBillingBook(repository).execute({ clientId: "c1" })).toEqual({ ownData, branchEmails: [{ branch: "Bogati c1", email: "c1@bogati.ec" }], profiles: [stored], defaultProfileId: "p1" });
     expect(repository.list).toHaveBeenCalledWith({ groupId: "g1" });
+  });
+
+  it("trae el correo de cada sucursal que el cliente ve, para saber a dónde llega cada factura", async () => {
+    const repository = books();
+    const book = await new GetBillingBook(repository).execute({ clientId: "c1", visibleClientIds: ["c1", "c2"] });
+    expect(repository.branchEmails).toHaveBeenCalledWith({ groupId: "g1" }, ["c1", "c2"]);
+    expect(book.branchEmails).toEqual([{ branch: "Bogati c1", email: "c1@bogati.ec" }, { branch: "Bogati c2", email: "c2@bogati.ec" }]);
   });
 
   it("sin otros predeterminados, se usan los datos propios", async () => {

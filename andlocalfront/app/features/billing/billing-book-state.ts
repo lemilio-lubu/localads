@@ -1,4 +1,5 @@
-import { OWN_BILLING_DATA, type BillingBook, type BillingProfile } from "../../lib/billing-profiles-api";
+import type { BillingDetailRow } from "../../components/molecules/billing-details";
+import { OWN_BILLING_DATA, type BillingBook, type BillingProfile, type BranchBillingEmail } from "../../lib/billing-profiles-api";
 
 export const MAX_BILLING_PROFILES = 20;
 
@@ -32,3 +33,14 @@ export function billingBookLead(company: string | null, branchCount: number, pla
 export const closeSentence = (text: string) => (text.endsWith(".") ? text : `${text}.`);
 
 export const focusOnMount = (element: HTMLElement | null) => element?.focus();
+
+export function ownBillingEmail(fallback: string, branchEmails: readonly BranchBillingEmail[]): string | string[] {
+  const distinct = new Set(branchEmails.map((branch) => branch.email));
+  if (distinct.size <= 1) return branchEmails[0]?.email ?? fallback;
+  return branchEmails.map((branch) => `${branch.branch}: ${branch.email}`);
+}
+
+export function billingDetailRows(choice: { own: boolean; email: string; address: string | null; phone: string | null }, branchEmails: readonly BranchBillingEmail[]): BillingDetailRow[] {
+  const email = choice.own ? ownBillingEmail(choice.email, branchEmails) : choice.email;
+  return [{ label: "correo", value: email }, { label: "dirección", value: choice.address }, { label: "teléfono", value: choice.phone }];
+}

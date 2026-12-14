@@ -37,7 +37,7 @@ describe("libreta de facturación: controlador", () => {
   it("cada operación va a la libreta de la sucursal a la que el cliente tiene acceso", async () => {
     const { useCases, subject } = setup();
     await subject.book(client);
-    expect(useCases.getBook).toHaveBeenCalledWith({ clientId: "c1" });
+    expect(useCases.getBook).toHaveBeenCalledWith({ clientId: "c1", visibleClientIds: ["c1"] });
     await subject.add(client, { ...body, makeDefault: true });
     expect(useCases.add).toHaveBeenCalledWith({ clientId: "c1", profile: body, makeDefault: true });
     await subject.update(client, "p1", body);

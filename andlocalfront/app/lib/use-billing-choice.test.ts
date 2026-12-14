@@ -5,9 +5,9 @@ import { useBillingChoice } from "./use-billing-choice";
 
 vi.mock("./billing-profiles-api", async (original) => ({ ...(await original<typeof import("./billing-profiles-api")>()), getBillingBook: vi.fn() }));
 
-const own = { name: "Bogati S.A.", idNumber: "1790011674001", email: "facturacion@bogati.ec", branch: "Bogati Norte" };
+const own = { name: "Bogati S.A.", idNumber: "1790011674001", email: "facturacion@bogati.ec", address: null, phone: null, branch: "Bogati Norte" };
 const duarte = { id: "p1", ruc: "1791122334001", name: "Inversiones Duarte", email: "contabilidad@duarte.ec", address: null, phone: null, isDefault: false };
-const book = (overrides: Partial<BillingBook> = {}): BillingBook => ({ ownData: own, profiles: [duarte], defaultProfileId: null, ...overrides });
+const book = (overrides: Partial<BillingBook> = {}): BillingBook => ({ ownData: own, branchEmails: [], profiles: [duarte], defaultProfileId: null, ...overrides });
 
 beforeEach(() => vi.resetAllMocks());
 

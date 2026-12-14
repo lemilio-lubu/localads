@@ -23,7 +23,8 @@ export class BillingProfilesController {
 
   @Get()
   async book(@CurrentUser() user: AuthPrincipal, @Query("clientId") clientId?: string) {
-    return this.getBook.execute({ clientId: await this.clientOf(user, clientId) });
+    const accesses = await this.access.accessesOf(user);
+    return this.getBook.execute({ clientId: await this.clientOf(user, clientId), visibleClientIds: accesses.map((access) => access.clientId) });
   }
 
   @Post()

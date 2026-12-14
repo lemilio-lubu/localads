@@ -45,6 +45,11 @@ describe("libreta de facturación en la base de datos", () => {
     expect((await books.holderOf("book-solo"))?.owner).toEqual({ clientId: "book-solo" });
     expect(await books.holderOf("nadie")).toBeNull();
 
+    expect(await books.branchEmails(north, ["book-south", "book-north", "book-solo"])).toEqual([{ branch: "Bogati Norte", email: "norte@bogati.ec" }, { branch: "Bogati Sur", email: "sur@bogati.ec" }]);
+    expect(await books.branchEmails(north, ["book-north"])).toEqual([{ branch: "Bogati Norte", email: "norte@bogati.ec" }]);
+    expect(await books.branchEmails({ clientId: "book-solo" }, ["book-solo", "book-north"])).toEqual([{ branch: "Cliente Solo", email: "solo@example.test" }]);
+    expect(await books.branchEmails({ clientId: "book-solo" }, ["book-north"])).toEqual([]);
+
     await books.create(north, "book-ana", ana, false, 20);
     expect((await books.list(north)).map((profile) => profile.id)).toEqual(["book-ana"]);
     expect(await books.list({ clientId: "book-solo" })).toEqual([]);

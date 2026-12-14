@@ -4,7 +4,9 @@ import { Plus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Button from "../../components/atoms/button";
 import TextButton from "../../components/atoms/text-button";
+import RevealButton from "../../components/atoms/reveal-button";
 import BillingChoiceText from "../../components/molecules/billing-choice-text";
+import BillingDetails from "../../components/molecules/billing-details";
 import FormError from "../../components/molecules/form-error";
 import LoadError from "../../components/molecules/load-error";
 import BillingProfileForm, { type BillingProfileValues } from "../../components/organisms/billing-profile-form";
@@ -12,7 +14,7 @@ import { useAccountUser } from "../../lib/account-user";
 import { addBillingProfile, archiveBillingProfile, billingChoices, getBillingBook, setDefaultBillingProfile, updateBillingProfile, type BillingBook as Book, type BillingChoice } from "../../lib/billing-profiles-api";
 import { getMyBranches } from "../../lib/recharges-api";
 import section from "../account/section.module.css";
-import { billingBookLead, focusOnMount, MAX_BILLING_PROFILES, sharedBranchCount, withDefault, withoutProfile, withProfile } from "./billing-book-state";
+import { billingBookLead, billingDetailRows, focusOnMount, MAX_BILLING_PROFILES, sharedBranchCount, withDefault, withoutProfile, withProfile } from "./billing-book-state";
 import styles from "./billing-book.module.css";
 
 type Loaded = { clientId: string; book: Book; lead: string; branchCount: number };
@@ -33,6 +35,12 @@ function ClientBillingBook() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const returnFocus = useRef<string | null>(null);
+  const [shown, setShown] = useState<ReadonlySet<string>>(new Set());
+  const toggle = (id: string) => setShown((current) => {
+    const next = new Set(current);
+    if (!next.delete(id)) next.add(id);
+    return next;
+  });
   const [settled, setSettled] = useState(0);
 
   useEffect(() => {
@@ -117,11 +125,17 @@ function ClientBillingBook() {
           <h3 className={styles.formTitle} tabIndex={-1} ref={focusOnMount}>Editar {choice.name}</h3>
           <BillingProfileForm initial={profile} submitLabel="guardar cambios" submitting={busy} error={error} onSubmit={save(choice.id)} onCancel={() => open(null)} />
         </li>;
+        const expanded = shown.has(choice.id);
+        const detailsId = `billing-details-${choice.id}`;
         return <li key={choice.id} className={styles.entry}>
-          <div className={styles.entryText}>
-            <BillingChoiceText choice={choice} showDefault showOther={false} showEmail={!choice.own || loaded.branchCount === 1} />
-            {choice.own && <p className={styles.ownNote}>{loaded.branchCount > 1 ? "Cada sucursal recibe la factura en su propio correo. " : ""}¿Cambiaron? Pídeselo a tu gestor.</p>}
+          <div className={styles.entryHead}>
+            <BillingChoiceText choice={choice} showDefault showOther={false} showEmail={false} />
+            <RevealButton expanded={expanded} controls={detailsId} label={`${expanded ? "ocultar" : "ver"} los datos de ${choice.name}`} onClick={() => toggle(choice.id)} />
           </div>
+          {expanded && <div className={styles.entryDetails}>
+            <BillingDetails id={detailsId} rows={billingDetailRows(choice, book.branchEmails)} />
+            {choice.own && <p className={styles.ownNote}>¿Cambiaron? Pídeselo a tu gestor.</p>}
+          </div>}
           {editing?.kind === "archive" && editing.id === choice.id
             ? <div className={styles.confirm} role="group" aria-label={`Archivar ${choice.name}`}>
                 <p>¿Archivar estos datos? Las facturas ya pedidas no cambian.</p>

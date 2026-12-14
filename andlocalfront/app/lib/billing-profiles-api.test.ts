@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { jsonResponse, spyApi } from "../../test/fixtures-lib";
 import { addBillingProfile, archiveBillingProfile, billingChoices, defaultBillingChoice, getBillingBook, setDefaultBillingProfile, updateBillingProfile, type BillingBook } from "./billing-profiles-api";
 
-const profile = { id: "p1", ruc: "1791122334001", name: "Inversiones Duarte", email: "contabilidad@duarte.ec", address: null, phone: null, isDefault: true };
-const book: BillingBook = { ownData: { name: "Bogati S.A.", idNumber: "1790011674001", email: "facturacion@bogati.ec", branch: "Bogati Norte" }, profiles: [profile], defaultProfileId: "p1" };
+const profile = { id: "p1", ruc: "1791122334001", name: "Inversiones Duarte", email: "contabilidad@duarte.ec", address: "Av. Amazonas N35-17", phone: "0991234567", isDefault: true };
+const book: BillingBook = { ownData: { name: "Bogati S.A.", idNumber: "1790011674001", email: "facturacion@bogati.ec", address: null, phone: null, branch: "Bogati Norte" }, branchEmails: [], profiles: [profile], defaultProfileId: "p1" };
 const input = { ruc: "1791122334001", name: "Inversiones Duarte", email: "contabilidad@duarte.ec" };
 
 describe("libreta de datos de facturación", () => {
@@ -33,8 +33,8 @@ describe("libreta de datos de facturación", () => {
 
   it("las opciones empiezan por tus datos y marcan la que se usa siempre", () => {
     expect(billingChoices(book)).toEqual([
-      { id: "own", name: "Bogati S.A.", ruc: "1790011674001", email: "facturacion@bogati.ec", own: true, isDefault: false },
-      { id: "p1", name: "Inversiones Duarte", ruc: "1791122334001", email: "contabilidad@duarte.ec", own: false, isDefault: true },
+      { id: "own", name: "Bogati S.A.", ruc: "1790011674001", email: "facturacion@bogati.ec", address: null, phone: null, own: true, isDefault: false },
+      { id: "p1", name: "Inversiones Duarte", ruc: "1791122334001", email: "contabilidad@duarte.ec", address: "Av. Amazonas N35-17", phone: "0991234567", own: false, isDefault: true },
     ]);
     expect(defaultBillingChoice(book)).toBe("p1");
     expect(defaultBillingChoice({ ...book, defaultProfileId: null })).toBe("own");

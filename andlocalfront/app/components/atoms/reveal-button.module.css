@@ -1,0 +1,5 @@
+.button { display: inline-grid; place-items: center; width: var(--hit-target); height: var(--hit-target); flex: none; border: 0; border-radius: var(--radius-pill); background: none; color: var(--color-text-muted); cursor: pointer; }
+.button[aria-expanded="true"] { background: var(--color-brand-surface-soft); color: var(--color-brand); }
+.button:focus-visible { outline: 3px solid var(--color-brand-outline); outline-offset: 2px; }
+.button:disabled { cursor: default; opacity: .6; }
+@media (hover: hover) and (pointer: fine) { .button:not(:disabled):hover { background: var(--color-brand-surface-soft); color: var(--color-brand); } }

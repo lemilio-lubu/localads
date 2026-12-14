@@ -3,7 +3,7 @@ import { ApplicationError } from "../../../common/errors/application.error";
 import { Prisma } from "../../../database/prisma-client";
 import { PrismaService } from "../../../database/prisma.service";
 import { billingHolderSelect, currentBillingRecipient } from "../../recharges/infrastructure/persistence/billing-snapshot";
-import { BillingBookHolder, BillingBookRepository } from "../application/ports/billing-book.repository";
+import { BillingBookHolder, BillingBookRepository, BranchBillingEmail } from "../application/ports/billing-book.repository";
 import { BillingBookOwner, BillingProfile, BillingProfileData, billingBookOwner } from "../domain/billing-profile";
 
 const profileSelect = {
@@ -65,6 +65,14 @@ export class PrismaBillingBookRepository implements BillingBookRepository {
   async list(owner: BillingBookOwner): Promise<BillingProfile[]> {
     const records = await this.prisma.billingProfile.findMany({ where: { ...owner, archivedAt: null }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: profileSelect });
     return records.map(toProfile);
+  }
+
+  async branchEmails(owner: BillingBookOwner, clientIds: readonly string[]): Promise<BranchBillingEmail[]> {
+    const groupId = owner.groupId ?? null;
+    const visible = groupId ? clientIds : clientIds.filter((id) => id === owner.clientId);
+    if (!visible.length) return [];
+    const branches = await this.prisma.client.findMany({ where: { id: { in: [...visible] }, groupId }, orderBy: [{ name: "asc" }, { id: "asc" }], select: { name: true, email: true } });
+    return branches.map((branch) => ({ branch: branch.name, email: branch.email }));
   }
 
   async create(owner: BillingBookOwner, id: string, data: BillingProfileData, makeDefault: boolean, limit: number): Promise<BillingProfile> {

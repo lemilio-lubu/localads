@@ -35,12 +35,33 @@ describe("BillingBook: Mi cuenta › facturación", () => {
     const own = entry(/Bogati S\.A\./);
     expect(own).toHaveTextContent("tus datos");
     expect(own).toHaveTextContent("siempre");
-    expect(own).toHaveTextContent("Cada sucursal recibe la factura en su propio correo. ¿Cambiaron? Pídeselo a tu gestor.");
-    expect(own).not.toHaveTextContent("facturacion@bogati.ec");
-    expect(within(own).queryByRole("button")).not.toBeInTheDocument();
+    expect(own).not.toHaveTextContent("Pídeselo a tu gestor");
+    const eye = within(own).getByRole("button", { name: "ver los datos de Bogati S.A." });
+    expect(eye).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(eye);
+    expect(within(own).getByRole("button", { name: "ocultar los datos de Bogati S.A." })).toHaveAttribute("aria-expanded", "true");
+    expect(own).toHaveTextContent("correofacturacion@bogati.ec");
+    expect(own).toHaveTextContent("direcciónAv. 6 de Diciembre N34-120, Quito");
+    expect(own).toHaveTextContent("teléfonosin registrar");
+    expect(own).toHaveTextContent("¿Cambiaron? Pídeselo a tu gestor.");
+    expect(within(own).queryByRole("button", { name: /editar|archivar|usar siempre/ })).not.toBeInTheDocument();
+    await userEvent.click(within(own).getByRole("button", { name: "ocultar los datos de Bogati S.A." }));
+    expect(own).not.toHaveTextContent("Av. 6 de Diciembre");
     const other = entry(/Inversiones Duarte/);
     expect(other).not.toHaveTextContent("otros datos");
+    await userEvent.click(within(other).getByRole("button", { name: "ver los datos de Inversiones Duarte" }));
+    expect(screen.getByRole("button", { name: "ver los datos de Bogati S.A." })).toBeInTheDocument();
+    expect(other).toHaveTextContent(`correo${duarte.email}`);
     expect(within(other).getByRole("button", { name: "usar siempre Inversiones Duarte" })).toBeInTheDocument();
+  });
+
+  it("si alguna sucursal tiene otro correo, muestra a cuál llega la factura de cada una", async () => {
+    vi.mocked(getBillingBook).mockResolvedValue(billingBook({ branchEmails: [{ branch: "Bogati Norte", email: "norte@bogati.ec" }, { branch: "Bogati Sur", email: "sur@bogati.ec" }] }));
+    renderBook();
+    await userEvent.click(await screen.findByRole("button", { name: "ver los datos de Bogati S.A." }));
+    const own = entry(/Bogati S\.A\./);
+    expect(within(own).getByText("Bogati Norte: norte@bogati.ec")).toBeInTheDocument();
+    expect(within(own).getByText("Bogati Sur: sur@bogati.ec")).toBeInTheDocument();
   });
 
   it("solo con tus datos ofrece añadir; un cliente sin empresa no habla de sucursales", async () => {
@@ -49,8 +70,8 @@ describe("BillingBook: Mi cuenta › facturación", () => {
     renderBook();
     expect(await screen.findByText("Los que usas siempre llegan elegidos en cada recarga.")).toBeInTheDocument();
     expect(screen.getAllByRole("listitem")).toHaveLength(1);
-    expect(entry(/Bogati S\.A\./)).toHaveTextContent("facturacion@bogati.ec");
-    expect(entry(/Bogati S\.A\./)).not.toHaveTextContent("Cada sucursal");
+    await userEvent.click(screen.getByRole("button", { name: "ver los datos de Bogati S.A." }));
+    expect(entry(/Bogati S\.A\./)).toHaveTextContent("correofacturacion@bogati.ec");
     expect(screen.getByRole("button", { name: "añadir datos de facturación" })).toBeInTheDocument();
   });
 
@@ -126,6 +147,18 @@ describe("BillingBook: Mi cuenta › facturación", () => {
     expect(screen.getByRole("heading", { name: "Datos de facturación" })).toHaveFocus();
     expect(screen.queryByText("Inversiones Duarte")).not.toBeInTheDocument();
     expect(within(entry(/Bogati S\.A\./)).getByText("siempre")).toBeInTheDocument();
+  });
+
+  it("tras archivar unos datos, los demás siguen pudiendo editarse y archivarse", async () => {
+    const andes = { ...duarte, id: "p2", ruc: "1792233445001", name: "Andes Trading", email: "pagos@andes.ec", isDefault: true };
+    vi.mocked(getBillingBook).mockResolvedValue(billingBook({ defaultProfileId: "p2", profiles: [duarte, andes] }));
+    vi.mocked(archiveBillingProfile).mockResolvedValue(null);
+    renderBook();
+    await userEvent.click(await screen.findByRole("button", { name: "archivar Inversiones Duarte" }));
+    await userEvent.click(within(screen.getByRole("group")).getByRole("button", { name: "archivar" }));
+    await screen.findByText("Archivaste Inversiones Duarte. Las facturas ya pedidas no cambian.");
+    expect(screen.getByRole("button", { name: "archivar Andes Trading" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "editar Andes Trading" })).toBeEnabled();
   });
 
   it("usar siempre cambia la predeterminada; si falla lo dice", async () => {
