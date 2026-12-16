@@ -11,6 +11,7 @@ import { presentPrepaidTransaction } from "../src/modules/recharges/application/
 import { Pauta } from "../src/modules/recharges/domain/entities/pauta";
 import { MonetaryAmount } from "../src/modules/recharges/domain/value-objects/monetary-amount";
 import { PautaStatus, TransactionPaymentStatus, TransactionRechargeStatus } from "../src/modules/recharges/domain/model/domain-status";
+import { paymentCodes } from "./support/payment-codes";
 import {
   AccountStatus,
   AccountType,
@@ -94,6 +95,7 @@ function setup(context = activeContext()) {
     persistence,
     { process: async () => { receiptCalls += 1; return storedReceipt; } },
     { generate: () => generated.shift() ?? "unexpected-id" },
+    paymentCodes("TX-PREPAGO1"),
   );
   return { persistence, useCase, receiptCalls: () => receiptCalls };
 }
@@ -116,7 +118,8 @@ describe("RequestPrepaidTransaction", () => {
     const result = await useCase.execute(command);
 
     expect(result.id).toBe("transaction-1");
-    expect(result.code).toBe("TX-transaction-1");
+    expect(result.code).toBe("REC-transaction-1");
+    expect(result.receipt.code).toBe("TX-PREPAGO1");
     expect(result.status).toBe(TransactionRechargeStatus.UNDER_REVIEW);
     expect(result.details).toHaveLength(3);
     expect(result.totals).toMatchObject({
@@ -137,6 +140,17 @@ describe("RequestPrepaidTransaction", () => {
     expect(receiptCalls()).toBe(1);
     expect(persistence.saved?.transaction.details).toHaveLength(3);
     expect(persistence.saved?.payment.expectedAmount.toSafeNumber()).toBe(1322.5);
+    expect(persistence.saved?.billingProfileId).toBeNull();
+  });
+
+  it("pasa a la persistencia los datos de facturación elegidos; vacíos se rechazan antes de guardar el archivo", async () => {
+    const { useCase, persistence, receiptCalls } = setup();
+    await useCase.execute({ ...command, billingProfileId: "profile-1" });
+    expect(persistence.saved?.billingProfileId).toBe("profile-1");
+    persistence.saved = null;
+    await expect(useCase.execute({ ...command, idempotencyKey: "otra-clave", billingProfileId: " " })).rejects.toMatchObject({ code: "BILLING_PROFILE_REQUIRED" });
+    expect(persistence.saved).toBeNull();
+    expect(receiptCalls()).toBe(1);
   });
 
   it("devuelve la transaccion existente despues de resolver el owner y antes de almacenar el archivo", async () => {

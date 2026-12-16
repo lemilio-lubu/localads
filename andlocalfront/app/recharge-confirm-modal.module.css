@@ -46,3 +46,6 @@
 
 .destination { margin: 0; color: var(--color-text-muted); font-size: var(--font-size-body-sm); line-height: 1.4; }
 .destination strong { color: var(--color-text); }
+
+.branch { margin: 0 0 var(--space-2); color: var(--color-text-muted); font-size: var(--font-size-body); line-height: 1.4; }
+.branch strong { color: var(--color-text); font-weight: var(--font-weight-bold); }

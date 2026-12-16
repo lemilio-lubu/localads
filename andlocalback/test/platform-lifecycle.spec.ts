@@ -138,10 +138,10 @@ describe("ciclo de plataformas y recargas en stop", () => {
     await prisma.transactionDetail.update({ where: { id: detail.id }, data: { status: "COMPLETED" } });
     await setPlatforms(client.id, []);
     expect((await queries.findTransactionDetail(transaction.id))!.details.find((d) => d.id === detail.id)!.pausedAt).toBeNull();
-    const own = await queries.findTransactionDetailByClient({ clientId: client.id, transactionId: transaction.id });
+    const own = await queries.findTransactionDetailByClient({ clientIds: [client.id], transactionId: transaction.id });
     expect(own!.details.filter((d) => d.pausedAt)).toHaveLength(1);
-    expect((await queries.listTransactionsByClient({ clientId: client.id, page: 1, pageSize: 10 })).items[0].pausedDetails).toBe(1);
-    expect(await queries.findTransactionDetailByClient({ clientId: "another-client", transactionId: transaction.id })).toBeNull();
+    expect((await queries.listTransactionsByClient({ clientIds: [client.id], page: 1, pageSize: 10 })).items[0].pausedDetails).toBe(1);
+    expect(await queries.findTransactionDetailByClient({ clientIds: ["another-client"], transactionId: transaction.id })).toBeNull();
   });
 
   it("rechaza reanudación si el pago prepago no está confirmado", async () => {

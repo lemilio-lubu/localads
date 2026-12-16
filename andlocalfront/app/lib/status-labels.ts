@@ -57,12 +57,12 @@ const verificationIssueLabels: Labels = {
   BAJA_CONFIANZA: "La confianza del OCR es baja",
   FALLO_OCR: "No se pudo procesar el comprobante",
   BANCO_NO_IDENTIFICADO: "No se identificó el banco",
-  REFERENCIA_BANCARIA_NO_IDENTIFICADA: "No se identificó la referencia bancaria",
+  REFERENCIA_BANCARIA_NO_IDENTIFICADA: "No se leyó el N.º del banco",
   FECHA_FUERA_DE_RANGO: "La fecha está fuera del rango esperado",
   COMPROBANTE_DUPLICADO: "El comprobante ya fue utilizado",
-  REFERENCIA_BANCARIA_DUPLICADA: "La referencia bancaria ya fue utilizada",
+  REFERENCIA_BANCARIA_DUPLICADA: "El N.º del banco ya fue usado",
   POSIBLE_TRANSFERENCIA_REPETIDA: "Puede estar repetida: el cliente ya subió otra transferencia con el mismo monto y fecha",
-  CODIGO_TRANSACCION_NO_ENCONTRADO: "El comprobante no menciona la referencia de pago ni el código de la transacción",
+  CODIGO_TRANSACCION_NO_ENCONTRADO: "No menciona la referencia AND",
 };
 
 export const rechargeStatusLabel = (value: string | null | undefined) => translate(value, rechargeLabels, "Sin estado");

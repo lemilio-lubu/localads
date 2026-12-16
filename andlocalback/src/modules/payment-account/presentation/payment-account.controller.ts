@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Put, Query, UseFilters } from "@nestjs/common";
 import { CurrentUser, Roles } from "../../auth/auth.decorators";
 import { AuthPrincipal } from "../../auth/auth.types";
+import { ClientAccessPolicy } from "../../auth/client-access.policy";
 import { ApplicationErrorFilter } from "../../recharges/presentation/application-error.filter";
 import { GetPaymentAccount } from "../application/use-cases/get-payment-account";
 import { ListPaymentAccountHistory } from "../application/use-cases/list-payment-account-history";
@@ -14,14 +15,14 @@ export class PaymentAccountController {
     private readonly getAccount: GetPaymentAccount,
     private readonly updateAccount: UpdatePaymentAccount,
     private readonly listHistory: ListPaymentAccountHistory,
+    private readonly access: ClientAccessPolicy,
   ) {}
 
-  /* Cliente, gestor y admin: el cliente la necesita para pagar y el equipo para
-     orientarlo. La referencia solo se resuelve para el cliente del token. */
   @Get("payment-account")
   @Roles("CLIENT", "GESTOR", "ADMIN")
-  get(@CurrentUser() user: AuthPrincipal) {
-    return this.getAccount.execute({ clientId: user.role === "CLIENT" ? user.clientId : null });
+  async get(@CurrentUser() user: AuthPrincipal, @Query("clientId") clientId?: string) {
+    if (user.role !== "CLIENT") return this.getAccount.execute({ clientId: null });
+    return this.getAccount.execute({ clientId: (await this.access.branch(user, clientId)).clientId });
   }
 
   @Put("admin/payment-account")

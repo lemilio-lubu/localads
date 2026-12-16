@@ -63,7 +63,7 @@ describe("Fase 16 - RUC en el caso de uso", () => {
   const view = { id: "c1", name: "Cliente", email: "c@example.test", ruc: "1712345675001", account: { type: AccountType.PREPAID, creditDays: 0, platforms: [AdvertisingPlatform.META] } } as AdminClientView;
   const repository = (overrides: Partial<ClientAdminRepository> = {}): ClientAdminRepository => ({
     create: vi.fn().mockResolvedValue(view), list: vi.fn(), findById: vi.fn().mockResolvedValue(view), findDetail: vi.fn(), update: vi.fn().mockResolvedValue(view),
-    deactivate: vi.fn(), assignManager: vi.fn(), findLoginUsername: vi.fn(), resetPassword: vi.fn(), ...overrides,
+    deactivate: vi.fn(), assignManager: vi.fn(), findLoginUsername: vi.fn(), resetPassword: vi.fn(), companyOf: vi.fn().mockResolvedValue(null), ...overrides,
   });
   const issuer = () => ({ prepare: vi.fn().mockResolvedValue({ username: "c", temporaryPassword: "Abcd2345Wxyz", passwordHash: "h" }), issue: vi.fn() });
   const profile = { name: "Cliente", email: "c@example.test", accountType: AccountType.PREPAID, platforms: [AdvertisingPlatform.META], creditDays: 0 };
@@ -128,6 +128,18 @@ describe("Fase 16 - RUC contra la base", () => {
     await expect(clients.create(profile(ruc), credentials(), null)).rejects.toMatchObject({ code: "CLIENT_RUC_EXISTS", status: 409 });
     const other = await clients.create(profile(validRuc()), credentials(), null);
     await expect(clients.update(other.id, { ruc })).rejects.toMatchObject({ code: "CLIENT_RUC_EXISTS", status: 409 });
+  });
+
+  it("editar un cliente conservando su RUC y su correo no choca consigo mismo", async () => {
+    const input = profile(validRuc());
+    const created = await clients.create(input, credentials(), null);
+    await expect(clients.update(created.id, { ruc: input.ruc, email: input.email, name: "Renombrado" })).resolves.toMatchObject({ ruc: input.ruc, name: "Renombrado" });
+  });
+
+  it("un correo ya usado choca aunque llegue en mayúsculas", async () => {
+    const input = profile(validRuc());
+    await clients.create(input, credentials(), null);
+    await expect(clients.create({ ...profile(validRuc()), email: input.email.toUpperCase() }, credentials(), null)).rejects.toMatchObject({ code: "CLIENT_EMAIL_EXISTS", status: 409 });
   });
 
   it("al cambiar el correo, el usuario de acceso lo sigue; si ya es de otro, responde USERNAME_TAKEN", async () => {

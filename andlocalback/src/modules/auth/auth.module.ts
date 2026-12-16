@@ -1,3 +1,4 @@
+import { ClientAccessPolicy } from "./client-access.policy";
 import { Module } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
 import { AccessTokenService } from "./access-token.service";
@@ -17,5 +18,5 @@ import { AuditModule } from "../../common/audit/audit.module";
 /* Orden de los guards: autenticar, limitar solicitudes (ya con el usuario
    conocido), comprobar rol y, por ultimo, bloquear a quien arrastra una
    clave temporal sin cambiar. */
-@Module({ imports: [AuditModule, StorageModule, ThrottlerModule.forRoot(rateLimitOptions())], controllers: [AuthController, SecureFilesController], providers: [AccessTokenService, PasswordService, AuthService, CredentialsService, MfaSecretCipher, SessionStateService, { provide: APP_GUARD, useClass: JwtAuthGuard }, { provide: APP_GUARD, useClass: RateLimitGuard }, { provide: APP_GUARD, useClass: RolesGuard }, { provide: APP_GUARD, useClass: TemporaryPasswordGuard }], exports: [AccessTokenService, PasswordService, CredentialsService, SessionStateService] })
+@Module({ imports: [AuditModule, StorageModule, ThrottlerModule.forRoot(rateLimitOptions())], controllers: [AuthController, SecureFilesController], providers: [ClientAccessPolicy, AccessTokenService, PasswordService, AuthService, CredentialsService, MfaSecretCipher, SessionStateService, { provide: APP_GUARD, useClass: JwtAuthGuard }, { provide: APP_GUARD, useClass: RateLimitGuard }, { provide: APP_GUARD, useClass: RolesGuard }, { provide: APP_GUARD, useClass: TemporaryPasswordGuard }], exports: [ClientAccessPolicy, AccessTokenService, PasswordService, CredentialsService, SessionStateService] })
 export class AuthModule {}

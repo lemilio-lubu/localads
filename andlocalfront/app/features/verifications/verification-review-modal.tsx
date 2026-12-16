@@ -1,13 +1,14 @@
 "use client";
 
 import Image from "next/image";
-import { Check, ExternalLink, RotateCw, ShieldAlert, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Check, Download, ExternalLink, RotateCw, ShieldAlert, X } from "lucide-react";
+import { useEffect, useId, useState } from "react";
 import StatusPill from "../../components/atoms/status-pill";
 import ModalShell from "../../components/organisms/modal-shell";
 import { authenticatedFetch, openAuthenticatedFile } from "../../lib/auth-api";
-import { coveredLabel, type AdminVerification, type PendingVerification, type VerificationStatus } from "../../lib/admin-recharges-api";
-import { formatAmount, formatDateTime, formatDay } from "../../lib/format";
+import { coveredBranches, coveredLabel, downloadTeamPaymentDocuments, type AdminVerification, type PendingVerification, type VerificationStatus } from "../../lib/admin-recharges-api";
+import { pendingDownloadLabel, usePendingDownload } from "../payments/use-pending-download";
+import { formatAmount, formatCalendarDay, formatDateTime, formatDay } from "../../lib/format";
 import { paymentDestinationLabel } from "../payments/payment-account-panel";
 import { usePaymentAccount } from "../../lib/use-payment-account";
 import { resolveApiAssetUrl } from "../../lib/recharges-api";
@@ -17,6 +18,7 @@ import styles from "./verification-review-modal.module.css";
 import { TextArea } from "../../components/atoms/text-field";
 import Button from "../../components/atoms/button";
 import TextButton from "../../components/atoms/text-button";
+import CopyCode from "../../components/molecules/copy-code";
 
 export type VerificationSelection = { item: PendingVerification; detail: AdminVerification };
 
@@ -63,8 +65,10 @@ function ReviewContent({ selected, destination, busy, error, onApprove, onReject
     let objectUrl = "";
     authenticatedFetch(resolveApiAssetUrl(selected.item.receiptContentUrl)).then(async (response) => {
       if (!response.ok) throw new Error("No fue posible cargar el comprobante");
-      objectUrl = URL.createObjectURL(await response.blob());
-      if (active) setPreviewUrl(objectUrl);
+      const blob = await response.blob();
+      if (!active) return;
+      objectUrl = URL.createObjectURL(blob);
+      setPreviewUrl(objectUrl);
     }).catch((cause: unknown) => {
       if (active) setPreviewError(cause instanceof Error ? cause.message : "No fue posible mostrar el comprobante");
     }).finally(() => { if (active) setPreviewLoading(false); });
@@ -112,7 +116,7 @@ function ReviewContent({ selected, destination, busy, error, onApprove, onReject
             sola recarga se queda como siempre, con sus dos filas. */}
         {payments.length > 1 && <div className={styles.reconciliation} aria-label="Conciliación de la transferencia">
           <ul>{payments.map((payment) => <li key={payment.paymentId}>
-            <span><span className={styles.paymentCode}>{payment.transactionCode}</span>{payment.dueDate && <small>vence {formatDay(payment.dueDate)}</small>}</span>
+            <span><strong className={styles.paymentCode}>{coveredBranches(payments) > 1 ? payment.clientName : "Recarga"}</strong>{payment.dueDate && <small>vence {formatDay(payment.dueDate)}</small>}</span>
             <span>{formatAmount(payment.expectedAmount)}</span>
           </li>)}</ul>
           <dl>
@@ -126,12 +130,14 @@ function ReviewContent({ selected, destination, busy, error, onApprove, onReject
             <div><dt>Valor esperado</dt><dd>{formatAmount(selected.detail.expectedAmount)}</dd></div>
             <div><dt>Valor detectado</dt><dd data-match={selected.detail.amountMatches}>{selected.detail.detectedAmount == null ? "No detectado" : formatAmount(selected.detail.detectedAmount)}</dd></div>
           </>}
+          <div><dt>Código del pago</dt><dd><CopyCode code={selected.detail.code} contained /></dd></div>
           <div><dt>Banco</dt><dd>{selected.detail.ocr?.bank ?? "No identificado"}</dd></div>
           <div><dt>Cuenta de cobro</dt><dd>{destination}</dd></div>
-          <div><dt>Código bancario</dt><dd>{selected.detail.ocr?.transactionCode ?? "No identificado"}</dd></div>
-          <div><dt>Fecha detectada</dt><dd>{selected.detail.ocr?.detectedDate ?? "No detectada"}</dd></div>
+          <div><dt>N.º del banco</dt><dd>{selected.detail.ocr?.transactionCode ?? "No identificado"}</dd></div>
+          <div><dt>Fecha detectada</dt><dd>{selected.detail.ocr?.detectedDate ? formatCalendarDay(selected.detail.ocr.detectedDate) : "No detectada"}</dd></div>
           <div><dt>Confianza OCR</dt><dd>{selected.detail.ocr?.confidence == null ? "—" : `${Math.round(selected.detail.ocr.confidence)}%`}</dd></div>
         </dl>
+        {invoicedStatuses.includes(selected.detail.status) && <PaymentDocumentsDownload receiptId={selected.detail.receipt.id} paymentCode={selected.detail.code} />}
         {selected.detail.decisionAudit && <div className={styles.audit}>
           <small>decisión registrada</small>
           <strong>{selected.detail.decisionAudit.decision === "APPROVE" ? "Aprobada" : selected.detail.decisionAudit.decision === "REVIEW" ? "En revisión" : "Rechazada"} por {selected.detail.decisionAudit.administratorUserId}</strong>
@@ -162,4 +168,18 @@ function ReviewContent({ selected, destination, busy, error, onApprove, onReject
       </section>
     </div>
   </>;
+}
+
+const invoicedStatuses: readonly VerificationStatus[] = ["APROBADA", "VERIFICADA_AUTOMATICAMENTE"];
+
+function PaymentDocumentsDownload({ receiptId, paymentCode }: { receiptId: string; paymentCode: string }) {
+  const { state, start } = usePendingDownload(() => downloadTeamPaymentDocuments(receiptId, paymentCode));
+  const errorId = useId();
+  return <div className={styles.documents}>
+    <TextButton size="body-sm" underline="hover" aria-disabled={state.status === "preparing"} aria-describedby={state.status === "error" ? errorId : undefined} onClick={() => void start()}>
+      <Download size={15} aria-hidden="true" /><span aria-live="polite">{pendingDownloadLabel(state, "descargar facturas del pago (.zip)")}</span>
+    </TextButton>
+    <small>facturas emitidas + resumen del pago</small>
+    {state.status === "error" && <p id={errorId} role="alert" className={state.retryable ? styles.documentsError : styles.documentsNotice}>{state.message}</p>}
+  </div>;
 }

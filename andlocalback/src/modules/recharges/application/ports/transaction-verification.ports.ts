@@ -10,6 +10,7 @@ export type TransactionReceiptSnapshot = Readonly<{
   id: string;
   /* El cliente dueño de la transferencia. */
   clientId: string;
+  code: string;
   originalName: string;
   mimeType: string;
   size: number;
@@ -55,6 +56,7 @@ export type CoveredPayment = Readonly<{
   transaction: Readonly<{
     id: string;
     code: string;
+    clientId: string;
     accountId: string;
     accountTypeSnapshot: AccountType;
     status: TransactionRechargeStatus;
@@ -171,6 +173,7 @@ export interface TransactionVerificationPersistencePort {
 export type PaymentForReceipt = Readonly<{
   id: string;
   clientId: string;
+  groupId: string | null;
   accountType: AccountType;
   status: string;
   version: number;
@@ -186,9 +189,12 @@ export interface PaymentReceiptPersistencePort {
    */
   saveUploadedReceipt(input: Readonly<{
     clientId: string;
+    clientIds: readonly string[];
+    groupId: string | null;
     payments: readonly Readonly<{ id: string; expectedVersion: number }>[];
     receipt: Readonly<{
       id: string;
+      code: string;
       originalName: string;
       mimeType: string;
       size: number;

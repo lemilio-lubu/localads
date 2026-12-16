@@ -15,6 +15,7 @@ export class ApplicationErrorFilter implements ExceptionFilter {
         statusCode: error.status,
         code: error.code,
         message: error.message,
+        ...(error.details && { details: error.details }),
       });
       return;
     }

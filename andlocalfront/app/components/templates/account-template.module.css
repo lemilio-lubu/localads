@@ -6,6 +6,23 @@
 .wideWorkspace { grid-template-columns: var(--layout-wide-sidebar) minmax(0, var(--layout-wide-content)); gap: var(--layout-wide-gutter); }
 .content { width: 100%; min-width: 0; }
 
+@media (min-width: 881px) {
+  .pageShell { padding-top: 0; overflow-x: clip; }
+  .header { position: sticky; z-index: 40; top: 0; height: calc(var(--layout-page-top) + var(--layout-header-height) + var(--space-2)); padding-block: var(--layout-page-top) var(--space-2); }
+  .workspace { margin-top: calc(var(--layout-section-gap) - var(--space-2)); }
+  .workspace :focus:not([aria-modal] *) { scroll-margin-top: calc(var(--layout-page-top) + var(--layout-header-height) + var(--space-4)); }
+  .header::before, .header::after { position: absolute; z-index: -1; right: calc(50% - 50vw); left: calc(50% - 50vw); pointer-events: none; content: ""; }
+  .header::before { top: 0; bottom: 0; background: rgb(255 255 255 / 98%); backdrop-filter: blur(16px) saturate(1.4); -webkit-backdrop-filter: blur(16px) saturate(1.4); }
+  .header::after { top: 100%; height: var(--space-3); background: linear-gradient(rgb(255 255 255 / 98%), rgb(255 255 255 / 0%)); }
+  @supports (animation-timeline: scroll()) {
+    .header::after { animation: header-fade linear both; animation-range: 0 var(--space-3); animation-timeline: scroll(root); }
+  }
+}
+@keyframes header-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 /* El perfil acompaña a la navegación, igual que en el panel de administración:
    ambos son controles globales del portal. La columna se ancla para que el
    perfil quede siempre alcanzable sin depender del alto del contenido. */
@@ -33,6 +50,7 @@
   /* La cabecera deja libre a la derecha el sitio del avatar (48 + 16 de
      aire): sin ese hueco, el botón de instalar la app quedaba debajo. */
   .header { padding-right: calc(var(--space-6) + var(--space-2)); }
+  .header { height: auto; min-height: var(--layout-header-height); flex-wrap: wrap; }
   .navFooter { position: absolute; top: var(--space-4); right: var(--space-3); display: flex; height: var(--layout-header-height); align-items: center; margin-top: 0; border-top: 0; padding-top: 0; }
   /* Arriba de la página el menú no puede subir: abre hacia abajo. */
   .pageShell .navFooter [role="menu"] { top: calc(100% + var(--space-1)); right: 0; bottom: auto; left: auto; transform-origin: top right; }
@@ -48,6 +66,9 @@
 @media (max-width: 480px) {
   .pageShell { padding-inline: var(--space-2); }
   .navFooter { right: var(--space-2); }
-  .header { height: auto; min-height: var(--layout-header-height); flex-wrap: wrap; }
 }
 .headerActions { display: flex; flex: none; align-items: center; gap: var(--space-1); }
+
+@media (max-width: 480px) {
+  .headerActions { flex: 1 1 100%; min-width: 0; margin-right: calc(-1 * (var(--space-6) + var(--space-2))); }
+}

@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { planNotifications, RecipientContext, subjectOf } from "./notification-catalog";
+import { planNotifications, RecipientContext, subjectOf, titleWithBranch } from "./notification-catalog";
 
 const withManager: RecipientContext = {
+  clientId: "client-1",
   clientName: "Migo Prepago",
-  clientUsers: [{ userId: "user-client", accountType: "PREPAGO" }],
+  clientUsers: [{ userId: "user-client", accountType: "PREPAGO", branches: 1 }],
   managerId: "user-gestor",
   adminIds: ["user-admin-1", "user-admin-2"],
 };
@@ -24,7 +25,7 @@ describe("catálogo de avisos por rol", () => {
   });
 
   it("el cliente recibe sus avisos con el enlace de su tipo de cuenta", () => {
-    const flex: RecipientContext = { ...withManager, clientUsers: [{ userId: "user-flex", accountType: "POSTPAGO" }] };
+    const flex: RecipientContext = { ...withManager, clientUsers: [{ userId: "user-flex", accountType: "POSTPAGO", branches: 1 }] };
     expect(planNotifications({ type: "invoice.authorized", invoiceId: "i-1", transactionId: "tx-1" }, withManager)[0]?.linkPath).toBe("/prepago/facturas");
     expect(planNotifications({ type: "invoice.authorized", invoiceId: "i-1", transactionId: "tx-1" }, flex)[0]?.linkPath).toBe("/flex/facturas");
   });
@@ -55,7 +56,7 @@ describe("catálogo de avisos por rol", () => {
   });
 
   describe("pagos por transferencia", () => {
-    const flex: RecipientContext = { ...withManager, clientName: "Todo Ecuador", clientUsers: [{ userId: "user-flex", accountType: "POSTPAGO" }] };
+    const flex: RecipientContext = { ...withManager, clientName: "Todo Ecuador", clientUsers: [{ userId: "user-flex", accountType: "POSTPAGO", branches: 1 }] };
 
     it("una transferencia de varias recargas pospago da un solo aviso con cuántas cubre", () => {
       const approved = planNotifications({ type: "payment.approved", clientId: "c-1", verificationId: "v-1", paymentCount: 2, accountType: "POSTPAGO", actorUserId: "user-admin-1" }, flex);
@@ -109,7 +110,7 @@ describe("catálogo de avisos por rol", () => {
   });
 
   it("los avisos de seguridad van al dueño de la cuenta, aunque lo haya hecho él", () => {
-    const nobody: RecipientContext = { clientName: "", clientUsers: [], managerId: null, adminIds: [] };
+    const nobody: RecipientContext = { clientId: null, clientName: "", clientUsers: [], managerId: null, adminIds: [] };
     for (const type of ["security.password_changed", "security.login_email_changed", "security.mfa_enabled", "security.mfa_disabled", "security.sessions_revoked"] as const) {
       const planned = planNotifications({ type, userId: "user-gestor" }, nobody);
       expect(planned).toEqual([expect.objectContaining({ recipientUserId: "user-gestor", linkPath: "/cambiar-contrasena", entityType: "user" })]);
@@ -121,5 +122,28 @@ describe("catálogo de avisos por rol", () => {
     expect(recipients(planned)).toEqual(["user-admin-1", "user-admin-2"]);
     expect(planned[0]).toMatchObject({ linkPath: null, body: expect.stringContaining("240 de 300") });
     expect(recipients(planNotifications({ type: "email.delivery_failing", day: "2026-11-25", failed: 12 }, withManager))).toEqual(["user-admin-1", "user-admin-2"]);
+  });
+  describe("multicuenta: quien entra a varias sucursales", () => {
+    const branch: RecipientContext = { ...withManager, clientId: "migo-sur", clientName: "Migo Sur", clientUsers: [{ userId: "user-empresa", accountType: "POSTPAGO", branches: 3 }, { userId: "user-local", accountType: "POSTPAGO", branches: 1 }] };
+    const planned = planNotifications({ type: "payment.due_soon", paymentId: "p-1", transactionId: "tx-1", daysLeft: 2 }, branch);
+    const of = (userId: string) => planned.find((item) => item.recipientUserId === userId);
+
+    it("abre el aviso ya filtrado en su sucursal y la nombra", () => {
+      expect(of("user-empresa")).toMatchObject({ linkPath: "/flex/facturas?sucursal=migo-sur", clientId: "migo-sur", branchName: "Migo Sur" });
+    });
+
+    it("a quien entra a una sola no le cambia nada", () => {
+      expect(of("user-local")).toMatchObject({ linkPath: "/flex/facturas", clientId: "migo-sur", branchName: null });
+    });
+
+    it("los avisos al equipo no llevan sucursal: el texto ya nombra al cliente", () => {
+      const staff = planNotifications({ type: "payment.overdue", paymentId: "p-1", transactionId: "tx-1" }, branch).find((item) => item.recipientUserId === "user-gestor");
+      expect(staff).toMatchObject({ clientId: null, branchName: null, body: expect.stringContaining("Migo Sur") });
+    });
+
+    it("en el correo y el push la sucursal va delante del título", () => {
+      expect(titleWithBranch({ title: "Tu pago vence en 2 días", branchName: "Migo Sur" })).toBe("Migo Sur · Tu pago vence en 2 días");
+      expect(titleWithBranch({ title: "Tu pago vence en 2 días", branchName: null })).toBe("Tu pago vence en 2 días");
+    });
   });
 });

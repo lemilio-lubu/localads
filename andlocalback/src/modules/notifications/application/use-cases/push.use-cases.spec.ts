@@ -10,7 +10,7 @@ const now = new Date("2026-11-24T12:00:00.000Z");
 const endpoint = "https://fcm.googleapis.com/fcm/send/abc";
 
 const notification = (overrides: Partial<CreatedNotification> = {}): CreatedNotification => ({
-  id: "n-1", recipientUserId: "user-1", type: "payment.approved", title: "Tu pago fue aprobado", body: "Estamos procesando tu recarga.", linkPath: "/prepago/facturas", dedupeKey: "outbox:evt-1", ...overrides,
+  id: "n-1", recipientUserId: "user-1", type: "payment.approved", title: "Tu pago fue aprobado", body: "Estamos procesando tu recarga.", linkPath: "/prepago/facturas", branchName: null, dedupeKey: "outbox:evt-1", ...overrides,
 });
 const subscription = (overrides: Partial<StoredPushSubscription> = {}): StoredPushSubscription => ({ id: "s-1", userId: "user-1", endpoint, p256dh: "key", auth: "auth", ...overrides });
 

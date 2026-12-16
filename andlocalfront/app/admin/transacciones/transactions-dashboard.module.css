@@ -24,6 +24,7 @@
 .overview > div + div { border-left: 1px solid var(--color-border); }
 .overview small { color: var(--color-text-muted); font-size: var(--font-size-micro); text-transform: lowercase; }
 .overview strong { margin-top: var(--space-half); font-size: var(--font-size-card-title); font-variant-numeric: tabular-nums; }
+.overviewNote { margin-top: var(--space-half); color: var(--color-text-muted); font-size: var(--font-size-micro); }
 .listMeta { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-1); color: var(--color-text-muted); font-size: var(--font-size-caption); }
 .listMeta span:last-child { color: var(--color-text-muted); }
 /* Lista plana, como Clientes: la fila no se dibuja en reposo y lo que agrupa
@@ -36,7 +37,7 @@
 /* Alineadas arriba, no centradas: las celdas no miden lo mismo (la de cliente
    lleva una línea más) y centrarlas desalineaba las etiquetas, que es lo que
    hace legible una rejilla. Las piezas sin etiqueta sí se centran. */
-.row { composes: row from "../../components/atoms/list-row.module.css"; grid-template-columns: minmax(150px, 1.1fr) 150px minmax(160px, 1fr) minmax(calc(var(--space-20) + var(--space-half)), max-content) minmax(180px, 1fr) 104px 116px; }
+.row { composes: row from "../../components/atoms/list-row.module.css"; grid-template-columns: minmax(150px, 1.1fr) 150px minmax(160px, 1fr) calc(var(--space-20) + var(--space-2)) minmax(180px, 1fr) 104px 116px; }
 .cell { composes: cell from "../../components/atoms/list-row.module.css"; }
 .clientName { color: var(--color-text); font-size: var(--font-size-body); }
 /* La etiqueta carga el tipo de cuenta con su icono y su color: ahorra la línea
@@ -45,6 +46,12 @@
 .codeCell strong { display: inline-flex; align-items: center; gap: var(--space-half); }
 .codeCell[data-account="POSTPAGO"] strong { color: var(--color-accent-teal); }
 .codeCell[data-account="PREPAGO"] strong { color: var(--color-brand); }
+.unpaidCode { color: var(--color-text-muted); font-size: var(--font-size-body-sm); }
+.paymentScope { composes: hitArea from "../../design-system/hit-area.module.css"; justify-self: start; width: fit-content; border: 0; background: transparent; padding: 0; color: var(--color-text); font: inherit; font-size: var(--font-size-body-sm); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.paymentScope:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; border-radius: var(--radius-small); }
+.paymentFilter { margin: 0 0 var(--space-2); color: var(--color-text-muted); font-size: var(--font-size-body-sm); }
+.paymentFilter span { color: var(--color-text); font-family: var(--font-family-mono); overflow-wrap: anywhere; }
+.paymentFilterClear { composes: hitArea from "../../design-system/hit-area.module.css"; border: 0; background: transparent; padding: 0; color: var(--color-brand); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .amount { color: var(--color-brand); font-size: var(--font-size-body); font-weight: var(--font-weight-bold); font-variant-numeric: tabular-nums; }
 .totalDue { color: var(--color-text); font-size: var(--font-size-body-sm); font-weight: var(--font-weight-bold); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .statuses { display: flex; flex-wrap: wrap; gap: var(--space-half); }
@@ -85,7 +92,7 @@
 @media (min-width: 1181px) and (max-width: 1520px) {
   /* UX-05: importes y fecha miden su contenido y no se parten; cliente y
      código, texto libre con `title`, son los que ceden. */
-  .row { grid-template-columns: minmax(var(--space-10), 1.1fr) max-content minmax(var(--space-10), 1fr) minmax(var(--space-12), max-content) minmax(var(--space-12), 1fr) minmax(var(--space-10), .7fr) max-content; }
+  .row { grid-template-columns: minmax(var(--space-10), 1.1fr) var(--space-12) minmax(var(--space-10), 1fr) calc(var(--space-15) + var(--space-2)) minmax(var(--space-12), 1fr) minmax(var(--space-10), .7fr) calc(var(--space-10) + var(--space-1)); }
 }
 @media (max-width: 1180px) { .toolbar { grid-template-columns: 1fr; } .filters { flex-wrap: wrap; } .row { grid-template-columns: repeat(3, minmax(0, 1fr)); } .platforms, .detailsButton { align-self: end; } }
 @media (max-width: 760px) { .overview { align-items: stretch; } .overview > div { min-width: 0; flex: 1; padding-inline: var(--space-2); } .row { grid-template-columns: repeat(2, minmax(0, 1fr)); border-radius: var(--radius-control); } }

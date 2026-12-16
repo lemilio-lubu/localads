@@ -1,0 +1,25 @@
+.state { margin-top: var(--space-3); }
+.book { display: grid; gap: var(--space-1); margin: var(--space-3) 0 0; padding: 0; list-style: none; }
+.entry { display: grid; gap: var(--space-1); border: 1px solid var(--color-border-strong); border-radius: var(--radius-control); padding: var(--space-choice-block) var(--space-choice-inline); }
+.entryHead { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--space-1); margin-right: calc(-1 * var(--space-1)); }
+.entryDetails { display: grid; gap: var(--space-1); }
+.ownNote { margin: 0; color: var(--color-text-muted); font-size: var(--font-size-caption); }
+.actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.actions:empty { display: none; }
+.actions button { min-height: var(--hit-target); }
+.danger { color: var(--color-danger); }
+.confirm { display: grid; justify-items: start; gap: var(--space-1); }
+.confirm p { margin: 0; color: var(--color-text); font-size: var(--font-size-caption); line-height: 1.45; }
+.confirm > div { display: flex; gap: var(--space-1); }
+.editing, .adding { display: grid; gap: var(--space-2); border: 1px solid var(--color-brand-border-selected); border-radius: var(--radius-control); background: var(--color-brand-surface-soft); padding: var(--space-3); }
+.adding { margin-top: var(--space-1); }
+.formTitle { margin: 0; color: var(--color-text); font-size: var(--font-size-body); font-weight: var(--font-weight-bold); }
+.add { display: flex; align-items: center; gap: var(--space-1); width: 100%; min-height: var(--space-7); margin-top: var(--space-1); border: 1px dashed var(--color-border-strong); border-radius: var(--radius-control); background: none; padding: var(--space-2) var(--space-choice-inline); color: var(--color-brand); font: inherit; font-weight: var(--font-weight-bold); text-align: left; cursor: pointer; }
+.add:focus-visible { outline: 3px solid var(--color-brand-outline); outline-offset: 2px; }
+.add:disabled { cursor: default; opacity: .6; }
+.message { margin-top: var(--space-2); }
+@media (hover: hover) and (pointer: fine) { .add:not(:disabled):hover { background: var(--color-brand-surface-soft); } }
+@media (max-width: 560px) {
+  .entry { padding: var(--space-1) var(--space-2); }
+  .editing, .adding { padding: var(--space-2); }
+}

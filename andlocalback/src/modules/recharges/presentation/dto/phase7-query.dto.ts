@@ -4,7 +4,7 @@ import {
   TransactionPaymentStatus,
   TransactionRechargeStatus,
 } from "../../domain/model/domain-status";
-import { AccountType, VerificationStatus } from "../../domain/recharge.types";
+import { AccountType, AdvertisingPlatform, VerificationStatus } from "../../domain/recharge.types";
 
 export enum VerificationScopeDto { ALL = "ALL", REVIEW = "REVIEW", APPROVED = "APPROVED", REJECTED = "REJECTED" }
 
@@ -47,12 +47,37 @@ export class TransactionFiltersQueryDto extends PaginationQueryDto {
 /* El cliente filtra su propio historial. No lleva clientId: la identidad sale
    del token, nunca de la query. */
 export class MyTransactionsQueryDto extends TransactionFiltersQueryDto {
+  @IsOptional() @IsString() @MaxLength(128) clientId?: string;
+
   @IsOptional()
   @Transform(trimmedOptionalString)
   @IsString()
   @MinLength(1)
   @MaxLength(128)
   search?: string;
+}
+
+export class MyPaymentsQueryDto extends PaginationQueryDto {
+  @IsOptional() @IsString() @MaxLength(128) clientId?: string;
+
+  @IsOptional()
+  @Transform(trimmedOptionalString)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(128)
+  search?: string;
+
+  @IsOptional()
+  @IsEnum(AdvertisingPlatform)
+  platform?: AdvertisingPlatform;
+
+  @IsOptional()
+  @IsDateString({ strict: true })
+  from?: string;
+
+  @IsOptional()
+  @IsDateString({ strict: true })
+  to?: string;
 }
 
 export class AdminTransactionsQueryDto extends TransactionFiltersQueryDto {

@@ -49,9 +49,25 @@ model AuthUser {
   pushSubscriptions       PushSubscription[]
   notificationPreferences NotificationPreference[]
   avatar                  UserAvatar?
+  memberships             ClientMembership[]
 
   @@index([clientId])
   @@index([role, status])
+}
+
+model ClientMembership {
+  id          String    @id @default(cuid())
+  userId      String
+  clientId    String
+  status      String    @default("ACTIVE")
+  grantedById String?
+  createdAt   DateTime  @default(now())
+  revokedAt   DateTime?
+  user        AuthUser  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  client      Client    @relation(fields: [clientId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, clientId])
+  @@index([clientId, status])
 }
 
 /// Foto o logo del usuario, ya recortada y reducida (unos 10 KB). Va aparte
@@ -88,10 +104,9 @@ model Client {
   id                   String                      @id
   platformsVersion     Int                         @default(0)
   name                 String
-  email                String                      @unique
+  email                String
   // RUC del SRI, normalizado a 13 digitos. Nullable solo por la columna: el
-  // dominio lo exige al crear y no deja vaciarlo al editar.
-  ruc                  String?                     @unique
+  ruc                  String?
   // Referencia estable que el cliente pone en el concepto de sus transferencias
   // (AND-3F9A1C7B). No es unica a proposito: solo sirve para reconocer el pago,
   // y una coincidencia improbable no debe poder tumbar un alta ni un despliegue.
@@ -112,8 +127,26 @@ model Client {
   activationRequests   CampaignActivationRequest[]
   rechargeTransactions RechargeTransaction[]
   paymentReceipts      PaymentReceipt[]
+  memberships          ClientMembership[]
+  billingProfiles      BillingProfile[]
+  groupId              String?
+  group                ClientGroup?                @relation(fields: [groupId], references: [id])
 
   @@index([managerId, status])
+  @@index([groupId])
+  @@index([email])
+  @@index([ruc])
+}
+
+model ClientGroup {
+  id        String   @id
+  name      String
+  legalName String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  clients   Client[]
+  receipts  PaymentReceipt[]
+  billingProfiles BillingProfile[]
 }
 
 model Account {
@@ -183,6 +216,15 @@ model RechargeTransaction {
   accountId             String
   accountTypeSnapshot   String
   creditDaysSnapshot    Int?
+  billingName           String?
+  billingIdType         String?
+  billingId             String?
+  billingEmail          String?
+  billingAddress        String?
+  billingPhone          String?
+  billingBranch         String?
+  billingProfileId      String?
+  billingProfile        BillingProfile? @relation(fields: [billingProfileId], references: [id], onDelete: Restrict)
   rechargeStatus        String                    @default("REQUESTED")
   isdRateSnapshot       Decimal                   @default(0.05)
   agencyFeeRateSnapshot Decimal                   @default(0.10)
@@ -277,8 +319,9 @@ model Payment {
 /// la verificación. Cubre uno o varios pagos a través de sus asignaciones.
 model PaymentReceipt {
   id                String                     @id @default(cuid())
-  // Dueño de la transferencia: todos los pagos que cubre son suyos.
   clientId          String
+  groupId           String?
+  code              String                     @unique
   originalName      String
   mimeType          String
   size              Int
@@ -289,12 +332,14 @@ model PaymentReceipt {
   createdAt         DateTime                   @default(now())
   updatedAt         DateTime                   @updatedAt
   client            Client                     @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  group             ClientGroup?               @relation(fields: [groupId], references: [id], onDelete: Restrict)
   allocations       PaymentReceiptAllocation[]
   ocrResult         OcrResult?
   verification      TransactionVerification?
   confirmedEvidence ConfirmedPaymentEvidence?
 
   @@index([clientId, createdAt])
+  @@index([groupId])
   @@index([checksum])
 }
 
@@ -550,6 +595,8 @@ model Notification {
   entityType      String?
   entityId        String?
   dedupeKey       String
+  clientId        String?
+  branchName      String?
   readAt          DateTime?
   createdAt       DateTime  @default(now())
   // Cuándo salió por push a algún dispositivo del usuario (null: no salió).
@@ -605,4 +652,25 @@ model NotificationPreference {
   updatedAt DateTime @updatedAt
 
   @@id([userId, type])
+}
+
+model BillingProfile {
+  id           String                @id
+  clientId     String?
+  groupId      String?
+  ruc          String
+  name         String
+  email        String
+  address      String?
+  phone        String?
+  isDefault    Boolean               @default(false)
+  archivedAt   DateTime?
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+  client       Client?               @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  group        ClientGroup?          @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  transactions RechargeTransaction[]
+
+  @@index([clientId])
+  @@index([groupId])
 }

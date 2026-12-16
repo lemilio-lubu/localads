@@ -14,6 +14,7 @@ import { AccountType, AdvertisingPlatform } from "../src/modules/recharges/domai
 import { validRuc } from "./ruc-fixture";
 import { createTestDatabase } from "./support/postgres-test-database";
 import { testPrismaClient } from "./support/prisma-client";
+import { paymentCodes, testPaymentCode } from "./support/payment-codes";
 
 const profile = (email: string) => ({ name: "Cliente", email, ruc: validRuc(), accountType: AccountType.PREPAID, platforms: [AdvertisingPlatform.META], creditDays: 0 });
 const issuer = () => ({ prepare: vi.fn().mockResolvedValue({ username: `u-${randomUUID()}`, temporaryPassword: "Abcd2345Wxyz", passwordHash: "scrypt$s$h" }), issue: vi.fn() });
@@ -29,6 +30,7 @@ describe("Fase 13 - alcance del gestor, en memoria", () => {
     assignManager: vi.fn().mockResolvedValue(view),
     findLoginUsername: vi.fn().mockResolvedValue("cliente"),
     resetPassword: vi.fn().mockResolvedValue(true),
+    companyOf: vi.fn().mockResolvedValue(null),
     ...overrides,
   });
 
@@ -110,7 +112,7 @@ describe("Fase 13 - alcance del gestor contra la base", () => {
       } });
       if (clientId === own.id) mineTransaction = transaction.id;
       const payment = await prisma.payment.create({ data: { transactionId: transaction.id, status: "PENDING", expectedAmount: 132.25 } });
-      const receipt = await prisma.paymentReceipt.create({ data: { clientId, allocations: { create: { paymentId: payment.id, amount: 132.25 } }, originalName: "r.png", mimeType: "image/png", size: 10, url: `/receipts/${randomUUID()}`, checksum: randomUUID(), status: "PROCESSED" } });
+      const receipt = await prisma.paymentReceipt.create({ data: { code: testPaymentCode(), clientId, allocations: { create: { paymentId: payment.id, amount: 132.25 } }, originalName: "r.png", mimeType: "image/png", size: 10, url: `/receipts/${randomUUID()}`, checksum: randomUUID(), status: "PROCESSED" } });
       await prisma.transactionVerification.create({ data: { receiptId: receipt.id, status: "UNDER_REVIEW", expectedAmount: 132.25, issues: "[]" } });
       await prisma.campaignActivationRequest.create({ data: { clientId, platform: "GOOGLE", status: "PENDING", requesterName: "Quien sea", phone: "0999", externalAccountId: randomUUID(), firstRechargeAmount: 50, activeRequestKey: randomUUID() } });
     }

@@ -2,7 +2,7 @@
    un canal (push hoy, correo en la fase 3) es una copia de cortesía: si
    falla, el aviso sigue en la campana. */
 
-export type CreatedNotification = Readonly<{ id: string; recipientUserId: string; type: string; title: string; body: string; linkPath: string | null; dedupeKey: string }>;
+export type CreatedNotification = Readonly<{ id: string; recipientUserId: string; type: string; title: string; body: string; linkPath: string | null; branchName: string | null; dedupeKey: string }>;
 
 export type ChannelResult = Readonly<{ sent: number; failed: number }>;
 

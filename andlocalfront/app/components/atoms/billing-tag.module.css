@@ -1,0 +1,4 @@
+.tag { display: inline-block; border-radius: var(--radius-pill); padding: 1px var(--space-1); font-family: var(--font-family-sans); font-size: var(--font-size-micro); font-weight: var(--font-weight-bold); letter-spacing: .04em; line-height: 1.6; text-transform: uppercase; vertical-align: 1px; white-space: nowrap; }
+.tag[data-kind="own"] { background: var(--color-brand-surface); color: var(--color-brand); }
+.tag[data-kind="other"] { background: var(--color-teal-surface); color: var(--color-teal-text); }
+.tag[data-kind="default"] { background: var(--color-surface-muted); color: var(--color-text-muted); }

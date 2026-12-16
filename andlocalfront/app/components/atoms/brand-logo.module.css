@@ -1,4 +1,5 @@
 .logo { display: flex; width: 244px; height: 56px; align-items: center; }
+.logo[data-edition="empresa"] { flex: none; width: max-content; }
 .brandMark { display: flex; align-items: center; gap: 4px; }
 .brandMark img { display: block; object-fit: fill; }
 .brandMark img:first-child { width: 71px; height: 39px; }
@@ -16,4 +17,8 @@
 
 @media (max-width: 880px) {
   .logo { transform: scale(.78); transform-origin: left center; }
+  .logo[data-edition="empresa"] { transform: none; zoom: .78; }
+}
+@media (max-width: 360px) {
+  .logo[data-edition="empresa"] { zoom: .68; }
 }

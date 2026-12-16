@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { isPaymentCodeCollision, paymentCodeTaken } from "./payment-code-collision";
 import { Prisma } from "../../../../database/prisma-client";
 import { PrismaService } from "../../../../database/prisma.service";
 import { assertRechargePlatforms } from "./platform-lifecycle";
@@ -21,6 +22,7 @@ import {
   TransactionRechargeStatus,
 } from "../../domain/model/domain-status";
 import { MonetaryAmount } from "../../domain/value-objects/monetary-amount";
+import { freezeBillingRecipient } from "./billing-snapshot";
 
 const prepaidTransactionInclude = {
   details: { orderBy: { createdAt: "asc" as const } },
@@ -82,12 +84,13 @@ export class PrismaMultiRechargeRepository implements MultiRechargePersistencePo
   }
 
   async savePrepaid(record: PrepaidTransactionRecord): Promise<PrepaidTransactionView> {
-    const { transaction, payment, receipt } = record;
+    const { transaction, payment, receipt, receiptCode } = record;
     try {
       const saved = await this.prisma.$transaction(async (database) => {
         const replay = await database.rechargeTransaction.findUnique({ where: { clientId_idempotencyKey: { clientId: transaction.clientId, idempotencyKey: transaction.idempotencyKey } }, include: prepaidTransactionInclude });
         if (replay) return replay;
         await assertRechargePlatforms(database, transaction.clientId, transaction.accountId, transaction.details.map((detail) => detail.pautaSnapshot.pautaId));
+        const billing = await freezeBillingRecipient(database, transaction.clientId, record.billingProfileId);
         return database.rechargeTransaction.create({
         data: {
           id: transaction.id,
@@ -97,6 +100,7 @@ export class PrismaMultiRechargeRepository implements MultiRechargePersistencePo
           accountId: transaction.accountId,
           accountTypeSnapshot: transaction.accountTypeSnapshot,
           creditDaysSnapshot: null,
+          ...billing,
           rechargeStatus: transaction.status,
           isdRateSnapshot: new Prisma.Decimal("0.05"),
           agencyFeeRateSnapshot: new Prisma.Decimal("0.10"),
@@ -142,6 +146,7 @@ export class PrismaMultiRechargeRepository implements MultiRechargePersistencePo
                   receipt: {
                     create: {
                       id: receipt.id,
+                      code: receiptCode,
                       client: { connect: { id: transaction.clientId } },
                       originalName: receipt.originalName,
                       mimeType: receipt.mimeType,
@@ -162,6 +167,7 @@ export class PrismaMultiRechargeRepository implements MultiRechargePersistencePo
       });
       return toPrepaidTransactionView(saved);
     } catch (error: unknown) {
+      if (isPaymentCodeCollision(error)) throw paymentCodeTaken();
       if (!isUniqueConstraintError(error)) throw error;
 
       // A concurrent request may have passed the application pre-check. The
@@ -239,6 +245,7 @@ function toPrepaidTransactionView(record: PrepaidTransactionRecordFromPrisma): P
     },
     receipt: {
       id: receipt.id,
+      code: receipt.code,
       originalName: receipt.originalName,
       mimeType: receipt.mimeType,
       size: receipt.size,

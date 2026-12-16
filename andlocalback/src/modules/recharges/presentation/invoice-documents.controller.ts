@@ -1,3 +1,4 @@
+import { ClientAccessPolicy } from "../../auth/client-access.policy";
 import { Controller, Get, Param, Res, UseFilters } from "@nestjs/common";
 import { Response } from "express";
 import { GetInvoiceDocument } from "../application/use-cases/get-invoice-document";
@@ -11,13 +12,13 @@ import { ApplicationErrorFilter } from "./application-error.filter";
 @UseFilters(ApplicationErrorFilter)
 @Roles("ADMIN", "GESTOR", "CLIENT")
 export class InvoiceDocumentsController {
-  constructor(private readonly getInvoiceDocument: GetInvoiceDocument) {}
+  constructor(private readonly getInvoiceDocument: GetInvoiceDocument, private readonly access: ClientAccessPolicy) {}
 
   @Get(":invoiceId/content")
   async content(@Param("invoiceId") invoiceId: string, @CurrentUser() user: AuthPrincipal, @Res() response: Response) {
     const document = await this.getInvoiceDocument.execute({
       invoiceId,
-      viewer: { userId: user.userId, role: user.role as "ADMIN" | "GESTOR" | "CLIENT", clientId: user.clientId },
+      viewer: { userId: user.userId, role: user.role as "ADMIN" | "GESTOR" | "CLIENT", clientIds: await this.branchesOf(user) },
     });
     response.type(document.mimeType);
     response.set({
@@ -26,5 +27,9 @@ export class InvoiceDocumentsController {
       "Cache-Control": "private, no-store, max-age=0",
     });
     return response.send(Buffer.from(document.content));
+  }
+
+  private async branchesOf(user: AuthPrincipal): Promise<string[]> {
+    return user.role === "CLIENT" ? this.access.clientIds(user) : [];
   }
 }

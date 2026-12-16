@@ -1,13 +1,19 @@
 import { resolveInternalNames } from "./internal-user-names";
-import { clientOwnershipWhere } from "../../../../common/access/manager-scope";
+import { paymentGroupDate, paymentGroupRows } from "./payment-groups";
+import { billingSnapshotSelect, frozenBillingRecipient } from "./billing-snapshot";
+import { clientOwnershipWhere, receiptOwnershipWhere } from "../../../../common/access/manager-scope";
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "../../../../database/prisma-client";
 import { PrismaService } from "../../../../database/prisma.service";
-import { containsIgnoringCase, idsMatchingText } from "../../../../database/text-search";
+import { containsIgnoringCase, containsPattern, idsMatchingText } from "../../../../database/text-search";
 import {
   AdminTransactionDetailView,
+  BilledToView,
+  PaymentGroupInvoiceView,
   AdminTransactionFilters,
   AdminTransactionPage,
+  ClientPaymentFilters,
+  ClientPaymentGroupView,
   ClientTransactionFilters,
   ClientTransactionDetailView,
   InvoiceQueryView,
@@ -49,7 +55,13 @@ const transactionListSelect = {
   totalAmount: true,
   createdAt: true,
   details: { select: { platformSnapshot: true, pausedAt: true, status: true }, orderBy: { id: "asc" as const } },
-  payment: { select: { status: true, dueDate: true } },
+  payment: {
+    select: {
+      status: true,
+      dueDate: true,
+      receiptAllocations: { select: { receipt: { select: { code: true } } }, orderBy: [{ createdAt: "desc" as const }, { id: "desc" as const }], take: 1 },
+    },
+  },
 } satisfies Prisma.RechargeTransactionSelect;
 
 const clientDetailSelect = {
@@ -82,6 +94,8 @@ const clientDetailSelect = {
     },
   },
   invoice: true,
+  ...billingSnapshotSelect,
+  billingProfileId: true,
 } satisfies Prisma.RechargeTransactionSelect;
 
 const adminDetailSelect = {
@@ -92,7 +106,7 @@ const adminDetailSelect = {
 /* Los pagos de una transferencia, en el orden que eligió el cliente. */
 const coveredPaymentsInclude = {
   allocations: {
-    select: { payment: { select: { id: true, expectedAmount: true, dueDate: true, transaction: { select: { id: true, code: true, pautaAmount: true } } } } },
+    select: { payment: { select: { id: true, expectedAmount: true, dueDate: true, transaction: { select: { id: true, code: true, pautaAmount: true, clientId: true, client: { select: { name: true } } } } } } },
     orderBy: [{ createdAt: "asc" as const }, { id: "asc" as const }],
   },
 } satisfies Prisma.PaymentReceiptSelect;
@@ -144,10 +158,10 @@ export class PrismaPhase7QueryRepository implements Phase7QueryPort {
     };
   }
 
-  async listPayablePaymentsByClient(clientId: string): Promise<readonly PayablePaymentView[]> {
+  async listPayablePaymentsByClients(clientIds: readonly string[]): Promise<readonly PayablePaymentView[]> {
     const payments = await this.prisma.payment.findMany({
-      where: { status: { in: ["IN_CREDIT", "OVERDUE"] }, transaction: { clientId, accountTypeSnapshot: AccountType.POSTPAID } },
-      select: { id: true, status: true, expectedAmount: true, dueDate: true, createdAt: true, transaction: { select: { id: true, code: true } } },
+      where: { status: { in: ["IN_CREDIT", "OVERDUE"] }, transaction: { clientId: { in: [...clientIds] }, accountTypeSnapshot: AccountType.POSTPAID } },
+      select: { id: true, status: true, expectedAmount: true, dueDate: true, createdAt: true, transaction: { select: { id: true, code: true, clientId: true, client: { select: { name: true } } } } },
       orderBy: [{ dueDate: "asc" }, { createdAt: "asc" }],
     });
     /* Las vencidas primero: es lo que bloquea pedir más recargas. */
@@ -156,6 +170,8 @@ export class PrismaPhase7QueryRepository implements Phase7QueryPort {
       paymentId: payment.id,
       transactionId: payment.transaction.id,
       transactionCode: payment.transaction.code,
+      clientId: payment.transaction.clientId,
+      clientName: payment.transaction.client.name,
       status: payment.status as TransactionPaymentStatus,
       expectedAmount: money(payment.expectedAmount),
       dueDate: iso(payment.dueDate),
@@ -208,35 +224,94 @@ export class PrismaPhase7QueryRepository implements Phase7QueryPort {
     }));
   }
 
-  /* Por código (sin mayúsculas) o por nombre del cliente (sin mayúsculas ni
-     tildes): «perseo» encuentra «PERSEOSOFT S.A.». */
   private async transactionSearch(value: string | undefined): Promise<Prisma.RechargeTransactionWhereInput> {
     const term = value?.trim();
     if (!term) return {};
     const clientIds = await idsMatchingText(this.prisma, "Client", ["name"], term);
-    return { OR: [{ code: containsIgnoringCase(term) }, { clientId: { in: clientIds } }] };
+    return {
+      OR: [
+        { code: containsIgnoringCase(term) },
+        { payment: { is: { receiptAllocations: { some: { receipt: paymentCodeWhere(term) } } } } },
+        { clientId: { in: clientIds } },
+      ],
+    };
   }
 
   async listTransactionsByClient(
     input: ClientTransactionFilters,
   ): Promise<PageResult<TransactionListItemView>> {
-    // El cliente sale del token: el filtro nunca puede ampliarse a otro.
     return this.listTransactionPage({
       ...(await this.transactionSearch(input.search)),
-      clientId: input.clientId,
+      clientId: { in: [...input.clientIds] },
       rechargeStatus: input.rechargeStatus,
       payment: input.paymentStatus ? { is: { status: input.paymentStatus } } : undefined,
       createdAt: dateRange(input.dateFrom, input.dateTo),
     }, input.page, input.pageSize);
   }
 
+  async listPaymentsByClient(input: ClientPaymentFilters): Promise<PageResult<ClientPaymentGroupView>> {
+    const term = input.search?.trim();
+    const searchClientIds = term ? await idsMatchingText(this.prisma, "Client", ["name"], term) : [];
+
+    const filters: Prisma.Sql[] = [Prisma.sql`t."clientId" IN (${Prisma.join([...input.clientIds])})`];
+    if (term) {
+      const pattern = containsPattern(term);
+      filters.push(Prisma.sql`(t."code" ILIKE ${pattern}
+        OR EXISTS (SELECT 1 FROM "PaymentReceiptAllocation" sa JOIN "PaymentReceipt" sr ON sr."id" = sa."receiptId" WHERE sa."paymentId" = p."id" AND sr."code" ILIKE ${pattern})
+        ${searchClientIds.length ? Prisma.sql`OR t."clientId" IN (${Prisma.join(searchClientIds)})` : Prisma.empty})`);
+    }
+    if (input.platform) filters.push(Prisma.sql`EXISTS (SELECT 1 FROM "TransactionDetail" d WHERE d."transactionId" = t."id" AND d."platformSnapshot" = ${input.platform})`);
+    if (input.dateFrom) filters.push(Prisma.sql`${paymentGroupDate} >= ${input.dateFrom}`);
+    if (input.dateTo) filters.push(Prisma.sql`${paymentGroupDate} <= ${input.dateTo}`);
+
+    const rows = paymentGroupRows(filters);
+    const [pageRows, countRows] = await Promise.all([
+      this.prisma.$queryRaw<{ transactionId: string; key: string; rank: bigint }[]>`
+        WITH "rows" AS (${rows}),
+        "groups" AS (SELECT "key", MAX("date") AS "date" FROM "rows" GROUP BY "key"),
+        "ranked" AS (SELECT "key", ROW_NUMBER() OVER (ORDER BY "date" DESC, "key" DESC) AS "rank" FROM "groups")
+        SELECT "rows"."transactionId", "ranked"."key", "ranked"."rank" FROM "ranked" JOIN "rows" ON "rows"."key" = "ranked"."key"
+        WHERE "ranked"."rank" > ${offset(input.page, input.pageSize)} AND "ranked"."rank" <= ${offset(input.page, input.pageSize) + input.pageSize}`,
+      this.prisma.$queryRaw<{ total: bigint }[]>`WITH "rows" AS (${rows}) SELECT COUNT(DISTINCT "key") AS "total" FROM "rows"`,
+    ]);
+
+    const receiptIds = [...new Set(pageRows.map((row) => row.key).filter((key) => !key.startsWith("recarga:")))];
+    const transactionIds = pageRows.map((row) => row.transactionId);
+    const [records, receipts, invoices] = await Promise.all([
+      this.prisma.rechargeTransaction.findMany({ where: { id: { in: transactionIds } }, select: transactionListSelect, orderBy: [{ createdAt: "asc" }, { id: "asc" }] }),
+      this.prisma.paymentReceipt.findMany({ where: { id: { in: receiptIds } }, select: { id: true, code: true, originalName: true, createdAt: true } }),
+      this.prisma.invoice.findMany({ where: { transactionId: { in: transactionIds }, documentUrl: { not: null } }, select: groupInvoiceSelect }),
+    ]);
+    const receiptById = new Map(receipts.map((receipt) => [receipt.id, receipt]));
+    const keyOf = new Map(pageRows.map((row) => [row.transactionId, row.key]));
+    const keys = [...new Map(pageRows.map((row) => [row.key, Number(row.rank)])).entries()].sort((a, b) => a[1] - b[1]).map(([key]) => key);
+    const groups = keys.map((key): ClientPaymentGroupView => {
+      const members = records.filter((record) => keyOf.get(record.id) === key);
+      const receipt = receiptById.get(key);
+      const total = members.reduce((sum, record) => sum.add(record.totalAmount), new Prisma.Decimal(0));
+      return {
+        key,
+        paymentCode: receipt?.code ?? null,
+        date: (receipt?.createdAt ?? members[0]!.createdAt).toISOString(),
+        paymentStatus: (members[0]?.payment?.status as TransactionPaymentStatus | undefined) ?? null,
+        totalAmount: money(total),
+        recharges: members.map(toTransactionListItem),
+        receipt: receipt ? { id: receipt.id, originalName: receipt.originalName } : null,
+        invoices: invoices
+          .filter((invoice) => members.some((record) => record.id === invoice.transactionId))
+          .map(toGroupInvoice),
+      };
+    });
+    return page(groups, input.page, input.pageSize, Number(countRows[0]?.total ?? 0));
+  }
+
   async findTransactionDetailByClient(
-    input: { transactionId: string; clientId: string },
+    input: { transactionId: string; clientIds: readonly string[] },
   ): Promise<ClientTransactionDetailView | null> {
     // Ownership is part of the database predicate: callers cannot distinguish
     // an unknown transaction from a transaction belonging to another client.
     const record = await this.prisma.rechargeTransaction.findFirst({
-      where: { id: input.transactionId, clientId: input.clientId },
+      where: { id: input.transactionId, clientId: { in: [...input.clientIds] } },
       select: clientDetailSelect,
     });
     return record ? toClientDetail(record) : null;
@@ -254,17 +329,37 @@ export class PrismaPhase7QueryRepository implements Phase7QueryPort {
     };
     // Los totales se agregan sobre el mismo predicado que la pagina, de modo que
     // el resumen describe el filtro completo y no solo las filas visibles.
-    const [result, totals] = await Promise.all([
+    const [result, totals, payments, unpaid] = await Promise.all([
       this.listTransactionPage(where, input.page, input.pageSize),
       this.prisma.rechargeTransaction.aggregate({ where, _sum: { pautaAmount: true, totalAmount: true } }),
+      this.prisma.paymentReceiptAllocation.groupBy({
+        by: ["receiptId"],
+        where: { receipt: { status: { not: "REJECTED" } }, payment: { transaction: where } },
+      }),
+      this.prisma.rechargeTransaction.count({ where: { AND: [where, { OR: [{ payment: null }, { payment: { is: { receiptAllocations: { none: {} } } } }] }] } }),
     ]);
     return {
       ...result,
+      items: await this.withPaymentRecharges(result.items, input),
       totals: {
         pautaAmount: money(totals._sum.pautaAmount ?? new Prisma.Decimal(0)),
         totalAmount: money(totals._sum.totalAmount ?? new Prisma.Decimal(0)),
+        payments: payments.length,
+        unpaid,
       },
     };
+  }
+
+  private async withPaymentRecharges(items: readonly TransactionListItemView[], scope: AdminTransactionFilters): Promise<TransactionListItemView[]> {
+    const codes = [...new Set(items.flatMap((item) => item.paymentCode ? [item.paymentCode] : []))];
+    if (!codes.length) return [...items];
+    const allocations = await this.prisma.paymentReceiptAllocation.findMany({
+      where: { receipt: { code: { in: codes } }, payment: { transaction: managedClient(scope) } },
+      select: { receipt: { select: { code: true } } },
+    });
+    const counts = new Map<string, number>();
+    for (const { receipt } of allocations) counts.set(receipt.code, (counts.get(receipt.code) ?? 0) + 1);
+    return items.map((item) => item.paymentCode ? { ...item, paymentRecharges: counts.get(item.paymentCode) ?? 1 } : item);
   }
 
   /* findFirst y no findUnique: con el recorte del gestor la busqueda deja de
@@ -299,6 +394,7 @@ export class PrismaPhase7QueryRepository implements Phase7QueryPort {
       ]);
       search = {
         OR: [
+          { receipt: { is: paymentCodeWhere(term) } },
           { receipt: { is: { allocations: { some: { payment: { transaction: { code: containsIgnoringCase(term) } } } } } } },
           { receipt: { is: { clientId: { in: clientIds } } } },
           { ocrResult: { is: { id: { in: ocrIds } } } },
@@ -306,14 +402,10 @@ export class PrismaPhase7QueryRepository implements Phase7QueryPort {
         ],
       };
     }
-    /* Cliente y gestor se combinan dentro del mismo filtro de relacion: dos
-       claves `receipt` separadas se pisarian y el recorte desapareceria. La
-       transferencia es de un solo cliente: se filtra por el suyo. */
-    const ownership = clientOwnershipWhere(input);
-    const receiptFilter: Prisma.PaymentReceiptWhereInput = {
-      ...(input.clientId ? { clientId: input.clientId } : {}),
-      ...(Object.keys(ownership).length ? { client: { is: ownership as Prisma.ClientWhereInput } } : {}),
-    };
+    const receiptFilter = {
+      ...(input.clientId ? { OR: [{ clientId: input.clientId }, { allocations: { some: { payment: { is: { transaction: { is: { clientId: input.clientId } } } } } } }] } : {}),
+      ...receiptOwnershipWhere(input),
+    } as Prisma.PaymentReceiptWhereInput;
     const where: Prisma.TransactionVerificationWhereInput = {
       ...search,
       status: input.status ?? verificationStatusFilter(input.scope),
@@ -336,7 +428,7 @@ export class PrismaPhase7QueryRepository implements Phase7QueryPort {
           decidedAt: true,
           decidedBy: true,
           reviewReason: true,
-          receipt: { select: { mimeType: true, clientId: true, client: { select: { name: true } }, ...coveredPaymentsInclude } },
+          receipt: { select: { code: true, mimeType: true, clientId: true, client: { select: { name: true } }, group: { select: { name: true } }, ...coveredPaymentsInclude } },
           ocrResult: { select: { bank: true, confidence: true, detectedTransactionCode: true } },
         },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -349,9 +441,10 @@ export class PrismaPhase7QueryRepository implements Phase7QueryPort {
     const names = await resolveInternalNames(this.prisma, records.map((record) => record.decidedBy));
     const items: VerificationListItemView[] = records.map((record) => ({
       id: record.id,
+      code: record.receipt.code,
       payments: toVerificationPayments(record.receipt.allocations),
       clientId: record.receipt.clientId,
-      clientName: record.receipt.client.name,
+      clientName: record.receipt.group?.name ?? record.receipt.client.name,
       status: record.status as VerificationStatus,
       requestedPautaAmount: pautaTotal(record.receipt.allocations),
       expectedTransferAmount: money(record.expectedAmount),
@@ -398,6 +491,7 @@ function toTransactionListItem(record: TransactionListRecord): TransactionListIt
     pausedDetails: record.details.filter((detail) => detail.pausedAt && !["COMPLETED", "REJECTED"].includes(detail.status)).length,
     id: record.id,
     code: record.code,
+    paymentCode: record.payment?.receiptAllocations[0]?.receipt.code ?? null,
     clientId: record.clientId,
     clientName: record.client.name,
     accountId: record.accountId,
@@ -436,7 +530,32 @@ function toClientDetail(record: ClientDetailRecord): ClientTransactionDetailView
     payment: record.payment ? toPayment(record.payment) : null,
     invoice: record.invoice ? toInvoice(record.invoice) : null,
     verification: latestVerification(record.payment),
+    billedTo: billedToOf(record),
   };
+}
+
+const groupInvoiceSelect = {
+  transactionId: true,
+  invoiceNumber: true,
+  fiscalNumber: true,
+  documentUrl: true,
+  transaction: { select: { billingName: true, billingProfileId: true } },
+} satisfies Prisma.InvoiceSelect;
+
+function toGroupInvoice(invoice: Prisma.InvoiceGetPayload<{ select: typeof groupInvoiceSelect }>): PaymentGroupInvoiceView {
+  return {
+    transactionId: invoice.transactionId,
+    invoiceNumber: invoice.invoiceNumber,
+    fiscalNumber: invoice.fiscalNumber,
+    documentUrl: invoice.documentUrl!,
+    billedToName: invoice.transaction.billingName,
+    otherData: invoice.transaction.billingProfileId !== null,
+  };
+}
+
+function billedToOf(record: ClientDetailRecord): BilledToView | null {
+  const recipient = frozenBillingRecipient(record);
+  return recipient ? { ...recipient, otherData: record.billingProfileId !== null } : null;
 }
 
 function toAdminDetail(record: AdminDetailRecord, verifications: readonly VerificationAdminRecord[]): AdminTransactionDetailView {
@@ -456,13 +575,15 @@ function latestVerification(payment: ClientDetailRecord["payment"]): ClientTrans
   return latest ? { status: latest.status as VerificationStatus, reviewReason: latest.reviewReason, updatedAt: latest.updatedAt.toISOString() } : null;
 }
 
-type CoveredAllocation = Readonly<{ payment: Readonly<{ id: string; expectedAmount: Prisma.Decimal; dueDate: Date | null; transaction: Readonly<{ id: string; code: string; pautaAmount: Prisma.Decimal }> }> }>;
+type CoveredAllocation = Readonly<{ payment: Readonly<{ id: string; expectedAmount: Prisma.Decimal; dueDate: Date | null; transaction: Readonly<{ id: string; code: string; pautaAmount: Prisma.Decimal; clientId: string; client: Readonly<{ name: string }> }> }> }>;
 
 function toVerificationPayments(allocations: readonly CoveredAllocation[]): VerificationPaymentView[] {
   return allocations.map(({ payment }) => ({
     paymentId: payment.id,
     transactionId: payment.transaction.id,
     transactionCode: payment.transaction.code,
+    clientId: payment.transaction.clientId,
+    clientName: payment.transaction.client.name,
     expectedAmount: money(payment.expectedAmount),
     pautaAmount: money(payment.transaction.pautaAmount),
     dueDate: iso(payment.dueDate),
@@ -508,9 +629,10 @@ function toPayment(record: NonNullable<ClientDetailRecord["payment"]>): Transact
   };
 }
 
-function toReceipt(record: Readonly<{ id: string; originalName: string; mimeType: string; size: number; url: string; status: string; createdAt: Date }>): PaymentReceiptClientView {
+function toReceipt(record: Readonly<{ id: string; code: string; originalName: string; mimeType: string; size: number; url: string; status: string; createdAt: Date }>): PaymentReceiptClientView {
   return {
     id: record.id,
+    code: record.code,
     originalName: record.originalName,
     mimeType: record.mimeType,
     size: record.size,
@@ -540,6 +662,7 @@ function toInvoice(record: NonNullable<ClientDetailRecord["invoice"]>): InvoiceQ
 function toVerification(record: VerificationAdminRecord): VerificationAdminView {
   return {
     id: record.id,
+    code: record.receipt.code,
     status: record.status as VerificationStatus,
     payments: toVerificationPayments(record.receipt.allocations),
     requestedPautaAmount: pautaTotal(record.receipt.allocations),
@@ -614,6 +737,10 @@ function page<T>(items: readonly T[], pageNumber: number, pageSize: number, tota
 function managedClient(scope: Readonly<{ managerId?: string; unassigned?: boolean }>): Prisma.RechargeTransactionWhereInput {
   const where = clientOwnershipWhere(scope);
   return Object.keys(where).length ? { client: { is: where as Prisma.ClientWhereInput } } : {};
+}
+
+function paymentCodeWhere(term: string): Prisma.PaymentReceiptWhereInput {
+  return { code: containsIgnoringCase(term) };
 }
 
 function money(value: Prisma.Decimal): number { return Number(value.toFixed(2)); }

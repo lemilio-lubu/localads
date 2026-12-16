@@ -2,6 +2,8 @@ import { ApplicationError } from "../../../../common/errors/application.error";
 import { Payment } from "../../domain/entities/payment";
 import { Pauta } from "../../domain/entities/pauta";
 import { Transaction } from "../../domain/entities/transaction";
+import { withFreshPaymentCode } from "../with-fresh-payment-code";
+import { rechargeCode } from "../../domain/value-objects/codes";
 import { MonetaryAmount } from "../../domain/value-objects/monetary-amount";
 import {
   AccountStatus,
@@ -11,7 +13,7 @@ import {
   ReceiptUpload,
 } from "../../domain/recharge.types";
 import { PautaStatus } from "../../domain/model/domain-status";
-import { IdGenerator, ReceiptProcessor } from "../ports/recharge.ports";
+import { IdGenerator, PaymentCodeGenerator, ReceiptProcessor } from "../ports/recharge.ports";
 import {
   MultiRechargePersistencePort,
   PrepaidTransactionView,
@@ -22,6 +24,7 @@ export type RequestPrepaidTransactionCommand = Readonly<{
   clientId?: string;
   accountId: string;
   idempotencyKey: string;
+  billingProfileId?: string;
   details: readonly Readonly<{
     pautaId?: string;
     platform: AdvertisingPlatform;
@@ -35,11 +38,15 @@ export class RequestPrepaidTransaction {
     private readonly persistence: MultiRechargePersistencePort,
     private readonly receiptProcessor: ReceiptProcessor,
     private readonly ids: IdGenerator,
+    private readonly paymentCodes: PaymentCodeGenerator,
   ) {}
 
   async execute(command: RequestPrepaidTransactionCommand): Promise<PrepaidTransactionView> {
     this.assertRequiredText(command.accountId, "ACCOUNT_REQUIRED", "La cuenta es obligatoria");
     this.assertRequiredText(command.idempotencyKey, "IDEMPOTENCY_KEY_REQUIRED", "La clave de idempotencia es obligatoria");
+    if (command.billingProfileId !== undefined) {
+      this.assertRequiredText(command.billingProfileId, "BILLING_PROFILE_REQUIRED", "Elige a qué datos se factura");
+    }
     if (command.clientId !== undefined) {
       this.assertRequiredText(command.clientId, "CLIENT_REQUIRED", "El cliente no puede estar vacio");
     }
@@ -91,7 +98,7 @@ export class RequestPrepaidTransaction {
     const transactionId = this.ids.generate();
     const transaction = Transaction.create({
       id: transactionId,
-      code: `TX-${transactionId}`,
+      code: rechargeCode(transactionId),
       idempotencyKey: command.idempotencyKey,
       clientId,
       accountId: context.account.id,
@@ -116,7 +123,7 @@ export class RequestPrepaidTransaction {
     const receipt = await this.receiptProcessor.process(command.receipt);
     payment.sendToReview();
     transaction.markUnderReview();
-    return this.persistence.savePrepaid({ transaction, payment, receipt });
+    return withFreshPaymentCode(this.paymentCodes, (receiptCode) => this.persistence.savePrepaid({ transaction, payment, receipt, receiptCode, billingProfileId: command.billingProfileId ?? null }));
   }
 
   private resolvePauta(

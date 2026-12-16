@@ -1,0 +1,5 @@
+.line { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: var(--space-1); margin: 0; border-radius: var(--radius-control); background: var(--color-brand-surface); padding: var(--space-1) var(--space-2); color: var(--color-brand); font-size: var(--font-size-body-sm); line-height: 1.45; text-align: left; }
+.line > span { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.line svg { margin-top: 1px; }
+.id { font-family: var(--font-family-mono); }
+.line small { font-size: var(--font-size-caption); }

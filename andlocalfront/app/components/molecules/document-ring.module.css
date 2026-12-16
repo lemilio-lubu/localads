@@ -1,0 +1,15 @@
+.action { display: flex; width: var(--document-action-size); flex-direction: column; align-items: center; gap: var(--space-1); border: 0; background: transparent; color: var(--color-text); font: inherit; text-align: center; text-decoration: none; cursor: pointer; }
+.action:disabled { color: var(--color-text-subtle); cursor: not-allowed; }
+.action small { min-height: var(--space-4); font-size: var(--font-size-caption); line-height: var(--space-2); }
+.circle { position: relative; display: grid; width: var(--icon-size-lg); height: var(--icon-size-lg); place-items: center; border-radius: 50%; transition: box-shadow var(--duration-fast) var(--ease-out); }
+.circle img { z-index: 0; }
+.circle span { position: relative; z-index: 1; font-size: var(--font-size-caption); }
+.action:focus-visible { border-radius: var(--radius-menu); outline: 3px solid rgb(11 89 1 / 18%); outline-offset: 2px; }
+
+@media (hover: hover) and (pointer: fine) {
+  .action:not(:disabled):hover .circle { box-shadow: var(--shadow-card); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .circle { transition-duration: 0ms; }
+}

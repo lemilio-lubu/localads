@@ -9,11 +9,13 @@ const moneyFormat = new Intl.NumberFormat("es-CO", { style: "currency", currency
 const dateTimeFormat = new Intl.DateTimeFormat("es-CO", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const percentFormat = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 2 });
 const dayFormat = new Intl.DateTimeFormat("es-CO", { day: "2-digit", month: "2-digit", year: "numeric" });
+const calendarDayFormat = new Intl.DateTimeFormat("es-CO", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" });
 const clockFormat = new Intl.DateTimeFormat("es-CO", { hour: "2-digit", minute: "2-digit" });
 
 export const formatAmount = (value: number) => moneyFormat.format(value);
 export const formatDateTime = (value: string) => dateTimeFormat.format(new Date(value));
 export const formatDay = (value: string) => dayFormat.format(new Date(value));
+export const formatCalendarDay = (value: string) => calendarDayFormat.format(new Date(value));
 /** Hora de la ultima carga, para la meta de lista. Estaba declarada identica
     en cuatro pantallas: facturas, transacciones, verificaciones y activaciones. */
 export const formatClock = (value: Date) => clockFormat.format(value);
@@ -63,4 +65,16 @@ export function formatAgo(value: string, now = Date.now()) {
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `hace ${hours} h`;
   return hours < 48 ? "ayer" : formatDay(value);
+}
+
+export function shortInvoiceNumber(number: string): string {
+  const parts = number.split("-");
+  return parts.length > 3 ? `${parts.slice(0, 3).join("-")}…` : number;
+}
+
+export function shortFileName(name: string, keep = 14): string {
+  const dot = name.lastIndexOf(".");
+  const extension = dot > 0 && name.length - dot <= 6 ? name.slice(dot) : "";
+  const base = extension ? name.slice(0, dot) : name;
+  return base.length > keep ? `${base.slice(0, keep).trimEnd()}…${extension}` : name;
 }

@@ -39,6 +39,11 @@ export function memoryDatabase(users: Row[]) {
     refreshSession: table(sessions, true),
     client: { findUnique: vi.fn(async () => null) },
     account: { findUnique: vi.fn(async () => null) },
+    clientMembership: {
+      findMany: vi.fn(async ({ where }: { where: { userId: string } }) => users
+        .filter((user) => user.id === where.userId && user.role === "CLIENT" && user.clientId)
+        .map((user) => ({ clientId: user.clientId, client: { accounts: [{ id: user.accountId ?? "account-1", type: user.accountType ?? "PREPAGO" }] } }))),
+    },
     outboxEvent: { createMany: vi.fn(async ({ data }: { data: Row[] }) => { events.push(...data); return { count: data.length }; }) },
     /* Acepta las dos formas de Prisma: lista de operaciones o función. */
     $transaction: vi.fn(async (operations: Promise<unknown>[] | ((tx: unknown) => Promise<unknown>)): Promise<unknown> =>

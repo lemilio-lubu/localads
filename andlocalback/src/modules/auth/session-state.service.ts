@@ -1,8 +1,9 @@
 import { Injectable } from "@nestjs/common";
 import { PrismaService } from "../../database/prisma.service";
 import { AccessPayload } from "./auth.types";
+import { clientAccessesOf } from "./client-access";
 
-type UserState = Readonly<{ active: boolean; role: string; tokenVersion: number }>;
+type UserState = Readonly<{ active: boolean; role: string; tokenVersion: number; clientIds: readonly string[] }>;
 const ttlMs = 30_000;
 
 /* Un access token vale 15 minutos aunque en ese tiempo den de baja a la
@@ -16,9 +17,10 @@ export class SessionStateService {
 
   constructor(private readonly database: PrismaService) {}
 
-  async isCurrent(payload: Pick<AccessPayload, "userId" | "role" | "tv">, now = Date.now()): Promise<boolean> {
+  async isCurrent(payload: Pick<AccessPayload, "userId" | "role" | "tv"> & Partial<Pick<AccessPayload, "clientId">>, now = Date.now()): Promise<boolean> {
     const state = await this.state(payload.userId, now);
-    return Boolean(state?.active && state.role === payload.role && state.tokenVersion === (payload.tv ?? 0));
+    if (!state?.active || state.role !== payload.role || state.tokenVersion !== (payload.tv ?? 0)) return false;
+    return !payload.clientId || state.clientIds.includes(payload.clientId);
   }
 
   /* Tras un cambio hecho por este mismo proceso, no esperar a que caduque. */
@@ -27,15 +29,11 @@ export class SessionStateService {
   private async state(userId: string, now: number): Promise<UserState | null> {
     const cached = this.cache.get(userId);
     if (cached && now - cached.at < ttlMs) return cached.state;
-    const user = await this.database.authUser.findUnique({ where: { id: userId }, select: { status: true, role: true, tokenVersion: true, clientId: true } });
+    const user = await this.database.authUser.findUnique({ where: { id: userId }, select: { status: true, role: true, tokenVersion: true } });
     let active = user?.status === "ACTIVE";
-    /* Un cliente deja de operar cuando se da de baja su ficha, aunque su
-       usuario siga activo: la baja del cliente no toca AuthUser. */
-    if (user && active && user.role === "CLIENT") {
-      const client = user.clientId ? await this.database.client.findUnique({ where: { id: user.clientId }, select: { status: true } }) : null;
-      active = client?.status === "ACTIVE";
-    }
-    const state = user ? { active, role: user.role, tokenVersion: user.tokenVersion } : null;
+    const clientIds = user && active && user.role === "CLIENT" ? (await clientAccessesOf(this.database, userId)).map((access) => access.clientId) : [];
+    if (user?.role === "CLIENT") active = active && clientIds.length > 0;
+    const state = user ? { active, role: user.role, tokenVersion: user.tokenVersion, clientIds } : null;
     this.cache.set(userId, { state, at: now });
     if (this.cache.size > 5_000) this.cache.delete(this.cache.keys().next().value as string);
     return state;

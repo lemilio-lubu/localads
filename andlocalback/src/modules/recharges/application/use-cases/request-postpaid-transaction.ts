@@ -9,6 +9,7 @@ import {
   AdvertisingPlatform,
   ClientStatus,
 } from "../../domain/recharge.types";
+import { rechargeCode } from "../../domain/value-objects/codes";
 import { MonetaryAmount } from "../../domain/value-objects/monetary-amount";
 import { IdGenerator } from "../ports/recharge.ports";
 import {
@@ -21,6 +22,7 @@ export type RequestPostpaidTransactionCommand = Readonly<{
   clientId?: string;
   accountId: string;
   idempotencyKey: string;
+  billingProfileId?: string;
   details: readonly Readonly<{
     pautaId?: string;
     platform: AdvertisingPlatform;
@@ -38,6 +40,9 @@ export class RequestPostpaidTransaction {
   async execute(command: RequestPostpaidTransactionCommand): Promise<PostpaidTransactionView> {
     this.assertRequiredText(command.accountId, "ACCOUNT_REQUIRED", "La cuenta es obligatoria");
     this.assertRequiredText(command.idempotencyKey, "IDEMPOTENCY_KEY_REQUIRED", "La clave de idempotencia es obligatoria");
+    if (command.billingProfileId !== undefined) {
+      this.assertRequiredText(command.billingProfileId, "BILLING_PROFILE_REQUIRED", "Elige a qué datos se factura");
+    }
     if (command.clientId !== undefined) {
       this.assertRequiredText(command.clientId, "CLIENT_REQUIRED", "El cliente no puede estar vacio");
     }
@@ -96,7 +101,7 @@ export class RequestPostpaidTransaction {
     const transactionId = this.ids.generate();
     const transaction = Transaction.create({
       id: transactionId,
-      code: `TX-${transactionId}`,
+      code: rechargeCode(transactionId),
       idempotencyKey: command.idempotencyKey,
       clientId,
       accountId: context.account.id,
@@ -132,7 +137,7 @@ export class RequestPostpaidTransaction {
     });
     transaction.authorize();
 
-    return this.persistence.savePostpaid({ transaction, payment });
+    return this.persistence.savePostpaid({ transaction, payment, billingProfileId: command.billingProfileId ?? null });
   }
 
   private assertCreditAvailable(

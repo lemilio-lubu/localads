@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Bell, LockKeyhole, UserRound } from "lucide-react";
+import { ArrowLeft, Bell, LockKeyhole, ReceiptText, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
@@ -15,6 +15,7 @@ const sections = [
   { href: "/cuenta/perfil", label: "perfil", Icon: UserRound },
   { href: "/cuenta/seguridad", label: "seguridad", Icon: LockKeyhole },
   { href: "/cuenta/avisos", label: "avisos", Icon: Bell },
+  { href: "/cuenta/facturacion", label: "facturación", Icon: ReceiptText, onlyFor: "CLIENT" },
 ] as const;
 
 /** «Mi cuenta» de los tres roles: lo que cada uno decide sobre su propia cuenta. */
@@ -50,7 +51,7 @@ export default function AccountSettings({ children }: { children: ReactNode }) {
     <h1 className={styles.title}>Mi cuenta</h1>
     <div className={styles.card}>
       <nav className={styles.nav} aria-label="Mi cuenta">
-        {sections.map(({ href, label, Icon }) => <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined}><Icon size={18} strokeWidth={1.75} aria-hidden="true" />{label}</Link>)}
+        {sections.filter((item) => !("onlyFor" in item) || user?.role === item.onlyFor).map(({ href, label, Icon }) => <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined}><Icon size={18} strokeWidth={1.75} aria-hidden="true" />{label}</Link>)}
       </nav>
       <div className={styles.content}>
         {account ? <AccountUserContext value={account}>{children}</AccountUserContext> : <p className={styles.loading} aria-busy="true">Cargando tu cuenta…</p>}

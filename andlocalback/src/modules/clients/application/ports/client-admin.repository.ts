@@ -11,6 +11,7 @@ export type AdminClientView = {
   address: string | null;
   phone: string | null;
   manager: { id: string; username: string } | null;
+  company: { id: string; name: string; branches: number } | null;
   status: "ACTIVE" | "INACTIVE";
   createdAt: string;
   platformsVersion?: number;
@@ -52,6 +53,7 @@ export interface ClientAdminRepository {
   assignManager(id: string, managerId: string | null): Promise<AdminClientView | null | undefined>;
   /* El usuario con el que el cliente entra al portal; null si no tiene. */
   findLoginUsername(id: string): Promise<string | null>;
+  companyOf(id: string): Promise<{ id: string; name: string } | null>;
   /* Cambia el hash, vuelve a exigir el cambio de clave y revoca las sesiones
      abiertas, todo junto. false si el usuario ya no existe. */
   resetPassword(id: string, username: string, passwordHash: string): Promise<boolean>;

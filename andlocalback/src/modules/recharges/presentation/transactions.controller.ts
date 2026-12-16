@@ -1,7 +1,6 @@
 import {
   Body,
   Controller,
-  ForbiddenException,
   Headers,
   Post,
   UploadedFile,
@@ -10,6 +9,8 @@ import {
 } from "@nestjs/common";
 import { CurrentUser, Roles } from "../../auth/auth.decorators";
 import { AuthPrincipal } from "../../auth/auth.types";
+import { requireOwnAccount } from "../../auth/own-account";
+import { ClientAccessPolicy } from "../../auth/client-access.policy";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { receiptUploadOptions } from "./receipt-upload.options";
 import { ApplicationError } from "../../../common/errors/application.error";
@@ -30,6 +31,7 @@ export class TransactionsController {
     private readonly requestPrepaidTransaction: RequestPrepaidTransaction,
     private readonly ocrDispatcher: TransactionReceiptOcrDispatcher,
     private readonly requestPostpaidTransaction: RequestPostpaidTransaction,
+    private readonly access: ClientAccessPolicy,
     private readonly realtime?: TransactionsGateway,
   ) {}
 
@@ -57,8 +59,9 @@ export class TransactionsController {
     }
 
     const transaction = await this.requestPrepaidTransaction.execute({
-      accountId: requireOwnAccount(user, body.accountId),
+      accountId: await requireOwnAccount(this.access, user, body.accountId),
       idempotencyKey,
+      ...(body.billingProfileId ? { billingProfileId: body.billingProfileId } : {}),
       details: body.details.map((detail) => ({
         pautaId: detail.pautaId,
         platform: detail.platform,
@@ -86,8 +89,9 @@ export class TransactionsController {
   ) {
     const idempotencyKey = this.requireIdempotencyKey(rawIdempotencyKey);
     const transaction = await this.requestPostpaidTransaction.execute({
-      accountId: requireOwnAccount(user, body.accountId),
+      accountId: await requireOwnAccount(this.access, user, body.accountId),
       idempotencyKey,
+      ...(body.billingProfileId ? { billingProfileId: body.billingProfileId } : {}),
       details: body.details.map((detail) => ({
         pautaId: detail.pautaId,
         platform: detail.platform,
@@ -113,8 +117,3 @@ export class TransactionsController {
   }
 }
 
-function requireOwnAccount(user: AuthPrincipal | undefined, requestedAccountId: string): string {
-  if (!user) return requestedAccountId; // Unit tests call controllers without the global guard.
-  if (!user.accountId) throw new ForbiddenException("El usuario no está vinculado a una cuenta");
-  return user.accountId;
-}

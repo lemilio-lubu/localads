@@ -1,0 +1,58 @@
+import { apiErrorMessage } from "./api-error";
+import { authenticatedFetch } from "./auth-api";
+import type { AdminClient, SaveAdminClient } from "./admin-clients-api";
+
+export type AdminCompany = {
+  id: string;
+  name: string;
+  legalName: string;
+  accessUsername: string | null;
+  manageable: boolean;
+  createdAt: string;
+  branches: AdminClient[];
+};
+
+export type SaveCompanyBranch = Omit<SaveAdminClient, "managerId">;
+
+export type AdminCompanyWithCredentials = AdminCompany & { credentials: { username: string; temporaryPassword: string } };
+
+const apiUrl = "/api/v1";
+const json = { "Content-Type": "application/json" };
+
+export class CompanyRequestError extends Error {
+  constructor(message: string, readonly details: Readonly<{ branch?: number; field?: string }> | null) { super(message); }
+}
+
+async function request<T>(path: string, init?: RequestInit) {
+  const response = await authenticatedFetch(`${apiUrl}${path}`, init);
+  const payload = await response.json().catch(() => null) as T | { message?: string; details?: { branch?: number; field?: string } } | null;
+  if (!response.ok) {
+    const details = payload && typeof payload === "object" && "details" in payload ? payload.details ?? null : null;
+    throw new CompanyRequestError(apiErrorMessage(response, payload, "No fue posible completar la operación"), details);
+  }
+  return payload as T;
+}
+
+export function createAdminCompany(input: { name: string; legalName: string; accessEmail: string; branches: SaveCompanyBranch[]; managerId?: string | null }) {
+  return request<AdminCompanyWithCredentials>("/admin/companies", { method: "POST", headers: json, body: JSON.stringify(input) });
+}
+
+export function getAdminCompany(id: string) {
+  return request<AdminCompany>(`/admin/companies/${encodeURIComponent(id)}`, { cache: "no-store" });
+}
+
+export function convertToCompany(input: { clientId: string; name: string; legalName: string; branchName?: string }) {
+  return request<AdminCompany>("/admin/companies/from-client", { method: "POST", headers: json, body: JSON.stringify(input) });
+}
+
+export function addCompanyBranch(companyId: string, input: SaveAdminClient) {
+  return request<AdminClient>(`/admin/companies/${encodeURIComponent(companyId)}/branches`, { method: "POST", headers: json, body: JSON.stringify(input) });
+}
+
+export function updateAdminCompany(id: string, input: { name?: string; legalName?: string; accessEmail?: string }) {
+  return request<AdminCompany>(`/admin/companies/${encodeURIComponent(id)}`, { method: "PATCH", headers: json, body: JSON.stringify(input) });
+}
+
+export function resetAdminCompanyPassword(id: string) {
+  return request<AdminCompanyWithCredentials>(`/admin/companies/${encodeURIComponent(id)}/password-reset`, { method: "POST" });
+}

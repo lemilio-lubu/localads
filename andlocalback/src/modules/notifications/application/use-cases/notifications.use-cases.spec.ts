@@ -5,12 +5,12 @@ import { DispatchBusinessEvents } from "./dispatch-business-events";
 import { ListInbox, MarkInboxRead } from "./manage-inbox";
 
 const now = new Date("2026-11-24T12:00:00.000Z");
-const context: RecipientContext = { clientName: "Migo", clientUsers: [{ userId: "user-client", accountType: "PREPAGO" }], managerId: "user-gestor", adminIds: ["user-admin"] };
+const context: RecipientContext = { clientId: "client-1", clientName: "Migo", clientUsers: [{ userId: "user-client", accountType: "PREPAGO", branches: 1 }], managerId: "user-gestor", adminIds: ["user-admin"] };
 
 function store(overrides: Partial<NotificationStorePort> = {}) {
   return {
     insert: vi.fn(async (type: string, dedupeKey: string, items: readonly PlannedNotification[]) =>
-      items.map((item, index) => ({ id: `n-${index}`, recipientUserId: item.recipientUserId, type, title: item.title, body: item.body, linkPath: item.linkPath, dedupeKey }))),
+      items.map((item, index) => ({ id: `n-${index}`, recipientUserId: item.recipientUserId, type, title: item.title, body: item.body, linkPath: item.linkPath, branchName: item.branchName, dedupeKey }))),
     list: vi.fn(async () => ({ items: [], nextCursor: null })),
     countUnread: vi.fn(async () => 2),
     markRead: vi.fn(async () => 1),

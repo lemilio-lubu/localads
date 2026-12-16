@@ -128,6 +128,15 @@ const command = {
 };
 
 describe("RequestPostpaidTransaction", () => {
+  it("pasa a la persistencia los datos de facturación elegidos; vacíos se rechazan sin guardar nada", async () => {
+    const chosen = setup();
+    await chosen.useCase.execute({ ...command, billingProfileId: "profile-1" });
+    expect(chosen.persistence.saved?.billingProfileId).toBe("profile-1");
+    const empty = setup();
+    await expect(empty.useCase.execute({ ...command, billingProfileId: "" })).rejects.toMatchObject({ code: "BILLING_PROFILE_REQUIRED" });
+    expect(empty.persistence.saved).toBeNull();
+  });
+
   it("crea una sola transaccion autorizada, tres detalles y una obligacion en credito", async () => {
     const { useCase, persistence } = setup();
 
@@ -136,7 +145,7 @@ describe("RequestPostpaidTransaction", () => {
     expect(result).not.toHaveProperty("receipt");
     expect(result).toMatchObject({
       id: "transaction-1",
-      code: "TX-transaction-1",
+      code: "REC-transaction-1",
       accountTypeSnapshot: AccountType.POSTPAID,
       status: TransactionRechargeStatus.APPROVED,
       createdAt: now.toISOString(),
@@ -158,6 +167,7 @@ describe("RequestPostpaidTransaction", () => {
     expect(result.details).toHaveLength(3);
     expect(result.details.every((detail) => detail.status === TransactionDetailStatus.APPROVED)).toBe(true);
     expect(persistence.saved?.transaction.totals.totalAmount.toMajorUnits()).toBe("1322.50");
+    expect(persistence.saved?.billingProfileId).toBeNull();
   });
 
   it("calcula la fecha de vencimiento desde createdAt con los dias configurados", async () => {

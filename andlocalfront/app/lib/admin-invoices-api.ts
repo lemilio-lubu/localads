@@ -6,7 +6,7 @@ import { authenticatedFetch } from "./auth-api";
 export type UnissuedInvoice = {
   invoiceId: string;
   invoiceNumber: string;
-  transactionCode: string;
+  paymentCode: string | null;
   clientName: string;
   totalAmount: string;
   fiscalNumber: string | null;

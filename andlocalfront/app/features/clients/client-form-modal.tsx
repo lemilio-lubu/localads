@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { BadgeCheck, CalendarClock, CircleAlert, IdCard, KeyRound, Mail, MapPin, Phone, UserCog, UserPen, UserPlus, UserRound, Wallet, type LucideIcon } from "lucide-react";
+import { BadgeCheck, Building2, CalendarClock, CircleAlert, IdCard, KeyRound, Mail, MapPin, Phone, UserCog, UserPen, UserPlus, UserRound, Wallet, type LucideIcon } from "lucide-react";
 import Image from "next/image";
 import { FormEvent, useEffect, useState } from "react";
 import FormError from "../../components/molecules/form-error";
@@ -12,15 +12,22 @@ import Section from "../../components/molecules/form-section";
 import form from "../../components/molecules/form-layout.module.css";
 import ModalShell from "../../components/organisms/modal-shell";
 import { createAdminClient, getCreditTermOptions, resetAdminClientPassword, updateAdminClient, type AdminClient, type AdminClientWithCredentials, type AdminPlatform, type SaveAdminClient } from "../../lib/admin-clients-api";
+import { addCompanyBranch } from "../../lib/admin-companies-api";
 import { assignClientManager, getTeam, type TeamMember } from "../../lib/team-api";
 import { normalizeRuc, rucKind, validateClientFields, type ClientProfileField } from "../../lib/form-validation";
 import styles from "./client-form-modal.module.css";
 import { TextInput, Select } from "../../components/atoms/text-field";
 import ToggleChip from "../../components/atoms/toggle-chip";
 import Button from "../../components/atoms/button";
+import { platformLogo } from "../../lib/platform-logos";
+
+export type BranchTarget = { id: string; name: string; accessUsername: string | null; branches: AdminClient[] };
 
 type Props = {
   client: AdminClient | null;
+  company?: BranchTarget | null;
+  onEditCompany?: (companyId: string) => void;
+  onConvert?: (client: AdminClient) => void;
   open: boolean;
   /* Solo el admin elige gestor. Un gestor se asigna a sí mismo y el backend lo
      toma del token, así que el selector le sobra y se le oculta. */
@@ -32,9 +39,9 @@ type Props = {
 };
 
 const platformOptions: { value: AdminPlatform; label: string; logo: string; width: number; height: number }[] = [
-  { value: "META", label: "Meta", logo: "/figma/meta.svg", width: 28, height: 19 },
-  { value: "GOOGLE", label: "Google", logo: "/figma/google.svg", width: 22, height: 24 },
-  { value: "TIKTOK", label: "TikTok", logo: "/figma/tiktok.svg", width: 20, height: 22 },
+  { value: "META", label: "Meta", logo: platformLogo("META"), width: 28, height: 19 },
+  { value: "GOOGLE", label: "Google", logo: platformLogo("GOOGLE"), width: 22, height: 24 },
+  { value: "TIKTOK", label: "TikTok", logo: platformLogo("TIKTOK"), width: 20, height: 22 },
 ];
 
 /* Cada tipo dice qué implica, no solo cómo se llama: quien crea el cliente
@@ -46,20 +53,24 @@ const accountOptions: { value: SaveAdminClient["accountType"]; label: string; de
 
 const creditPresets = [15, 30, 45, 60];
 
-export default function ClientFormModal({ client, open, isAdmin = false, onClose, onSaved, onCreated, onPasswordReset }: Props) {
+export default function ClientFormModal({ client, company = null, onEditCompany, onConvert, open, isAdmin = false, onClose, onSaved, onCreated, onPasswordReset }: Props) {
   const reduceMotion = useReducedMotion();
+  const newBranch = !client && company ? company : null;
+  const template = newBranch?.branches.at(-1) ?? null;
+  const base = client ?? template;
+  const branchOf = client?.company ?? (newBranch ? { id: newBranch.id, name: newBranch.name } : null);
   const [name, setName] = useState(client?.name ?? "");
-  const [email, setEmail] = useState(client?.email ?? "");
-  const [ruc, setRuc] = useState(client?.ruc ?? "");
-  const [address, setAddress] = useState(client?.address ?? "");
-  const [phone, setPhone] = useState(client?.phone ?? "");
-  const [accountType, setAccountType] = useState<SaveAdminClient["accountType"]>(client?.account.type ?? "PREPAGO");
-  const [platforms, setPlatforms] = useState<AdminPlatform[]>(client?.account.platforms ?? ["META"]);
+  const [email, setEmail] = useState(base?.email ?? "");
+  const [ruc, setRuc] = useState(base?.ruc ?? "");
+  const [address, setAddress] = useState(base?.address ?? "");
+  const [phone, setPhone] = useState(base?.phone ?? "");
+  const [accountType, setAccountType] = useState<SaveAdminClient["accountType"]>(base?.account.type ?? "PREPAGO");
+  const [platforms, setPlatforms] = useState<AdminPlatform[]>(base?.account.platforms ?? ["META"]);
   // Una cuenta pospago necesita al menos un dia de credito (BR-029), asi que
   // el valor inicial es valido y el campo no admite cero.
-  const [creditDays, setCreditDays] = useState(client?.account.creditDays || 30);
-  const [creditLimit, setCreditLimit] = useState(client?.account.creditLimit?.toString() ?? "");
-  const [managerId, setManagerId] = useState(client?.manager?.id ?? "");
+  const [creditDays, setCreditDays] = useState(base?.account.creditDays || 30);
+  const [creditLimit, setCreditLimit] = useState(base?.account.creditLimit ? base.account.creditLimit.toString() : "");
+  const [managerId, setManagerId] = useState(base?.manager?.id ?? "");
   const [managers, setManagers] = useState<TeamMember[]>([]);
   /* Con Migo, solo los días que tienen plazo de pago allí: otros dejarían la
      factura pospago pendiente. null: número libre, como antes. */
@@ -95,10 +106,10 @@ export default function ClientFormModal({ client, open, isAdmin = false, onClose
       if (!active || !days?.length) return;
       setCreditTermDays(days);
       // Un cliente nuevo arranca en un plazo que existe: 30 si está, si no el primero.
-      if (!client) setCreditDays((current) => days.includes(current) ? current : days.includes(30) ? 30 : days[0]);
+      if (!client && !template) setCreditDays((current) => days.includes(current) ? current : days.includes(30) ? 30 : days[0]);
     }).catch(() => undefined);
     return () => { active = false; };
-  }, [client, open]);
+  }, [client, open, template]);
 
   function togglePlatform(platform: AdminPlatform) {
     setPlatforms((current) => current.includes(platform) ? current.filter((item) => item !== platform) : [...current, platform]);
@@ -126,6 +137,8 @@ export default function ClientFormModal({ client, open, isAdmin = false, onClose
           ? { ...saved, manager: (await assignClientManager(client.id, managerId || null)).manager }
           : saved;
         onSaved(reassigned);
+      } else if (newBranch) {
+        onSaved(await addCompanyBranch(newBranch.id, { ...input, managerId: isAdmin ? managerId || null : undefined }));
       } else {
         const created = await createAdminClient({ ...input, managerId: isAdmin ? managerId || null : undefined });
         onSaved(created);
@@ -148,22 +161,22 @@ export default function ClientFormModal({ client, open, isAdmin = false, onClose
 
   return (
     <ModalShell open={open} labelledBy="client-form-title" className={styles.modal} onClose={onClose}>
-      <FormHeader titleId="client-form-title" Icon={client ? UserPen : UserPlus} eyebrow="cliente" title={client ? client.name : "Nuevo cliente"} subtitle={client ? "Editar datos, cuenta y plataformas" : undefined} />
+      <FormHeader titleId="client-form-title" Icon={branchOf ? Building2 : client ? UserPen : UserPlus} eyebrow={branchOf ? `sucursal de ${branchOf.name}` : "cliente"} title={client ? client.name : newBranch ? `Nueva sucursal de ${newBranch.name}` : "Nuevo cliente"} subtitle={client ? "Editar datos, cuenta y plataformas" : newBranch ? branchesLine(newBranch.branches) : undefined} />
 
       {/* noValidate: el globo nativo del navegador habla con su propia voz y no
           admite estilo. El mensaje lo escribe el producto, junto a cada campo. */}
       <form className={`${form.form} ${styles.layout}`} onSubmit={submit} noValidate>
         <Section title="Identidad" className={styles.identity}>
           <div className={form.grid}>
-            <Field className={form.wide} label="Nombre o razón social" Icon={UserRound} error={shown("name")}>
-              {({ id, describedBy, invalid }) => <TextInput id={id} value={name} onChange={(event) => { setName(event.target.value); setError(""); }} onBlur={touch("name")} maxLength={80} autoComplete="organization" placeholder="Ej. Comercial Andina S.A." aria-invalid={invalid} aria-describedby={describedBy} />}
+            <Field className={form.wide} label={branchOf ? "Nombre de la sucursal" : "Nombre o razón social"} Icon={UserRound} error={shown("name")}>
+              {({ id, describedBy, invalid }) => <TextInput id={id} value={name} onChange={(event) => { setName(event.target.value); setError(""); }} onBlur={touch("name")} maxLength={80} autoComplete="organization" placeholder={branchOf ? `Ej. ${branchOf.name} Centro` : "Ej. Comercial Andina S.A."} aria-invalid={invalid} aria-describedby={describedBy} />}
             </Field>
             <Field label="RUC" Icon={IdCard} error={shown("ruc")} hint={kind
               ? <span className={fieldStyles.valid}><BadgeCheck size={14} aria-hidden="true" />RUC válido · {kind}</span>
               : `${rucDigits}/13 dígitos`}>
               {({ id, describedBy, invalid }) => <TextInput id={id} className={fieldStyles.mono} value={ruc} onChange={(event) => { setRuc(event.target.value); setError(""); }} onBlur={touch("ruc")} inputMode="numeric" autoComplete="off" maxLength={17} placeholder="1790011674001" aria-invalid={invalid} aria-describedby={describedBy} />}
             </Field>
-            <Field label="Correo" Icon={Mail} error={shown("email")}>
+            <Field label={branchOf ? "Correo para facturas" : "Correo"} Icon={Mail} error={shown("email")} hint={branchOf ? "Solo para las facturas: se entra con el acceso de la empresa" : undefined}>
               {({ id, describedBy, invalid }) => <TextInput id={id} type="email" value={email} onChange={(event) => { setEmail(event.target.value); setError(""); }} onBlur={touch("email")} autoComplete="email" placeholder="facturacion@empresa.ec" aria-invalid={invalid} aria-describedby={describedBy} />}
             </Field>
           </div>
@@ -191,7 +204,7 @@ export default function ClientFormModal({ client, open, isAdmin = false, onClose
                     {({ id, describedBy, invalid }) => <><TextInput id={id} type="number" min="0.01" step="0.01" inputMode="decimal" value={creditLimit} onChange={(event) => { setCreditLimit(event.target.value); setError(""); }} onBlur={touch("creditLimit")} aria-invalid={invalid} aria-describedby={describedBy} placeholder="1000.00" /><span className={styles.suffix}>USD</span></>}
                   </Field>
                   {creditTermDays ? (
-                    <Field label="Días de crédito" Icon={CalendarClock} error={shown("creditDays")} hint="Plazos de pago creados en Migo">
+                    <Field className={styles.creditDays} label="Días de crédito" Icon={CalendarClock} error={shown("creditDays")} hint="Plazos de pago creados en Migo">
                       {({ id, describedBy, invalid }) => (
                         <>
                           <Select id={id} value={creditDays} onChange={(event) => { setCreditDays(Number(event.target.value)); setError(""); }} onBlur={touch("creditDays")} aria-invalid={invalid} aria-describedby={describedBy}>
@@ -254,12 +267,25 @@ export default function ClientFormModal({ client, open, isAdmin = false, onClose
             ))}
           </div>
           {/* Solo se habla cuando hay algo que advertir. */}
+          {newBranch && template && <p className={form.sectionNote}>Marcadas como en {template.name}; cámbialas si esta sucursal usa otras.</p>}
           {client
             ? <p className={form.sectionNote}>Al dar de baja una plataforma, sus recargas pendientes quedan en stop. Reactivarla conserva el saldo y requiere reanudar las recargas manualmente.</p>
             : !platforms.length && <p className={form.sectionNote}>Sin plataformas el cliente no podrá recargar hasta que habilites alguna.</p>}
         </Section>
 
-        {client && (
+        {client?.company && (
+          <Section title="Acceso al portal" className={styles.wide}>
+            <div className={styles.accessRow}><p><KeyRound size={16} strokeWidth={1.75} aria-hidden="true" />Esta sucursal usa el acceso de la empresa {client.company.name}.</p>{onEditCompany && <Button variant="secondary" onClick={() => onEditCompany(client.company!.id)}>Ir a editar empresa</Button>}</div>
+          </Section>
+        )}
+
+        {client && !client.company && onConvert && (
+          <Section title="Empresa" className={styles.wide}>
+            <div className={styles.accessRow}><p><Building2 size={16} strokeWidth={1.75} aria-hidden="true" />Si tiene varias sucursales, conviértelo en empresa: entrará a todas con este mismo acceso.</p><Button variant="secondary" onClick={() => onConvert(client)}>Convertir en empresa</Button></div>
+          </Section>
+        )}
+
+        {client && !client.company && (
           <Section title="Acceso al portal" className={styles.wide}>
             {resetStep === "idle"
               ? <div className={styles.accessRow}><p><KeyRound size={16} strokeWidth={1.75} aria-hidden="true" />Genera una contraseña temporal nueva.</p><Button variant="secondary" onClick={() => setResetStep("confirm")}>Restablecer contraseña</Button></div>
@@ -277,13 +303,22 @@ export default function ClientFormModal({ client, open, isAdmin = false, onClose
         <FormError message={error} />
 
         <footer className={form.footer}>
-          {!client && <p><KeyRound size={16} strokeWidth={1.75} aria-hidden="true" />Se generará una contraseña temporal que verás una sola vez.</p>}
+          {!client && <p><KeyRound size={16} strokeWidth={1.75} aria-hidden="true" />{newBranch
+            ? `No se crea otro acceso: se entra con el de ${newBranch.name}${newBranch.accessUsername ? ` (${newBranch.accessUsername})` : ""}, que verá esta sucursal al instante.`
+            : "Se generará una contraseña temporal que verás una sola vez."}</p>}
           <div>
             <Button variant="ghost" onClick={onClose}>Cancelar</Button>
-            <Button variant="elevated" size="cta" type="submit" disabled={pending}>{pending ? "Guardando…" : client ? "Guardar cambios" : "Crear cliente"}</Button>
+            <Button variant="elevated" size="cta" type="submit" disabled={pending}>{pending ? "Guardando…" : client ? "Guardar cambios" : newBranch ? "Crear sucursal" : "Crear cliente"}</Button>
           </div>
         </footer>
       </form>
     </ModalShell>
   );
+}
+
+function branchesLine(branches: AdminClient[]) {
+  if (!branches.length) return undefined;
+  const names = branches.map((branch) => branch.name);
+  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} y ${names.at(-1)}`;
+  return `Ya tiene ${branches.length} ${branches.length === 1 ? "sucursal" : "sucursales"}: ${list}`;
 }

@@ -23,3 +23,7 @@
   .trigger { transition-duration: 0ms; }
   .trigger:active { transform: none; }
 }
+@media (max-width: 480px) {
+  .compact { position: relative; width: var(--button-height); padding: 0; }
+  .compact .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}

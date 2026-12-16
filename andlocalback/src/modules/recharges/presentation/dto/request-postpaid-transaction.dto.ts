@@ -5,6 +5,7 @@ import {
   IsArray,
   IsEnum,
   IsNotEmpty,
+  IsOptional,
   IsString,
   Matches,
   MaxLength,
@@ -36,6 +37,12 @@ export class RequestPostpaidTransactionDto {
   @IsNotEmpty()
   @MaxLength(100)
   accountId!: string;
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  billingProfileId?: string;
 
   @Type(() => RequestPostpaidTransactionDetailDto)
   @IsArray()

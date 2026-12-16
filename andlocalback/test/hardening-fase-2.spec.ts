@@ -1,4 +1,5 @@
 import { Controller, Get, INestApplication, NotFoundException } from "@nestjs/common";
+import { tokenClientAccess } from "./support/client-access";
 import { APP_FILTER } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 import { Prisma } from "../src/database/prisma-client";
@@ -333,7 +334,7 @@ describe("2.2 eventos de administracion", () => {
     const view = { id: "c1", name: "Cliente", email: "c@example.test", ruc: "1790012345001", manager: { id: "g1", username: "g1" }, status: "ACTIVE", account: { type: "PREPAGO", creditDays: 0, creditLimit: 0, platforms: ["META"] } } as unknown as AdminClientView;
     const repository = {
       findById: vi.fn().mockResolvedValue(view), update: vi.fn().mockResolvedValue(view), assignManager: vi.fn().mockResolvedValue(view),
-      deactivate: vi.fn().mockResolvedValue(view), findLoginUsername: vi.fn().mockResolvedValue("c@example.test"), resetPassword: vi.fn().mockResolvedValue(true),
+      deactivate: vi.fn().mockResolvedValue(view), findLoginUsername: vi.fn().mockResolvedValue("c@example.test"), resetPassword: vi.fn().mockResolvedValue(true), companyOf: vi.fn().mockResolvedValue(null),
     } as unknown as ClientAdminRepository;
     const clients = new ManageClients(repository, issuer, audit);
     await clients.update("c1", { ruc: "1790012345001", email: "nuevo@example.test", administratorId: "admin-1" }, {});
@@ -348,10 +349,10 @@ describe("2.2 eventos de administracion", () => {
 
   it("comprobantes: quien lo abre y quien lo intenta sin permiso", async () => {
     const audit = recordingAudit();
-    const database = { paymentReceipt: { findUnique: vi.fn().mockResolvedValue({ originalName: "t.png", mimeType: "image/png", url: "r2://k", payment: { transaction: { clientId: "client-1", client: { managerId: "gestor-1" } } } }) } };
+    const database = { paymentReceipt: { findUnique: vi.fn().mockResolvedValue({ id: "rcp-1", originalName: "t.png", mimeType: "image/png", url: "r2://k", clientId: "client-1" }), findFirst: vi.fn().mockResolvedValue(null) } };
     const storage = { put: vi.fn(), get: vi.fn().mockResolvedValue(Buffer.from("x")) };
     const response = { type: vi.fn(), set: vi.fn(), send: vi.fn() };
-    const controller = new SecureFilesController(database as never, storage, audit);
+    const controller = new SecureFilesController(database as never, storage, audit, tokenClientAccess());
     const principal = (userId: string, role: "ADMIN" | "GESTOR") => ({ userId, username: userId, role, clientId: null, accountId: null, accountType: null });
     await controller.receiptContent("rcp-1", principal("admin-1", "ADMIN"), response as never);
     await controller.receiptContent("rcp-1", principal("gestor-2", "GESTOR"), response as never).catch(() => undefined);
@@ -436,7 +437,7 @@ describe("2.2 consulta del registro", () => {
   it("cada accion del registro esta en un solo grupo", () => {
     const grouped = Object.values(actionsByCategory).flat();
     expect(new Set(grouped).size).toBe(grouped.length);
-    expect(grouped).toHaveLength(28);
+    expect(grouped).toHaveLength(32);
   });
 
   it("solo el admin la consulta", () => {

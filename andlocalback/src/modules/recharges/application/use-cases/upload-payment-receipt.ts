@@ -1,8 +1,9 @@
 import { ApplicationError } from "../../../../common/errors/application.error";
 import { DomainError } from "../../domain/core/domain-error";
+import { withFreshPaymentCode } from "../with-fresh-payment-code";
 import { ReceiptAllocationPolicy } from "../../domain/policies/receipt-allocation.policy";
 import { ReceiptUpload } from "../../domain/recharge.types";
-import { ReceiptProcessor } from "../ports/recharge.ports";
+import { PaymentCodeGenerator, ReceiptProcessor } from "../ports/recharge.ports";
 import {
   PaymentReceiptPersistencePort,
   TransactionReceiptSnapshot,
@@ -11,8 +12,7 @@ import {
 export type UploadPaymentReceiptCommand = Readonly<{
   /* Uno o varios pagos; varios solo en pospago (ReceiptAllocationPolicy). */
   paymentIds: readonly string[];
-  /** Future authenticated principal; optional only for the temporary demo adapter. */
-  clientId?: string;
+  clientIds?: readonly string[];
   file: ReceiptUpload;
 }>;
 
@@ -21,6 +21,7 @@ export class UploadPaymentReceipt {
   constructor(
     private readonly persistence: PaymentReceiptPersistencePort,
     private readonly receiptProcessor: ReceiptProcessor,
+    private readonly paymentCodes: PaymentCodeGenerator,
     private readonly policy = new ReceiptAllocationPolicy(),
   ) {}
 
@@ -29,12 +30,13 @@ export class UploadPaymentReceipt {
     if (paymentIds.length === 0 || paymentIds.some((id) => id.length === 0)) {
       throw new ApplicationError("PAYMENT_REQUIRED", "El pago es obligatorio");
     }
-    if (command.clientId !== undefined) {
-      this.assertRequired(command.clientId, "CLIENT_REQUIRED", "El cliente no puede estar vacio");
+    if (command.clientIds !== undefined && command.clientIds.length === 0) {
+      throw new ApplicationError("CLIENT_REQUIRED", "El cliente no puede estar vacio");
     }
     const payments = await this.persistence.loadPaymentsForReceipt([...new Set(paymentIds)]);
     if (payments.length !== new Set(paymentIds).size) throw new ApplicationError("PAYMENT_NOT_FOUND", "El pago no existe", 404);
-    if (command.clientId !== undefined && payments.some((payment) => payment.clientId !== command.clientId)) {
+    const owned = command.clientIds && new Set(command.clientIds);
+    if (owned && payments.some((payment) => !owned.has(payment.clientId))) {
       throw new ApplicationError("PAYMENT_NOT_OWNED", "El pago no pertenece al cliente", 409);
     }
     const byId = new Map(payments.map((payment) => [payment.id, payment]));
@@ -47,18 +49,21 @@ export class UploadPaymentReceipt {
     }
 
     const stored = await this.receiptProcessor.process(command.file);
-    return this.persistence.saveUploadedReceipt({
+    return withFreshPaymentCode(this.paymentCodes, (code) => this.persistence.saveUploadedReceipt({
       clientId: ordered[0]!.clientId,
+      clientIds: [...new Set(ordered.map((payment) => payment.clientId))],
+      groupId: this.policy.payingGroup(ordered),
       payments: ordered.map((payment) => ({ id: payment.id, expectedVersion: payment.version })),
       receipt: {
         id: stored.id,
+        code,
         originalName: stored.originalName,
         mimeType: stored.mimeType,
         size: stored.size,
         url: stored.url,
         checksum: stored.checksum,
       },
-    });
+    }));
   }
 
   private assertRequired(value: string, code: string, message: string): void {

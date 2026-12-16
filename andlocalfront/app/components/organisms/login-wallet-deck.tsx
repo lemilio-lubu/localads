@@ -4,6 +4,7 @@ import { motion, useMotionTemplate, useMotionValue, useReducedMotion, useSpring,
 import Image from "next/image";
 import { PointerEvent, useState } from "react";
 import styles from "./login-wallet-deck.module.css";
+import { platformLogo } from "../../lib/platform-logos";
 
 /* Las tres tarjetas de la billetera del portal, como ilustración del login:
    quien entra ve de un vistazo qué hay dentro -sus plataformas de pauta, cada
@@ -13,9 +14,9 @@ import styles from "./login-wallet-deck.module.css";
 export type DeckState = "idle" | "gathering" | "launching";
 
 const cards = [
-  { id: "tiktok", label: "TikTok", logo: "/figma/tiktok.svg", w: 22, h: 26, amount: "US$ 1.250,00", className: styles.tiktok },
-  { id: "google", label: "Google", logo: "/figma/google.svg", w: 22, h: 24, amount: "US$ 860,40", className: styles.google },
-  { id: "meta", label: "Meta", logo: "/figma/meta.svg", w: 28, h: 19, amount: "US$ 2.340,15", className: styles.meta },
+  { id: "tiktok", label: "TikTok", logo: platformLogo("tiktok"), w: 22, h: 26, amount: "US$ 1.250,00", className: styles.tiktok },
+  { id: "google", label: "Google", logo: platformLogo("google"), w: 22, h: 24, amount: "US$ 860,40", className: styles.google },
+  { id: "meta", label: "Meta", logo: platformLogo("meta"), w: 28, h: 19, amount: "US$ 2.340,15", className: styles.meta },
 ] as const;
 
 /* Abanico: la del centro al frente; las de los lados giran y se abren. */

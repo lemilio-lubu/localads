@@ -2,6 +2,7 @@ import { ManagerScope } from "../../../../common/access/manager-scope";
 import { SecurityAuditLog } from "../../../../common/audit/security-audit.port";
 import { ApplicationError } from "../../../../common/errors/application.error";
 import { ClientProfileInput, optionalContact, validateClientProfile } from "../../domain/client-profile";
+import { NewClientProfiles } from "./new-client-profiles";
 import { validateRuc } from "../../domain/ruc";
 import { ClientAdminRepository, UpdateClientInput } from "../ports/client-admin.repository";
 import { ClientCredentialsIssuer } from "../ports/client-credentials.port";
@@ -13,7 +14,11 @@ export class ManageClients {
     private readonly credentials: ClientCredentialsIssuer,
     private readonly audit: SecurityAuditLog,
     private readonly creditTerms: CreditTermsCatalog = ANY_CREDIT_DAYS,
-  ) {}
+  ) {
+    this.newProfiles = new NewClientProfiles(creditTerms);
+  }
+
+  private readonly newProfiles: NewClientProfiles;
 
   /* Los días que ofrece la ficha del cliente pospago; null, número libre. */
   async creditTermOptions() { return { days: await this.creditTerms.allowedDays() }; }
@@ -40,9 +45,7 @@ export class ManageClients {
      token; lo que pida el cuerpo se ignora. Un admin elige gestor o lo deja
      sin asignar. */
   async create(profile: ClientProfileInput, scope: ManagerScope, requestedManagerId?: string | null) {
-    const input = { ...profile, ruc: validateRuc(profile.ruc), creditLimit: profile.creditLimit ?? 0, address: optionalContact(profile.address) ?? null, phone: optionalContact(profile.phone) ?? null };
-    validateClientProfile(input, { requirePostpaidLimit: true });
-    if (input.accountType === "POSTPAGO") await this.assertBillableCreditDays(input.creditDays);
+    const input = await this.newProfiles.prepare(profile);
     const managerId = scope.managerId ?? requestedManagerId?.trim() ?? null;
     const { username, temporaryPassword, passwordHash } = await this.credentials.prepare(input.email);
     const client = await this.clients.create(input, { username, passwordHash }, managerId || null);
@@ -99,6 +102,8 @@ export class ManageClients {
      alta. */
   async resetPassword(id: string, scope: ManagerScope) {
     const client = await this.get(id, scope);
+    const company = await this.clients.companyOf(id);
+    if (company) throw new ApplicationError("CLIENT_USES_COMPANY_ACCESS", `Esta sucursal entra con el acceso de la empresa ${company.name}. Restablece la contraseña desde la empresa.`, 409);
     const username = await this.clients.findLoginUsername(id);
     if (!username) throw new ApplicationError("CLIENT_LOGIN_NOT_FOUND", "El cliente no tiene acceso al portal", 409);
     const { temporaryPassword, passwordHash } = await this.credentials.issue(username);
@@ -115,12 +120,5 @@ export class ManageClients {
     return client;
   }
 
-  /* Con Migo, una factura pospago necesita un plazo de pago con esos días:
-     sin él se quedaría pendiente. */
-  private async assertBillableCreditDays(days: number) {
-    const allowed = await this.creditTerms.allowedDays();
-    if (allowed === null || allowed.includes(days)) return;
-    const options = allowed.length ? `Elige uno de estos: ${allowed.join(", ")} días, o` : "Primero";
-    throw new ApplicationError("CREDIT_DAYS_WITHOUT_TERM", `En Migo no hay un plazo de pago de ${days} días. ${options} crea «Crédito ${days} días» en Migo.`, 409);
-  }
+  private assertBillableCreditDays(days: number) { return this.newProfiles.assertBillableCreditDays(days); }
 }

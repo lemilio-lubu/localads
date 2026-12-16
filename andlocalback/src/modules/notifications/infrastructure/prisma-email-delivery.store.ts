@@ -37,7 +37,7 @@ export class PrismaEmailDeliveryStore implements EmailDeliveryStorePort {
         LIMIT ${limit}
         FOR UPDATE SKIP LOCKED
       )
-      RETURNING "id", "recipientUserId", "type", "title", "body", "linkPath", "dedupeKey", "emailAttempts"
+      RETURNING "id", "recipientUserId", "type", "title", "body", "linkPath", "branchName", "dedupeKey", "emailAttempts"
     `;
   }
 }

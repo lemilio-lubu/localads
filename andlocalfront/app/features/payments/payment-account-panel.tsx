@@ -12,8 +12,8 @@ import InlineNotice from "../../components/molecules/inline-notice";
    recarga, la página de pago), siempre con la misma tarjeta. */
 type ViewOptions = { note?: ReactNode; compact?: boolean; amount?: number | null; detailed?: boolean };
 
-export default function PaymentAccountPanel({ note, compact, amount, detailed }: ViewOptions) {
-  const [state, retry] = usePaymentAccount();
+export default function PaymentAccountPanel({ note, compact, amount, detailed, clientId }: ViewOptions & { clientId?: string }) {
+  const [state, retry] = usePaymentAccount(true, clientId);
   return <PaymentAccountView state={state} retry={retry} note={note} compact={compact} amount={amount} detailed={detailed} />;
 }
 

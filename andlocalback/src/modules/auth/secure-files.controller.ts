@@ -6,28 +6,23 @@ import { CurrentUser } from "./auth.decorators";
 import { AuthPrincipal } from "./auth.types";
 import { RECEIPT_OBJECT_STORAGE, ReceiptObjectStorage } from "../storage/receipt-object-storage";
 import { SECURITY_AUDIT_LOG, SecurityAuditLog } from "../../common/audit/security-audit.port";
+import { receiptOwnershipWhere } from "../../common/access/manager-scope";
+import { Prisma } from "../../database/prisma-client";
+import { ClientAccessPolicy } from "./client-access.policy";
 
-type ReceiptOwner = Readonly<{ clientId: string; client: { managerId: string | null } }>;
-
-/* Quién puede abrir un comprobante:
-   - ADMIN, cualquiera.
-   - GESTOR, solo los de clientes de su cartera. Fuera de ella responde 404,
-     como el resto de recortes por cartera: un 403 confirmaría que existe y
-     de quién es. Antes el gestor recibía 403 siempre, porque esta regla es
-     anterior a su rol y solo miraba clientId, que un gestor no tiene: veía la
-     verificación de su cliente pero no podía abrir la evidencia.
-   - CLIENT, solo los suyos (403 si no). */
-function assertCanRead(user: AuthPrincipal, owner: ReceiptOwner) {
+async function assertCanRead(user: AuthPrincipal, receipt: Readonly<{ id: string; clientId: string }>, database: PrismaService, access: ClientAccessPolicy) {
   if (user.role === "ADMIN") return;
   if (user.role === "GESTOR") {
-    if (owner.client.managerId !== user.userId) throw new NotFoundException("Comprobante no encontrado");
+    const owned = await database.paymentReceipt.findFirst({ where: { id: receipt.id, ...(receiptOwnershipWhere({ managerId: user.userId }) as Prisma.PaymentReceiptWhereInput) }, select: { id: true } });
+    if (!owned) throw new NotFoundException("Comprobante no encontrado");
     return;
   }
-  if (user.clientId !== owner.clientId) throw new ForbiddenException("No puedes consultar este comprobante");
+  const branches = user.role === "CLIENT" ? await access.clientIds(user).catch(() => []) : [];
+  if (!branches.includes(receipt.clientId)) throw new ForbiddenException("No puedes consultar este comprobante");
 }
 
 /* El dueño de la transferencia es su cliente, cubra uno o varios pagos. */
-const ownerSelect = { clientId: true, client: { select: { managerId: true } } } as const;
+const ownerSelect = { id: true, clientId: true } as const;
 
 @Controller("files")
 export class SecureFilesController {
@@ -35,6 +30,7 @@ export class SecureFilesController {
     private readonly database: PrismaService,
     @Inject(RECEIPT_OBJECT_STORAGE) private readonly storage: ReceiptObjectStorage,
     @Inject(SECURITY_AUDIT_LOG) private readonly audit: SecurityAuditLog,
+    private readonly access: ClientAccessPolicy,
   ) {}
 
   @Get("receipts/:receiptId/content")
@@ -51,7 +47,7 @@ export class SecureFilesController {
     if (!receipt) throw new NotFoundException("Comprobante no encontrado");
     /* Quien abre un comprobante bancario, y quien lo intenta sin permiso. */
     const target = { type: "RECEIPT", id: receiptId } as const;
-    try { assertCanRead(user, receipt); }
+    try { await assertCanRead(user, receipt, this.database, this.access); }
     catch (error) { await this.audit.record({ action: "RECEIPT_ACCESS_DENIED", outcome: "DENIED", actorUserId: user.userId, target, detail: { role: user.role } }); throw error; }
     await this.audit.record({ action: "RECEIPT_VIEWED", outcome: "SUCCESS", actorUserId: user.userId, target, detail: { role: user.role } });
     return this.sendReceipt(response, receipt.url, receipt.originalName, receipt.mimeType);

@@ -5,20 +5,22 @@ import { ManagerScope, clientOwnershipWhere } from "../../../common/access/manag
 import { ApplicationError } from "../../../common/errors/application.error";
 import { appendBusinessEvents } from "../../../common/events/outbox";
 import { uniqueViolation } from "../../../database/unique-violation";
+import { assertIdentityAvailable } from "./client-identity";
 import { PrismaService } from "../../../database/prisma.service";
-import { AdminClientDetailView, ClientAdminRepository, ClientPlatformSummary, UpdateClientInput } from "../application/ports/client-admin.repository";
+import { AdminClientDetailView, AdminClientView, ClientAdminRepository, ClientPlatformSummary, UpdateClientInput } from "../application/ports/client-admin.repository";
 import { PreparedCredentials } from "../application/ports/client-credentials.port";
 import { ClientProfileInput } from "../domain/client-profile";
 import { generatePaymentReference } from "../domain/payment-reference";
 import { AccountType, AdvertisingPlatform } from "../../recharges/domain/recharge.types";
 import { pausePlatformDetails } from "../../recharges/infrastructure/persistence/platform-lifecycle";
 
-const clientInclude = {
+export const clientInclude = {
   pautas: true,
   accounts: true,
   // El gestor responsable se muestra en la fila de Clientes; solo hace falta
   // como quien lo lee, no el registro entero.
   manager: { select: { id: true, username: true } },
+  group: { select: { id: true, name: true, _count: { select: { clients: true } } } },
   // "Recargado" = lo que efectivamente llegó a las pautas: monto de pauta de
   // las transacciones completadas, sin comisiones ni impuestos. El pago abierto
   // de las no rechazadas da el vencimiento que alimenta la cuenta atrás del plazo.
@@ -31,7 +33,7 @@ const clientInclude = {
 /* Mismos estados de pago abierto que usa el detalle del cliente. */
 const OPEN_PAYMENT_STATUSES = ["PENDING", "IN_CREDIT", "OVERDUE", "UNDER_REVIEW"];
 
-type ClientRecord = Prisma.ClientGetPayload<{ include: typeof clientInclude }>;
+export type ClientRecord = Prisma.ClientGetPayload<{ include: typeof clientInclude }>;
 
 /* Sin recorte ni filtro el where queda vacio y la consulta devuelve todo: ese
    es el admin. Con managerId sale la cartera de ese gestor; con `unassigned`,
@@ -44,80 +46,41 @@ export class PrismaClientAdminRepository implements ClientAdminRepository {
 
   async create(input: ClientProfileInput, credentials: Pick<PreparedCredentials, "username" | "passwordHash">, managerId: string | null = null) {
     try {
-      const clientId = randomUUID();
-      const accountId = randomUUID();
       /* Cliente, cuenta, pautas y usuario en una sola transaccion: si el
          UNIQUE de username choca, no queda un cliente sin acceso a medias. */
       const record = await this.prisma.$transaction(async (database) => {
-        /* El gestor se comprueba dentro de la transaccion: si entre la
-           validacion y el alta lo dieran de baja, el cliente no nace colgando
-           de una cartera inactiva. */
-        if (managerId) {
-          const manager = await database.authUser.findFirst({ where: { id: managerId, role: "GESTOR", status: "ACTIVE" }, select: { id: true } });
-          if (!manager) throw new ApplicationError("MANAGER_NOT_ACTIVE", "El gestor no existe o no esta activo", 409);
-        }
-        const created = await database.client.create({
-          data: {
-            id: clientId,
-            name: input.name.trim(),
-            ruc: input.ruc,
-            address: input.address ?? null,
-            phone: input.phone ?? null,
-            paymentReference: generatePaymentReference(),
-            email: input.email.trim().toLowerCase(),
-            status: "ACTIVE",
-            managerId,
-            pautas: {
-              create: input.platforms.map((platform) => ({
-                id: randomUUID(),
-                platform,
-                status: "ACTIVE",
-                currentBalance: new Prisma.Decimal(0),
-                activatedAt: new Date(),
-              })),
-            },
-            accounts: {
-              create: {
-                id: accountId,
-                status: "ACTIVE",
-                type: input.accountType,
-                creditDays: input.accountType === "PREPAGO" ? 0 : input.creditDays,
-                creditLimit: new Prisma.Decimal(input.accountType === "PREPAGO" ? 0 : input.creditLimit ?? 0),
-              },
-            },
-          },
-          include: clientInclude,
-        });
-        await database.authUser.create({
+        const created = await createClientRecord(database, input, managerId, null);
+        const user = await database.authUser.create({
           data: {
             username: credentials.username,
             passwordHash: credentials.passwordHash,
             role: "CLIENT",
-            clientId,
-            accountId,
+            clientId: created.id,
+            accountId: created.accounts[0]!.id,
             accountType: input.accountType,
             status: "ACTIVE",
             mustChangePassword: true,
           },
         });
+        await database.clientMembership.create({ data: { userId: user.id, clientId: created.id } });
         return created;
       });
-      return this.toView(record);
+      return toClientView(record);
     } catch (error) {
-      this.handlePersistenceError(error);
+      handlePersistenceError(error);
     }
   }
 
   async list(scope: ManagerScope) {
     const records = await this.prisma.client.findMany({ where: managerWhere(scope), include: clientInclude, orderBy: { createdAt: "desc" } });
-    return records.map((record) => this.toView(record));
+    return records.map((record) => toClientView(record));
   }
 
   /* findFirst y no findUnique: con el recorte del gestor la busqueda deja de
      ser por clave unica, y un cliente ajeno devuelve null, no el registro. */
   async findById(id: string, scope: ManagerScope) {
     const record = await this.prisma.client.findFirst({ where: { id, ...managerWhere(scope) }, include: clientInclude });
-    return record ? this.toView(record) : null;
+    return record ? toClientView(record) : null;
   }
 
   async findDetail(id: string, scope: ManagerScope): Promise<AdminClientDetailView | null> {
@@ -147,6 +110,9 @@ export class PrismaClientAdminRepository implements ClientAdminRepository {
 
     try {
       await this.prisma.$transaction(async (database) => {
+        if (input.ruc !== undefined || input.email !== undefined) {
+          await assertIdentityAvailable(database, { ruc: input.ruc, email: input.email, groupId: current.groupId, exceptClientId: id });
+        }
         await database.client.update({
           where: { id },
           data: {
@@ -158,10 +124,7 @@ export class PrismaClientAdminRepository implements ClientAdminRepository {
             ...(input.status !== undefined && { status: input.status }),
           },
         });
-        /* El correo es el usuario de acceso del cliente: si cambia, el
-           usuario lo sigue en la misma transaccion para que el cliente entre
-           con su correo actual y no con uno que ya no es suyo. */
-        if (input.email !== undefined) {
+        if (input.email !== undefined && !current.groupId) {
           await database.authUser.updateMany({ where: { clientId: id, role: "CLIENT" }, data: { username: input.email.trim().toLowerCase() } });
         }
         await database.account.update({
@@ -173,6 +136,9 @@ export class PrismaClientAdminRepository implements ClientAdminRepository {
             ...(input.status !== undefined && { status: input.status }),
           },
         });
+        if (input.accountType !== undefined) {
+          await database.authUser.updateMany({ where: { clientId: id, role: "CLIENT" }, data: { accountType: input.accountType } });
+        }
         if (input.platforms) {
           const version = await database.client.updateMany({
             where: { id, platformsVersion: input.expectedPlatformsVersion ?? current.platformsVersion },
@@ -207,7 +173,7 @@ export class PrismaClientAdminRepository implements ClientAdminRepository {
       });
       return this.findById(id, {});
     } catch (error) {
-      this.handlePersistenceError(error);
+      handlePersistenceError(error);
     }
   }
 
@@ -242,6 +208,11 @@ export class PrismaClientAdminRepository implements ClientAdminRepository {
     return user?.username ?? null;
   }
 
+  async companyOf(id: string) {
+    const client = await this.prisma.client.findUnique({ where: { id }, select: { group: { select: { id: true, name: true } } } });
+    return client?.group ?? null;
+  }
+
   async resetPassword(id: string, username: string, passwordHash: string) {
     /* El usuario se busca por nombre y cliente a la vez: si entre la lectura y
        la escritura cambiara de dueno, no se toca la clave de otro. */
@@ -253,49 +224,85 @@ export class PrismaClientAdminRepository implements ClientAdminRepository {
       return true;
     });
   }
+}
 
-  private toView(record: ClientRecord) {
-    const account = record.accounts[0];
-    if (!account) throw new ApplicationError("ACCOUNT_NOT_FOUND", "El cliente no tiene una cuenta asociada", 409);
-    return {
-      id: record.id,
-      name: record.name,
-      email: record.email,
-      ruc: record.ruc,
-      address: record.address,
-      phone: record.phone,
-      manager: record.manager ? { id: record.manager.id, username: record.manager.username } : null,
-      status: record.status as "ACTIVE" | "INACTIVE",
-      createdAt: record.createdAt.toISOString(),
-      platformsVersion: record.platformsVersion,
-      account: {
-        id: account.id,
-        type: account.type as AccountType,
-        status: account.status as "ACTIVE" | "INACTIVE",
-        creditDays: account.creditDays,
-        creditLimit: account.creditLimit.toNumber(),
-        platforms: record.pautas.filter((pauta) => pauta.status === "ACTIVE").map((pauta) => pauta.platform as AdvertisingPlatform),
+export async function createClientRecord(database: Prisma.TransactionClient, input: ClientProfileInput, managerId: string | null, groupId: string | null) {
+  if (managerId) {
+    const manager = await database.authUser.findFirst({ where: { id: managerId, role: "GESTOR", status: "ACTIVE" }, select: { id: true } });
+    if (!manager) throw new ApplicationError("MANAGER_NOT_ACTIVE", "El gestor no existe o no esta activo", 409);
+  }
+  await assertIdentityAvailable(database, { ruc: input.ruc, email: input.email, groupId });
+  return database.client.create({
+    data: {
+      id: randomUUID(),
+      name: input.name.trim(),
+      ruc: input.ruc,
+      address: input.address ?? null,
+      phone: input.phone ?? null,
+      paymentReference: generatePaymentReference(),
+      email: input.email.trim().toLowerCase(),
+      status: "ACTIVE",
+      managerId,
+      groupId,
+      pautas: {
+        create: input.platforms.map((platform) => ({
+          id: randomUUID(),
+          platform,
+          status: "ACTIVE",
+          currentBalance: new Prisma.Decimal(0),
+          activatedAt: new Date(),
+        })),
       },
-      /* El pago abierto más antiguo, no el de la última recarga. */
-      nextDueDate: record.rechargeTransactions
-        .flatMap((transaction) => (transaction.payment?.dueDate && OPEN_PAYMENT_STATUSES.includes(transaction.payment.status) ? [transaction.payment.dueDate] : []))
-        .sort((a, b) => a.getTime() - b.getTime())[0]?.toISOString() ?? null,
-      totalRecharged: record.rechargeTransactions
-        .filter((transaction) => transaction.rechargeStatus === "COMPLETED")
-        .reduce((total, transaction) => total.add(transaction.pautaAmount), new Prisma.Decimal(0))
-        .toNumber(),
-    };
-  }
+      accounts: {
+        create: {
+          id: randomUUID(),
+          status: "ACTIVE",
+          type: input.accountType,
+          creditDays: input.accountType === "PREPAGO" ? 0 : input.creditDays,
+          creditLimit: new Prisma.Decimal(input.accountType === "PREPAGO" ? 0 : input.creditLimit ?? 0),
+        },
+      },
+    },
+    include: clientInclude,
+  });
+}
 
-  private handlePersistenceError(error: unknown): never {
-    const target = uniqueViolation(error);
-    if (target !== null) {
-      /* El mismo codigo cubre varios UNIQUE distintos. Distinguirlos importa: el
-         correo lo corrige quien crea el cliente, el usuario no. */
-      if (target.includes("username")) throw new ApplicationError("USERNAME_TAKEN", "Ya existe un acceso con este correo", 409);
-      if (target.includes("ruc")) throw new ApplicationError("CLIENT_RUC_EXISTS", "Ya existe un cliente con este RUC", 409);
-      throw new ApplicationError("CLIENT_EMAIL_EXISTS", "Ya existe un cliente con este correo", 409);
-    }
-    throw error;
+export function toClientView(record: ClientRecord): AdminClientView {
+  const account = record.accounts[0];
+  if (!account) throw new ApplicationError("ACCOUNT_NOT_FOUND", "El cliente no tiene una cuenta asociada", 409);
+  return {
+    id: record.id,
+    name: record.name,
+    email: record.email,
+    ruc: record.ruc,
+    address: record.address,
+    phone: record.phone,
+    manager: record.manager ? { id: record.manager.id, username: record.manager.username } : null,
+    company: record.group ? { id: record.group.id, name: record.group.name, branches: record.group._count.clients } : null,
+    status: record.status as "ACTIVE" | "INACTIVE",
+    createdAt: record.createdAt.toISOString(),
+    platformsVersion: record.platformsVersion,
+    account: {
+      id: account.id,
+      type: account.type as AccountType,
+      status: account.status as "ACTIVE" | "INACTIVE",
+      creditDays: account.creditDays,
+      creditLimit: account.creditLimit.toNumber(),
+      platforms: record.pautas.filter((pauta) => pauta.status === "ACTIVE").map((pauta) => pauta.platform as AdvertisingPlatform),
+    },
+    nextDueDate: record.rechargeTransactions
+      .flatMap((transaction) => (transaction.payment?.dueDate && OPEN_PAYMENT_STATUSES.includes(transaction.payment.status) ? [transaction.payment.dueDate] : []))
+      .sort((a, b) => a.getTime() - b.getTime())[0]?.toISOString() ?? null,
+    totalRecharged: record.rechargeTransactions
+      .filter((transaction) => transaction.rechargeStatus === "COMPLETED")
+      .reduce((total, transaction) => total.add(transaction.pautaAmount), new Prisma.Decimal(0))
+      .toNumber(),
+  };
+}
+export function handlePersistenceError(error: unknown): never {
+  const target = uniqueViolation(error);
+  if (target !== null) {
+    if (target.includes("username")) throw new ApplicationError("USERNAME_TAKEN", "Ya existe un acceso con este correo", 409);
   }
+  throw error;
 }

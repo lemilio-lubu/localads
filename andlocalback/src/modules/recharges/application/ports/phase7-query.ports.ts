@@ -1,3 +1,4 @@
+import type { BillingRecipient } from "../../domain/value-objects/billing-recipient";
 import {
   InvoiceStatus,
   PautaStatus,
@@ -62,6 +63,8 @@ export type TransactionListItemView = Readonly<{
   pausedDetails?: number;
   id: string;
   code: string;
+  paymentCode: string | null;
+  paymentRecharges?: number;
   clientId: string;
   clientName: string;
   accountId: string;
@@ -97,6 +100,7 @@ export type TransactionDetailQueryView = Readonly<{
 
 export type PaymentReceiptClientView = Readonly<{
   id: string;
+  code: string;
   originalName: string;
   mimeType: string;
   size: number;
@@ -159,7 +163,10 @@ export type ClientTransactionDetailView = Readonly<{
     reviewReason: string | null;
     updatedAt: string;
   }> | null;
+  billedTo: BilledToView | null;
 }>;
+
+export type BilledToView = BillingRecipient & Readonly<{ otherData: boolean }>;
 
 export type OcrResultAdminView = Readonly<{
   id: string;
@@ -180,6 +187,8 @@ export type VerificationPaymentView = Readonly<{
   paymentId: string;
   transactionId: string;
   transactionCode: string;
+  clientId: string;
+  clientName: string;
   expectedAmount: number;
   pautaAmount: number;
   dueDate: string | null;
@@ -187,6 +196,7 @@ export type VerificationPaymentView = Readonly<{
 
 export type VerificationAdminView = Readonly<{
   id: string;
+  code: string;
   status: VerificationStatus;
   payments: readonly VerificationPaymentView[];
   /* Suma de la pauta de todas las recargas cubiertas. */
@@ -229,13 +239,42 @@ export type AdminTransactionDetailView = ClientTransactionDetailView & Readonly<
 /* El cliente filtra su propio historial con los mismos criterios que el admin,
    menos los que no son suyos (clientId va del token, no de la query). */
 export type ClientTransactionFilters = PageRequest & Readonly<{
-  clientId: string;
+  clientIds: readonly string[];
   search?: string;
   rechargeStatus?: TransactionRechargeStatus;
   paymentStatus?: TransactionPaymentStatus;
   dateFrom?: Date;
   dateTo?: Date;
 }>;
+
+export type ClientPaymentFilters = PageRequest & Readonly<{
+  clientIds: readonly string[];
+  search?: string;
+  platform?: AdvertisingPlatform;
+  dateFrom?: Date;
+  dateTo?: Date;
+}>;
+
+export type ClientPaymentGroupView = Readonly<{
+  key: string;
+  paymentCode: string | null;
+  date: string;
+  paymentStatus: TransactionPaymentStatus | null;
+  totalAmount: number;
+  recharges: readonly TransactionListItemView[];
+  receipt: Readonly<{ id: string; originalName: string }> | null;
+  invoices: readonly PaymentGroupInvoiceView[];
+}>;
+
+export type PaymentGroupInvoiceView = Readonly<{
+  transactionId: string;
+  invoiceNumber: string;
+  fiscalNumber: string | null;
+  documentUrl: string;
+  billedToName: string | null;
+  otherData: boolean;
+}>;
+
 
 export type AdminTransactionFilters = PageRequest & Readonly<{
   /* Recorte del gestor. Ausente = admin, sin limite. Nunca llega de la query:
@@ -254,7 +293,7 @@ export type AdminTransactionFilters = PageRequest & Readonly<{
 /* Los totales describen el conjunto filtrado entero, no la pagina devuelta:
    un resumen que solo sumara la pagina contradiria al listado en cuanto
    hubiera mas de una. */
-export type TransactionTotals = Readonly<{ pautaAmount: number; totalAmount: number }>;
+export type TransactionTotals = Readonly<{ pautaAmount: number; totalAmount: number; payments: number; unpaid: number }>;
 export type AdminTransactionPage = PageResult<TransactionListItemView> & Readonly<{ totals: TransactionTotals }>;
 
 /* Una deuda pospago que el cliente puede pagar con una transferencia. */
@@ -262,6 +301,8 @@ export type PayablePaymentView = Readonly<{
   paymentId: string;
   transactionId: string;
   transactionCode: string;
+  clientId: string;
+  clientName: string;
   status: TransactionPaymentStatus;
   expectedAmount: number;
   dueDate: string | null;
@@ -272,6 +313,7 @@ export type VerificationScope = "ALL" | "REVIEW" | "APPROVED" | "REJECTED";
 
 export type VerificationListItemView = Readonly<{
   id: string;
+  code: string;
   payments: readonly VerificationPaymentView[];
   clientId: string;
   clientName: string;
@@ -316,9 +358,10 @@ export interface Phase7QueryPort {
   listPautasByClient(clientId: string): Promise<readonly PautaQueryView[]>;
   /* Las deudas pospago del cliente que se pueden pagar ahora (en crédito o
      vencidas), las vencidas primero y luego por fecha límite. */
-  listPayablePaymentsByClient(clientId: string): Promise<readonly PayablePaymentView[]>;
+  listPayablePaymentsByClients(clientIds: readonly string[]): Promise<readonly PayablePaymentView[]>;
   listTransactionsByClient(input: ClientTransactionFilters): Promise<PageResult<TransactionListItemView>>;
-  findTransactionDetailByClient(input: Readonly<{ transactionId: string; clientId: string }>): Promise<ClientTransactionDetailView | null>;
+  listPaymentsByClient(input: ClientPaymentFilters): Promise<PageResult<ClientPaymentGroupView>>;
+  findTransactionDetailByClient(input: Readonly<{ transactionId: string; clientIds: readonly string[] }>): Promise<ClientTransactionDetailView | null>;
   listTransactions(input: AdminTransactionFilters): Promise<AdminTransactionPage>;
   findTransactionDetail(transactionId: string, managerId?: string): Promise<AdminTransactionDetailView | null>;
   listVerifications(input: VerificationFilters): Promise<PageResult<VerificationListItemView>>;

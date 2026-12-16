@@ -11,6 +11,8 @@ export type AppNotification = {
   linkPath: string | null;
   entityType: string | null;
   entityId: string | null;
+  clientId: string | null;
+  branchName: string | null;
   readAt: string | null;
   createdAt: string;
 };

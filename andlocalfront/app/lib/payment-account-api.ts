@@ -39,7 +39,7 @@ async function request<T>(path: string, init?: RequestInit) {
   return payload as T;
 }
 
-export const getPaymentAccount = () => request<PaymentAccountResponse>("/payment-account", { cache: "no-store" });
+export const getPaymentAccount = (clientId?: string) => request<PaymentAccountResponse>(`/payment-account${clientId ? `?clientId=${encodeURIComponent(clientId)}` : ""}`, { cache: "no-store" });
 export const getPaymentAccountHistory = () => request<PaymentAccountChange[]>("/admin/payment-account/history?limit=10", { cache: "no-store" });
 export const savePaymentAccount = (input: PaymentAccountInput) => request<PaymentAccount>("/admin/payment-account", {
   method: "PUT",

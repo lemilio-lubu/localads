@@ -42,6 +42,8 @@ const accountSegments: SegmentOption<"PREPAGO" | "POSTPAGO" | null>[] = [
 
 
 
+const countLabel = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+
 export default function TransactionsDashboard() {
   const revision = usePlatformUpdates();
   const [resuming, setResuming] = useState<string | null>(null);
@@ -55,7 +57,7 @@ export default function TransactionsDashboard() {
   const [query, setQuery] = useState(""); const [search, setSearch] = useState(""); const [type, setType] = useState<"PREPAGO" | "POSTPAGO" | null>(null);
   const [pageNumber, setPageNumber] = useState(1);
   const [loading, setLoading] = useState(true); const [detailLoading, setDetailLoading] = useState(false); const [error, setError] = useState("");
-  const [pageInfo, setPageInfo] = useState({ totalItems: 0, totalPages: 1, totals: { pautaAmount: 0, totalAmount: 0 } });
+  const [pageInfo, setPageInfo] = useState({ totalItems: 0, totalPages: 1, totals: { pautaAmount: 0, totalAmount: 0, payments: 0, unpaid: 0 } });
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
 
   /* La búsqueda va al servidor, así que se espera a que el administrador deje de
@@ -63,7 +65,9 @@ export default function TransactionsDashboard() {
   useEffect(() => { const timer = window.setTimeout(() => setSearch(query.trim()), 300); return () => window.clearTimeout(timer); }, [query]);
   /* Cualquier cambio de filtro devuelve a la primera página: quedarse en la 3 de
      un resultado que ahora tiene una sola muestra una lista vacía. */
-  function changeQuery(value: string) { setQuery(value); setPageNumber(1); }
+  function changeQuery(value: string) { setQuery(value); setPageNumber(1); setPaymentFilter(null); }
+  const [paymentFilter, setPaymentFilter] = useState<string | null>(null);
+  function showPayment(code: string) { setQuery(code); setSearch(code); setPageNumber(1); setPaymentFilter(code); }
   /* El cubo de los que no tienen gestor. Solo se le ofrece al admin: un
      gestor que lo pidiera no obtendria huerfanos ajenos sino nada, porque
      su recorte y este filtro condicionan el mismo campo. */
@@ -86,7 +90,7 @@ export default function TransactionsDashboard() {
 
   function changeType(value: "PREPAGO" | "POSTPAGO" | null) { setType(value); setPageNumber(1); }
 
-  useEffect(() => { let active = true; getAdminTransactionsPage(listFilters).then((page) => { if (active) { setError(""); setTransactions(page.items); setPageInfo({ totalItems: page.totalItems, totalPages: page.totalPages, totals: page.totals }); setUpdatedAt(new Date()); } }).catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : "No fue posible consultar las transacciones"); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [listFilters, revision]);
+  useEffect(() => { let active = true; getAdminTransactionsPage(listFilters).then((page) => { if (active) { setError(""); setTransactions(page.items); setPageInfo({ totalItems: page.totalItems, totalPages: page.totalPages, totals: page.totals }); setUpdatedAt(new Date()); } }).catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : "No fue posible consultar las recargas"); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [listFilters, revision]);
 
   const selectedId = selected?.id;
   useEffect(() => { if (!selectedId) return; let active = true; getAdminTransactionDetail(selectedId).then((next) => { if (active) setSelected(next); }).catch(() => undefined); return () => { active = false; }; }, [selectedId, revision]);
@@ -133,14 +137,16 @@ export default function TransactionsDashboard() {
   return <div className={styles.module}>
     <div className={styles.toolbar}><SearchField value={query} onChange={changeQuery} placeholder="Buscar por cliente o código" placeholderTone="strong" /><div className={styles.filters}><div className={styles.filterGroup}><span>tipo de cuenta</span><SegmentedFilter label="Tipo de cuenta" options={accountSegments} value={type} onChange={changeType} /></div>{isAdmin && <div className={styles.filterGroup}><span>gestor</span><ToggleChip className={styles.managerFilter} pressed={unassignedOnly} onClick={() => setUnassignedOnly((current) => !current)}><UserMinus size={15} aria-hidden="true" />sin asignar</ToggleChip></div>}<DateRangeFilter value={dates} onChange={changeDates} /></div></div>
     <UnissuedInvoices invoices={unissued.invoices} checkedAt={unissued.checkedAt} onChanged={reloadUnissued} />
-    <div className={styles.overview}><div><small>transacciones</small><strong>{pageInfo.totalItems}</strong></div><div><small>inversión en pauta</small><strong>{formatAmount(pageInfo.totals.pautaAmount)}</strong></div><div><small>total facturable</small><strong>{formatAmount(pageInfo.totals.totalAmount)}</strong></div></div>
+    <div className={styles.overview}><div><small>recargas</small><strong>{pageInfo.totalItems}</strong><span className={styles.overviewNote}>{countLabel(pageInfo.totals.payments, "pago", "pagos")} · {pageInfo.totals.unpaid} por pagar</span></div><div><small>inversión en pauta</small><strong>{formatAmount(pageInfo.totals.pautaAmount)}</strong></div><div><small>total facturable</small><strong>{formatAmount(pageInfo.totals.totalAmount)}</strong></div></div>
+    {paymentFilter && <p className={styles.paymentFilter}>Recargas pagadas con <span>{paymentFilter}</span> · <button type="button" className={styles.paymentFilterClear} onClick={() => changeQuery("")}>ver todas</button></p>}
     <div className={styles.listMeta}><span>{rangeLabel}</span><span>{updatedAt ? `actualizado a las ${formatClock(updatedAt)}` : "consultando…"}</span></div>
     <div className={styles.list} aria-live="polite" aria-busy={loading || detailLoading}>
       {transactions.map((item) => <article key={item.id} className={styles.row}>
         <ListCell className={styles.cell} label="cliente"><TruncatedText className={styles.clientName}>{item.clientName}</TruncatedText></ListCell>
         <DateCell value={item.createdAt} />
         <div className={`${styles.cell} ${styles.codeCell}`} data-account={item.accountTypeSnapshot}><strong>{item.accountTypeSnapshot === "POSTPAGO" ? <CalendarClock size={14} aria-hidden="true" /> : <Wallet size={14} aria-hidden="true" />}código {accountTypeLabel(item.accountTypeSnapshot)}</strong>
-          <CopyCode code={item.code} tone="strong" size="small" mono />
+          {item.paymentCode ? <CopyCode code={item.paymentCode} tone="strong" size="small" mono /> : <span className={styles.unpaidCode}>por pagar</span>}
+          {item.paymentCode && (item.paymentRecharges ?? 1) > 1 && paymentFilter !== item.paymentCode && <button type="button" className={styles.paymentScope} title={`Ver las ${item.paymentRecharges} recargas de este pago`} onClick={() => showPayment(item.paymentCode!)}>paga {item.paymentRecharges} recargas</button>}
         </div>
         <ListCell className={styles.cell} label="inversión / total"><span className={styles.amount}>{formatAmount(item.pautaAmount)}</span><span className={styles.totalDue}>a pagar {formatAmount(item.totalAmount)}</span></ListCell>
         <ListCell className={styles.cell} label="recarga / pago"><div className={styles.statuses}><StatusPill tone={rechargeStatusTone(item.rechargeStatus)}>{rechargeStatusLabel(item.rechargeStatus)}</StatusPill>{Boolean(item.pausedDetails) && <StatusPill tone="neutral">{`${item.pausedDetails} en stop`}</StatusPill>}<StatusPill tone={paymentStatusTone(item.paymentStatus)}>{paymentStatusLabel(item.paymentStatus)}</StatusPill></div>
@@ -151,10 +157,10 @@ export default function TransactionsDashboard() {
       </article>)}
       {loading && <><div className={`${styles.row} ${styles.skeleton}`} aria-hidden="true" /><div className={`${styles.row} ${styles.skeleton}`} aria-hidden="true" /></>}
       {!loading && error && <p className={`${styles.message} ${styles.errorMessage}`} role="alert">{error}</p>}
-      {!loading && !error && !transactions.length && <p className={styles.message}>No hay transacciones para los filtros seleccionados.</p>}
+      {!loading && !error && !transactions.length && <p className={styles.message}>No hay recargas para los filtros seleccionados.</p>}
     </div>
 
-    <Pagination page={pageNumber} totalPages={pageInfo.totalPages} disabled={loading} label="Paginación de transacciones" onChange={setPageNumber} />
+    <Pagination page={pageNumber} totalPages={pageInfo.totalPages} disabled={loading} label="Paginación de recargas" onChange={setPageNumber} />
 
     {/* El mismo detalle que ve el cliente en «tus facturas». Lo que solo hace
         el equipo -ejecutar la recarga- va dentro de cada tarjeta y en el pie. */}

@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { tokenClientAccess } from "./support/client-access";
 import { plainToInstance } from "class-transformer";
 import { validate } from "class-validator";
 import { describe, expect, it, vi } from "vitest";
@@ -68,6 +69,7 @@ describe("Fase 2 - TransactionsController", () => {
       requestUseCase as unknown as RequestPrepaidTransaction,
       dispatcher as unknown as TransactionReceiptOcrDispatcher,
       { execute: vi.fn() } as unknown as RequestPostpaidTransaction,
+      tokenClientAccess(),
     );
     return { controller, requestUseCase, dispatcher, received: () => received };
   }

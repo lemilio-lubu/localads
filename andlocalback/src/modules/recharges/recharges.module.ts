@@ -4,7 +4,7 @@ import {
   MultiRechargePersistencePort,
 } from "./application/ports/multi-recharge.ports";
 import {
-  ID_GENERATOR, IdGenerator, OCR_PROCESSOR, OcrProcessor, RECEIPT_PROCESSOR, ReceiptProcessor,
+  ID_GENERATOR, IdGenerator, PAYMENT_CODE_GENERATOR, PaymentCodeGenerator, OCR_PROCESSOR, OcrProcessor, RECEIPT_PROCESSOR, ReceiptProcessor,
 } from "./application/ports/recharge.ports";
 import { RequestPrepaidTransaction } from "./application/use-cases/request-prepaid-transaction";
 import { TransactionReceiptOcrDispatcher } from "./application/services/transaction-receipt-ocr-dispatcher";
@@ -15,6 +15,12 @@ import { RecoverUnreadReceipts } from "./application/use-cases/recover-unread-re
 import { AuthorizeInvoice } from "./application/use-cases/authorize-invoice";
 import { AuthorizePendingInvoices } from "./application/use-cases/authorize-pending-invoices";
 import { GetInvoiceDocument } from "./application/use-cases/get-invoice-document";
+import { DownloadPaymentDocuments } from "./application/use-cases/download-payment-documents";
+import { ARCHIVE_WRITER, ArchiveWriter, PAYMENT_DOCUMENTS_PERSISTENCE, PAYMENT_SUMMARY_RENDERER, PaymentDocumentsPort, PaymentSummaryRenderer } from "./application/ports/payment-documents.ports";
+import { PrismaPaymentDocumentsRepository } from "./infrastructure/persistence/prisma-payment-documents.repository";
+import { StoredZipWriter } from "./infrastructure/services/zip-writer";
+import { PaymentSummaryPdf } from "./infrastructure/services/payment-summary-pdf";
+import { AdminPaymentDocumentsController, ClientPaymentDocumentsController } from "./presentation/payment-documents.controller";
 import { ListUnauthorizedInvoices } from "./application/use-cases/list-unauthorized-invoices";
 import { RetryInvoiceAuthorization } from "./application/use-cases/retry-invoice-authorization";
 import { AdminInvoicesController } from "./presentation/admin-invoices.controller";
@@ -54,6 +60,7 @@ import { GetMyPautas } from "./application/use-cases/get-my-pautas";
 import { GetRechargeContext } from "./application/use-cases/get-recharge-context";
 import { GetMyTransactionDetail } from "./application/use-cases/get-my-transaction-detail";
 import { GetMyTransactions } from "./application/use-cases/get-my-transactions";
+import { GetMyPayments } from "./application/use-cases/get-my-payments";
 import { GetWalletOverview } from "./application/use-cases/get-wallet-overview";
 import { GetMyPayablePayments } from "./application/use-cases/get-my-payable-payments";
 import { ListAdminTransactions } from "./application/use-cases/list-admin-transactions";
@@ -86,6 +93,7 @@ import { PrismaPhase7QueryRepository } from "./infrastructure/persistence/prisma
 import { PrismaManagerScopeRepository } from "./infrastructure/persistence/prisma-manager-scope.repository";
 import { AssertManagerScope, MANAGER_SCOPE_QUERY, ManagerScopeQueryPort } from "./application/ports/manager-scope.ports";
 import { CryptoIdGenerator } from "./infrastructure/services/crypto-id-generator";
+import { CryptoPaymentCodeGenerator } from "./infrastructure/services/crypto-payment-code-generator";
 import { LocalReceiptProcessor } from "./infrastructure/services/local-receipt-processor";
 import { TesseractOcrProcessor } from "./infrastructure/services/tesseract-ocr-processor";
 import { LocalTransactionReceiptOcr } from "./infrastructure/services/local-transaction-receipt-ocr";
@@ -110,7 +118,7 @@ import { R2ReceiptProcessor } from "./infrastructure/services/r2-receipt-process
 @Module({
   imports: [AuthModule, StorageModule],
   exports: [TransactionsGateway, INVOICE_ISSUER],
-  controllers: [InvoiceDocumentsController, AdminInvoicesController, TransactionsController, TransactionVerificationsController, TransactionExecutionController, CampaignActivationRequestsController, AdminCampaignActivationRequestsController, MyRechargeQueriesController, AdminRechargeQueriesController],
+  controllers: [InvoiceDocumentsController, AdminInvoicesController, TransactionsController, TransactionVerificationsController, TransactionExecutionController, CampaignActivationRequestsController, AdminCampaignActivationRequestsController, MyRechargeQueriesController, AdminRechargeQueriesController, ClientPaymentDocumentsController, AdminPaymentDocumentsController],
   providers: [
     PrismaMultiRechargeRepository,
     PrismaPostpaidTransactionRepository,
@@ -119,6 +127,16 @@ import { R2ReceiptProcessor } from "./infrastructure/services/r2-receipt-process
     PrismaCampaignActivationRepository,
     PrismaPhase7QueryRepository,
     PrismaManagerScopeRepository,
+    PrismaPaymentDocumentsRepository,
+    { provide: PAYMENT_DOCUMENTS_PERSISTENCE, useExisting: PrismaPaymentDocumentsRepository },
+    { provide: ARCHIVE_WRITER, useValue: new StoredZipWriter() },
+    { provide: PAYMENT_SUMMARY_RENDERER, useValue: new PaymentSummaryPdf() },
+    {
+      provide: DownloadPaymentDocuments,
+      inject: [PAYMENT_DOCUMENTS_PERSISTENCE, INVOICE_AUTHORIZATION_PERSISTENCE, INVOICE_ISSUER, PAYMENT_SUMMARY_RENDERER, ARCHIVE_WRITER],
+      useFactory: (payments: PaymentDocumentsPort, invoices: InvoiceAuthorizationPersistencePort, issuer: InvoiceIssuer, summary: PaymentSummaryRenderer, archive: ArchiveWriter) =>
+        new DownloadPaymentDocuments(payments, invoices, issuer, summary, archive),
+    },
     TransactionsGateway,
     { provide: PLATFORM_REALTIME_PUBLISHER, useExisting: TransactionsGateway },
     { provide: REALTIME_CLIENT_LOOKUP, useExisting: PrismaManagerScopeRepository },
@@ -201,14 +219,16 @@ import { R2ReceiptProcessor } from "./infrastructure/services/r2-receipt-process
       useFactory: (ocr: OcrProcessor, storage: ReceiptObjectStorage) => new LocalTransactionReceiptOcr(ocr, storage),
     },
     { provide: ID_GENERATOR, useClass: CryptoIdGenerator },
+    { provide: PAYMENT_CODE_GENERATOR, useClass: CryptoPaymentCodeGenerator },
     {
       provide: RequestPrepaidTransaction,
-      inject: [MULTI_RECHARGE_PERSISTENCE, RECEIPT_PROCESSOR, ID_GENERATOR],
+      inject: [MULTI_RECHARGE_PERSISTENCE, RECEIPT_PROCESSOR, ID_GENERATOR, PAYMENT_CODE_GENERATOR],
       useFactory: (
         persistence: MultiRechargePersistencePort,
         processor: ReceiptProcessor,
         ids: IdGenerator,
-      ) => new RequestPrepaidTransaction(persistence, processor, ids),
+        paymentCodes: PaymentCodeGenerator,
+      ) => new RequestPrepaidTransaction(persistence, processor, ids, paymentCodes),
     },
     {
       provide: RequestPostpaidTransaction,
@@ -257,9 +277,9 @@ import { R2ReceiptProcessor } from "./infrastructure/services/r2-receipt-process
     },
     {
       provide: UploadPaymentReceipt,
-      inject: [PAYMENT_RECEIPT_PERSISTENCE, RECEIPT_PROCESSOR],
-      useFactory: (persistence: PaymentReceiptPersistencePort, processor: ReceiptProcessor) =>
-        new UploadPaymentReceipt(persistence, processor),
+      inject: [PAYMENT_RECEIPT_PERSISTENCE, RECEIPT_PROCESSOR, PAYMENT_CODE_GENERATOR],
+      useFactory: (persistence: PaymentReceiptPersistencePort, processor: ReceiptProcessor, paymentCodes: PaymentCodeGenerator) =>
+        new UploadPaymentReceipt(persistence, processor, paymentCodes),
     },
     {
       provide: StartTransactionRecharge,
@@ -321,6 +341,7 @@ import { R2ReceiptProcessor } from "./infrastructure/services/r2-receipt-process
       GetWalletOverview,
       GetMyPayablePayments,
       GetMyTransactions,
+      GetMyPayments,
       GetMyTransactionDetail,
       ListAdminTransactions,
       GetAdminTransactionDetail,

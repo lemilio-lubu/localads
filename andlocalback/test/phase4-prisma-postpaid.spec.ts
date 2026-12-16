@@ -11,6 +11,7 @@ import { PrismaPostpaidTransactionRepository } from "../src/modules/recharges/in
 import { PrismaTransactionVerificationRepository } from "../src/modules/recharges/infrastructure/persistence/prisma-transaction-verification.repository";
 import { createTestDatabase } from "./support/postgres-test-database";
 import { testPrismaClient } from "./support/prisma-client";
+import { paymentCodes, testPaymentCode } from "./support/payment-codes";
 
 describe("persistencia POSTPAGO fase 4", () => {
   let database: Awaited<ReturnType<typeof createTestDatabase>>;
@@ -201,6 +202,19 @@ describe("persistencia POSTPAGO fase 4", () => {
     expect(await postpaid.remindDuePayments(new Date("2026-09-13T00:00:00.000Z"))).toBe(0);
   });
 
+  it("la recarga pospago de una sucursal congela la razón social de su empresa y la sucursal", async () => {
+    await prisma.clientGroup.create({ data: { id: "phase4-group", name: "Grupo Phase 4", legalName: "Phase Cuatro S.A." } });
+    await prisma.client.update({ where: { id: clientId }, data: { groupId: "phase4-group", ruc: "1790012345001", address: "Quito", phone: "0991234567" } });
+    try {
+      const result = await postpaid.savePostpaid(createPostpaidRecord("billing", "idem-billing", 10));
+      expect(await prisma.rechargeTransaction.findUniqueOrThrow({ where: { id: result.id } })).toMatchObject({
+        billingName: "Phase Cuatro S.A.", billingIdType: "RUC", billingId: "1790012345001", billingEmail: "phase4@example.test", billingAddress: "Quito", billingPhone: "0991234567", billingBranch: "Cliente Phase 4",
+      });
+    } finally {
+      await prisma.client.update({ where: { id: clientId }, data: { groupId: null, ruc: null, address: null, phone: null } });
+    }
+  });
+
   function createPostpaidRecord(suffix: string, idempotencyKey: string, meta: number, google?: number) {
     const createdAt = new Date("2026-09-10T12:00:00.000Z");
     const details = [{
@@ -222,14 +236,14 @@ describe("persistencia POSTPAGO fase 4", () => {
       id: `payment-${suffix}`, transactionId: transaction.id, accountTypeSnapshot: AccountType.POSTPAID,
       expectedAmount: transaction.totals.totalAmount, createdAt, dueDate: new Date("2026-10-10T12:00:00.000Z"),
     });
-    return { transaction, payment };
+    return { transaction, payment, billingProfileId: null as string | null };
   }
 
   async function addReceiptAndVerification(transactionSuffix: string, suffix: string, receiptStatus: string, dueDate: Date) {
     const paymentId = `payment-${transactionSuffix}`;
     const payment = await prisma.payment.update({ where: { id: paymentId }, data: { status: "UNDER_REVIEW", dueDate } });
     await prisma.paymentReceipt.create({ data: {
-      id: `receipt-${suffix}`, clientId, allocations: { create: { paymentId, amount: payment.expectedAmount } }, originalName: "receipt.png", mimeType: "image/png", size: 10,
+      id: `receipt-${suffix}`, code: testPaymentCode(), clientId, allocations: { create: { paymentId, amount: payment.expectedAmount } }, originalName: "receipt.png", mimeType: "image/png", size: 10,
       url: `/receipt-${suffix}.png`, checksum: `hash-${suffix}`, status: receiptStatus,
     } });
     await prisma.transactionVerification.create({ data: {

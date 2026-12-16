@@ -10,6 +10,7 @@ import { isLostRotation, lockoutUntil, refreshExpiry, refreshReuseGraceMs, sessi
 import { SessionStateService } from "./session-state.service";
 import { SECURITY_AUDIT_LOG, SecurityAuditLog } from "../../common/audit/security-audit.port";
 import { appendBusinessEvents } from "../../common/events/outbox";
+import { clientAccessesOf } from "./client-access";
 import { generateRecoveryCodes, generateTotpSecret, hashRecoveryCode, otpauthUri, verifyTotp } from "./totp";
 
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -65,9 +66,9 @@ export class AuthService {
       await this.registerFailure(user);
       throw new UnauthorizedException(invalidCredentials);
     }
-    try { await this.assertCommercialAccess(user.clientId, user.accountId); }
+    try { await this.principalFor(user); }
     catch (error) {
-      await this.audit.record({ action: "LOGIN_FAILED", outcome: "FAILURE", actorUserId: null, target: { type: "USER", id: user.id }, detail: { reason: "INACTIVE_CLIENT" } });
+      await this.audit.record({ action: "LOGIN_FAILED", outcome: "FAILURE", actorUserId: null, target: { type: "USER", id: user.id }, detail: { reason: isAuthRole(user.role) ? "INACTIVE_CLIENT" : "INVALID_ROLE" } });
       throw error;
     }
     /* Con el doble factor activo, la clave sola no abre sesion: devuelve un
@@ -184,8 +185,7 @@ export class AuthService {
     /* Al recuperar una rotación perdida, la vigencia es la del sustituto, que
        es lo que el usuario tenía de verdad. */
     if ((lost?.expiresAt ?? session.expiresAt) <= now || session.user.status !== "ACTIVE") { await this.revoke(rawToken); throw new UnauthorizedException("La sesión expiró"); }
-    await this.assertCommercialAccess(session.user.clientId, session.user.accountId);
-    const principal = this.principal(session.user);
+    const principal = await this.principalFor(session.user);
     const nextRaw = randomBytes(48).toString("base64url"); const nextId = randomUUID();
     const createData = { id: nextId, userId: session.userId, familyId: session.familyId, familyCreatedAt: session.familyCreatedAt, tokenHash: hashToken(nextRaw), expiresAt: refreshExpiry(principal.role, session.familyCreatedAt, now) };
     if (lost) {
@@ -232,8 +232,8 @@ export class AuthService {
       const user = await this.database.authUser.findUnique({ where: { id: principal.userId }, select: { name: true } });
       return user?.name?.trim() || principal.username;
     }
-    const client = await this.database.client.findUnique({ where: { id: principal.clientId }, select: { name: true } });
-    return client?.name.trim() || principal.username;
+    const client = await this.database.client.findUnique({ where: { id: principal.clientId }, select: { name: true, group: { select: { name: true } } } });
+    return client?.group?.name.trim() || client?.name.trim() || principal.username;
   }
 
   /* Cambiar la contrasena revoca todas las sesiones abiertas y sube la version
@@ -279,7 +279,7 @@ export class AuthService {
   private async completeLogin(user: UserRecord, method: "PASSWORD" | "TOTP" | "RECOVERY_CODE"): Promise<IssuedSession> {
     const now = new Date();
     await this.database.authUser.update({ where: { id: user.id }, data: { failedLoginCount: 0, lockedUntil: null, lastLoginAt: now } });
-    const principal = this.principal(user);
+    const principal = await this.principalFor(user);
     const raw = randomBytes(48).toString("base64url");
     await this.database.refreshSession.create({ data: { userId: user.id, familyId: randomUUID(), familyCreatedAt: now, tokenHash: hashToken(raw), expiresAt: refreshExpiry(principal.role, now, now) } });
     await this.audit.record({ action: "LOGIN_SUCCEEDED", outcome: "SUCCESS", actorUserId: user.id, target: { type: "USER", id: user.id }, detail: { method, role: principal.role } });
@@ -305,6 +305,12 @@ export class AuthService {
 
   /* El rol llega de la base como texto libre. Un valor que no sea uno de los
      tres roles no puede firmarse en un token. */
-  private principal(user: { id: string; username: string; role: string; clientId: string | null; accountId: string | null; accountType: string | null; mustChangePassword?: boolean }): AuthPrincipal { if (!isAuthRole(user.role)) throw new UnauthorizedException("La cuenta no tiene un rol valido"); return { userId: user.id, username: user.username, role: user.role, clientId: user.clientId, accountId: user.accountId, accountType: user.accountType, mustChangePassword: user.mustChangePassword === true }; }
-  private async assertCommercialAccess(clientId: string | null, accountId: string | null) { if (!clientId) return; const [client, account] = await Promise.all([this.database.client.findUnique({ where: { id: clientId } }), accountId ? this.database.account.findUnique({ where: { id: accountId } }) : null]); if (!client || client.status !== "ACTIVE" || !account || account.status !== "ACTIVE" || account.clientId !== clientId) throw new UnauthorizedException("La cuenta no está activa"); }
+  private async principalFor(user: { id: string; username: string; role: string; mustChangePassword?: boolean }): Promise<AuthPrincipal> {
+    if (!isAuthRole(user.role)) throw new UnauthorizedException("La cuenta no tiene un rol valido");
+    const identity = { userId: user.id, username: user.username, role: user.role, mustChangePassword: user.mustChangePassword === true };
+    if (user.role !== "CLIENT") return { ...identity, clientId: null, accountId: null, accountType: null };
+    const [access] = await clientAccessesOf(this.database, user.id);
+    if (!access) throw new UnauthorizedException("La cuenta no está activa");
+    return { ...identity, ...access };
+  }
 }

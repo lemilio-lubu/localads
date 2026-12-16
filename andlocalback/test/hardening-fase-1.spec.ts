@@ -84,8 +84,9 @@ describe("politicas de sesion y contrasena", () => {
 });
 
 describe("revalidacion del access token", () => {
-  function database(user: object | null, client: object | null = { status: "ACTIVE" }) {
-    return { authUser: { findUnique: vi.fn().mockResolvedValue(user) }, client: { findUnique: vi.fn().mockResolvedValue(client) } };
+  function database(user: object | null, client: { status: string } | null = { status: "ACTIVE" }) {
+    const accesses = client?.status === "ACTIVE" ? [{ clientId: "c1", client: { accounts: [{ id: "a1", type: "PREPAGO" }] } }] : [];
+    return { authUser: { findUnique: vi.fn().mockResolvedValue(user) }, clientMembership: { findMany: vi.fn().mockResolvedValue(accesses) } };
   }
 
   it("un token con version vieja, de un usuario dado de baja o con otro rol deja de valer", async () => {
@@ -133,7 +134,8 @@ describe("login, bloqueo y doble factor", () => {
   async function setup(role: "ADMIN" | "GESTOR" | "CLIENT", extra: Row = {}) {
     const user: Row = {
       id: "u1", username: "marta@andlocal.ec", name: "Marta", passwordHash: await passwords.hash("tres palabras cualquiera"), role, status: "ACTIVE",
-      clientId: null, accountId: null, accountType: null, mustChangePassword: false, tokenVersion: 0, failedLoginCount: 0, lockedUntil: null,
+      clientId: role === "CLIENT" ? "c1" : null, accountId: role === "CLIENT" ? "a1" : null, accountType: role === "CLIENT" ? "PREPAGO" : null,
+      mustChangePassword: false, tokenVersion: 0, failedLoginCount: 0, lockedUntil: null,
       mfaSecret: null, mfaEnabledAt: null, mfaLastStep: null, mfaRecoveryCodes: [], ...extra,
     };
     const db = memoryDatabase([user]);

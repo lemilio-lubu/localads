@@ -131,8 +131,12 @@ export function renderInvoicePdf(
   y += nameLines.length * 12 + 3;
   page.text(margin + 12, y, "RUC / CI", muted());
   page.text(margin + 90, y, request.customer.ruc ?? "—", body());
-  page.text(330, y, "Transacción", muted());
-  page.text(410, y, request.transactionCode, body());
+  if (request.paymentCode) {
+    page.text(330, y, "Transacción", muted());
+    const room = right - 12 - 410;
+    const size = Math.min(8.5, 8.5 * room / page.width(request.paymentCode, 8.5));
+    page.text(410, y, request.paymentCode, body(size));
+  }
   const clientBottom = y + 10;
   page.rect(margin, clientTop, right - margin, clientBottom - clientTop, { stroke: BORDER, radius: 6 });
 
@@ -182,6 +186,7 @@ export function renderInvoicePdf(
   page.text(inner, y, "INFORMACIÓN ADICIONAL", { size: 7.5, font: "bold", color: HEADING });
   y += 14;
   const extra: [string, string][] = [
+    ...(request.customer.branch ? [["Sucursal", request.customer.branch] as [string, string]] : []),
     ["E-mail", request.customer.email],
     ["Pauta", `US$ ${money(totals.pautaAmount)}`],
     ["ISD", `US$ ${money(totals.isdAmount)}`],

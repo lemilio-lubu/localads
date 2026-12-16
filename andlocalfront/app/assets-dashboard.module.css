@@ -25,6 +25,7 @@
      el total elija su composición por el ancho real, no por el de la ventana
      (con el menú lateral, a 900px el mazo mide lo que un móvil grande). */
   position: relative;
+  isolation: isolate;
   display: flow-root;
   width: 100%;
   overflow: clip;
@@ -99,6 +100,13 @@
   .totalCard .cardContent { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label action" "amount action" "pending pending" "credit credit"; }
   .totalCard a { align-self: center; margin-bottom: 0; }
   .creditLine { margin-top: var(--space-2); text-align: left; }
+}
+
+@media (min-width: 561px) {
+  @container deck (max-width: 680px) {
+    .totalCard .cardContent { grid-template-areas: "label action" "amount amount" "pending pending" "credit credit"; }
+    .totalBalance strong { white-space: nowrap; }
+  }
 }
 /* Tres piezas apiladas: saldo arriba, crédito en medio, botón abajo. */
 @container deck (max-width: 390px) {

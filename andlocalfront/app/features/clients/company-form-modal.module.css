@@ -1,0 +1,19 @@
+.layout { grid-template-columns: minmax(0, 1fr); }
+
+.branch { display: grid; gap: var(--space-2); border-radius: var(--radius-card); background: var(--color-surface-raised); padding: var(--space-2); }
+.branch[data-invalid] { box-shadow: inset 0 0 0 1px var(--color-danger); }
+.branch[data-invalid] .branchTitle small { color: var(--color-danger); }
+.branchHead { display: flex; align-items: center; gap: var(--space-1); }
+.number { display: grid; flex: none; width: var(--space-3); height: var(--space-3); place-items: center; border-radius: 50%; background: var(--color-brand); color: var(--color-text-on-fill); font-size: var(--font-size-caption); font-weight: var(--font-weight-bold); }
+.branchTitle { display: grid; min-width: 0; flex: 1; gap: 2px; }
+.branchTitle strong { overflow: hidden; color: var(--color-text); font-size: var(--font-size-body-sm); text-overflow: ellipsis; white-space: nowrap; }
+.branchTitle small { overflow: hidden; color: var(--color-text-muted); font-size: var(--font-size-caption); text-overflow: ellipsis; white-space: nowrap; }
+.fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+
+.addBranch { display: flex; min-height: var(--hit-target); align-items: center; justify-content: center; gap: var(--space-1); border: 1px dashed var(--color-border-strong); border-radius: var(--radius-card); background: transparent; color: var(--color-text); font: inherit; font-size: var(--font-size-body-sm); cursor: pointer; transition: background var(--duration-fast) var(--ease-out); }
+.addBranch:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .addBranch:hover { background: var(--color-surface-raised); } }
+
+@media (max-width: 760px) { .fields { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) { .branchTitle small { white-space: normal; } }
+@media (prefers-reduced-motion: reduce) { .addBranch { transition-duration: 0ms; } }

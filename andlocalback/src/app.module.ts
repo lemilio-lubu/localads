@@ -7,10 +7,11 @@ import { ClientsModule } from "./modules/clients/clients.module";
 import { TeamModule } from "./modules/team/team.module";
 import { PaymentAccountModule } from "./modules/payment-account/payment-account.module";
 import { AvatarsModule } from "./modules/avatars/avatars.module";
+import { BillingModule } from "./modules/billing/billing.module";
 import { AuthModule } from "./modules/auth/auth.module";
 import { HealthController } from "./health.controller";
 import { SecurityEventsModule } from "./modules/security-events/security-events.module";
 import { NotificationsModule } from "./modules/notifications/notifications.module";
 
-@Module({ imports: [DatabaseModule, AuthModule, RechargesModule, ClientsModule, TeamModule, PaymentAccountModule, SecurityEventsModule, NotificationsModule, AvatarsModule], controllers: [HealthController], providers: [{ provide: APP_FILTER, useClass: UnhandledErrorFilter }] })
+@Module({ imports: [DatabaseModule, AuthModule, RechargesModule, ClientsModule, TeamModule, PaymentAccountModule, SecurityEventsModule, NotificationsModule, AvatarsModule, BillingModule], controllers: [HealthController], providers: [{ provide: APP_FILTER, useClass: UnhandledErrorFilter }] })
 export class AppModule {}

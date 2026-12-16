@@ -27,10 +27,9 @@ export type InvoiceAuthorizationRequest = Readonly<{
      idempotencia ante el proveedor, para no emitir dos veces la misma. */
   invoiceNumber: string;
   transactionCode: string;
+  paymentCode: string | null;
   issuedAt: Date;
-  /* Dirección y teléfono son opcionales en el cliente; Migo los exige al dar
-     de alta a uno nuevo y el emisor pone un valor genérico si faltan. */
-  customer: Readonly<{ name: string; ruc: string | null; email: string; address?: string | null; phone?: string | null }>;
+  customer: Readonly<{ name: string; ruc: string | null; email: string; address?: string | null; phone?: string | null; branch?: string | null }>;
   lines: readonly InvoiceLine[];
   payment: Readonly<{ mode: InvoicePaymentMode; creditDays: number | null }>;
   /* Id de la factura en el proveedor, si ya se envió antes. Con él, el
@@ -95,7 +94,7 @@ export type InvoiceClaim =
 export type UnauthorizedInvoice = Readonly<{
   invoiceId: string;
   invoiceNumber: string;
-  transactionCode: string;
+  paymentCode: string | null;
   clientName: string;
   totalAmount: string;
   createdAt: Date;

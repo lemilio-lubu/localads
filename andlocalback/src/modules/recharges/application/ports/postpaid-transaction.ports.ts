@@ -32,6 +32,7 @@ export type PostpaidTransactionView = Omit<PrepaidTransactionView, "receipt">;
 export type PostpaidTransactionRecord = Readonly<{
   transaction: Transaction;
   payment: Payment;
+  billingProfileId: string | null;
 }>;
 
 /**

@@ -39,3 +39,9 @@ export function clientOwnershipWhere(scope: ManagerScope): Readonly<Record<strin
   if (!conditions.length) return {};
   return { AND: conditions };
 }
+
+export function receiptOwnershipWhere(scope: ManagerScope): Readonly<Record<string, unknown>> {
+  const ownership = clientOwnershipWhere(scope);
+  if (!Object.keys(ownership).length) return {};
+  return { client: { is: ownership }, allocations: { every: { payment: { is: { transaction: { is: { client: { is: ownership } } } } } } } };
+}

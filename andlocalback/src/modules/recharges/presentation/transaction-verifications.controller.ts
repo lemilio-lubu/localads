@@ -1,3 +1,4 @@
+import { ClientAccessPolicy } from "../../auth/client-access.policy";
 import { Body, Controller, ForbiddenException, HttpCode, HttpStatus, Param, Patch, Post, UploadedFile, UseFilters, UseInterceptors } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { receiptUploadOptions } from "./receipt-upload.options";
@@ -27,6 +28,7 @@ export class TransactionVerificationsController {
     private readonly uploadReceipt: UploadPaymentReceipt,
     private readonly ocrDispatcher: TransactionReceiptOcrDispatcher,
     private readonly scope: AssertManagerScope,
+    private readonly access: ClientAccessPolicy,
   ) {}
 
   @Post("transaction-receipts/:receiptId/ocr")
@@ -96,14 +98,12 @@ export class TransactionVerificationsController {
     return this.storeReceipt(ids, file, user);
   }
 
-  /* La pertenencia la decide el caso de uso con el cliente del token: un pago
-     ajeno se rechaza antes de guardar el archivo. */
   private async storeReceipt(paymentIds: readonly string[], file: Express.Multer.File | undefined, user: AuthPrincipal | undefined) {
     if (!file) throw new ApplicationError("RECEIPT_REQUIRED", "Debes adjuntar un comprobante valido");
-    if (user && !user.clientId) throw new ForbiddenException("No puedes cargar comprobantes para este pago");
+    const clientIds = user ? await this.ownBranches(user) : undefined;
     const receipt = await this.uploadReceipt.execute({
       paymentIds,
-      clientId: user?.clientId ?? undefined,
+      clientIds,
       file: {
         originalName: file.originalname,
         mimeType: file.mimetype,
@@ -119,5 +119,10 @@ export class TransactionVerificationsController {
     });
     this.ocrDispatcher.dispatch(receipt.id);
     return receipt;
+  }
+
+  private async ownBranches(user: AuthPrincipal) {
+    try { return await this.access.clientIds(user); }
+    catch { throw new ForbiddenException("No puedes cargar comprobantes para este pago"); }
   }
 }

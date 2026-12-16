@@ -66,7 +66,7 @@ export function UnissuedInvoiceIssue({ invoice, checkedAt, onChanged, showOwner 
     <article className={styles.issue} data-state={invoice.state}>
       {showOwner && <header className={styles.owner}>
         <strong>{invoice.clientName}</strong>
-        <span>{invoice.transactionCode} · {formatAmount(Number(invoice.totalAmount))}</span>
+        <span>{invoice.paymentCode ? `${invoice.paymentCode} · ` : ""}{formatAmount(Number(invoice.totalAmount))}</span>
       </header>}
       {failing
         ? <p className={styles.reason}>{invoice.reason}</p>
@@ -120,7 +120,7 @@ export default function UnissuedInvoices({ invoices, checkedAt, onChanged }: Pro
       <h2 id="unissued-invoices-title">facturas sin emitir</h2>
       <p className={styles.lead}>El sistema las reintenta solo, cada vez más espaciado. Si ya corregiste la causa, reinténtala aquí.</p>
       {settled.length > 0 && <div className={styles.issues}>{settled.map(({ invoice, text }) => <article key={invoice.invoiceId} className={styles.issue}>
-        <header className={styles.owner}><strong>{invoice.clientName}</strong><span>{invoice.transactionCode} · {formatAmount(Number(invoice.totalAmount))}</span></header>
+        <header className={styles.owner}><strong>{invoice.clientName}</strong><span>{invoice.paymentCode ? `${invoice.paymentCode} · ` : ""}{formatAmount(Number(invoice.totalAmount))}</span></header>
         <p className={styles.settled} role="status">{text}</p>
       </article>)}</div>}
       {failing.length > 0

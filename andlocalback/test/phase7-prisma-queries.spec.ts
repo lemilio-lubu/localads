@@ -6,6 +6,7 @@ import { AccountType, AdvertisingPlatform, VerificationIssue, VerificationStatus
 import { PrismaPhase7QueryRepository } from "../src/modules/recharges/infrastructure/persistence/prisma-phase7-query.repository";
 import { createTestDatabase } from "./support/postgres-test-database";
 import { testPrismaClient } from "./support/prisma-client";
+import { paymentCodes, testPaymentCode } from "./support/payment-codes";
 
 describe("persistencia de consultas fase 7", () => {
   let testDatabase: Awaited<ReturnType<typeof createTestDatabase>>;
@@ -44,7 +45,7 @@ describe("persistencia de consultas fase 7", () => {
       vatBaseAmount: 575, vatAmount: 86.25, totalAmount: 661.25, documentUrl: "/invoices/f7.pdf",
     } });
     await prisma.paymentReceipt.create({ data: {
-      id: "phase7-receipt", clientId: clientA, allocations: { create: { paymentId: "phase7-payment-a1", amount: 661.25 } }, originalName: "pago.pdf", mimeType: "application/pdf",
+      id: "phase7-receipt", code: "TX-PHASE7AB", clientId: clientA, allocations: { create: { paymentId: "phase7-payment-a1", amount: 661.25 } }, originalName: "pago.pdf", mimeType: "application/pdf",
       size: 1234, url: "/receipts/pago.pdf", checksum: "secret-checksum", status: "PROCESSED", createdAt,
     } });
     await prisma.ocrResult.create({ data: {
@@ -74,8 +75,8 @@ describe("persistencia de consultas fase 7", () => {
   });
 
   it("pagina deterministamente y nunca mezcla transacciones de otro cliente", async () => {
-    const first = await repository.listTransactionsByClient({ clientId: clientA, page: 1, pageSize: 1 });
-    const second = await repository.listTransactionsByClient({ clientId: clientA, page: 2, pageSize: 1 });
+    const first = await repository.listTransactionsByClient({ clientIds: [clientA], page: 1, pageSize: 1 });
+    const second = await repository.listTransactionsByClient({ clientIds: [clientA], page: 2, pageSize: 1 });
     expect(first).toMatchObject({ totalItems: 2, totalPages: 2 });
     expect(first.items[0].id).toBe("phase7-tx-a2");
     expect(second.items[0].id).toBe("phase7-tx-a1");
@@ -83,8 +84,8 @@ describe("persistencia de consultas fase 7", () => {
   });
 
   it("resuelve ownership en la consulta y el detalle cliente no expone OCR ni checksum", async () => {
-    expect(await repository.findTransactionDetailByClient({ transactionId: "phase7-tx-b1", clientId: clientA })).toBeNull();
-    const detail = await repository.findTransactionDetailByClient({ transactionId: "phase7-tx-a1", clientId: clientA });
+    expect(await repository.findTransactionDetailByClient({ transactionId: "phase7-tx-b1", clientIds: [clientA] })).toBeNull();
+    const detail = await repository.findTransactionDetailByClient({ transactionId: "phase7-tx-a1", clientIds: [clientA] });
     expect(detail?.invoice).toMatchObject({ invoiceNumber: "INV-F7-001", totalAmount: 661.25 });
     expect(detail?.payment?.receipts[0]).not.toHaveProperty("checksum");
     expect(detail?.verification).toEqual({
@@ -108,17 +109,17 @@ describe("persistencia de consultas fase 7", () => {
   });
 
   it("el listado del cliente filtra por texto y fecha sin salirse de su propio historial", async () => {
-    const porCodigo = await repository.listTransactionsByClient({ clientId: clientA, page: 1, pageSize: 20, search: "F7-A2" });
+    const porCodigo = await repository.listTransactionsByClient({ clientIds: [clientA], page: 1, pageSize: 20, search: "F7-A2" });
     expect(porCodigo.items.map((item) => item.code)).toEqual(["F7-A2"]);
 
     const porFecha = await repository.listTransactionsByClient({
-      clientId: clientA, page: 1, pageSize: 20,
+      clientIds: [clientA], page: 1, pageSize: 20,
       dateFrom: new Date("2026-09-10T00:00:00.000Z"), dateTo: new Date("2026-09-10T23:59:59.999Z"),
     });
     expect(porFecha.totalItems).toBe(2);
 
     // El código existe, pero es de otro cliente: no puede alcanzarlo.
-    const ajena = await repository.listTransactionsByClient({ clientId: clientA, page: 1, pageSize: 20, search: "F7-B1" });
+    const ajena = await repository.listTransactionsByClient({ clientIds: [clientA], page: 1, pageSize: 20, search: "F7-B1" });
     expect(ajena.items).toHaveLength(0);
   });
 
@@ -131,7 +132,54 @@ describe("persistencia de consultas fase 7", () => {
 
     const noMatch = await repository.listTransactions({ page: 1, pageSize: 20, search: "no-existe" });
     expect(noMatch.items).toHaveLength(0);
-    expect(noMatch.totals).toEqual({ pautaAmount: 0, totalAmount: 0 });
+    expect(noMatch.totals).toEqual({ pautaAmount: 0, totalAmount: 0, payments: 0, unpaid: 0 });
+  });
+
+  it("busca por el código del pago, que es el que el cliente le pasa al admin", async () => {
+    const admin = await repository.listTransactions({ page: 1, pageSize: 20, search: "tx-phase7ab" });
+    expect(admin.items.map((item) => ({ code: item.code, paymentCode: item.paymentCode }))).toEqual([{ code: "F7-A1", paymentCode: "TX-PHASE7AB" }]);
+
+    const own = await repository.listTransactionsByClient({ clientIds: [clientA], page: 1, pageSize: 20, search: "TX-PHASE7AB" });
+    expect(own.items.map((item) => item.id)).toEqual(["phase7-tx-a1"]);
+    const unpaid = (await repository.listTransactions({ page: 1, pageSize: 20, search: "F7-A2" })).items[0];
+    expect(unpaid?.paymentCode).toBeNull();
+
+    const verifications = await repository.listVerifications({ scope: "ALL", page: 1, pageSize: 10, search: "tx-phase7ab" });
+    expect(verifications.items.map((item) => ({ id: item.id, code: item.code }))).toEqual([{ id: "phase7-verification", code: "TX-PHASE7AB" }]);
+    const detail = await repository.findTransactionDetail("phase7-tx-a1");
+    expect(detail?.verifications.map((verification) => verification.code)).toEqual(["TX-PHASE7AB"]);
+    expect(detail?.payment?.receipts.map((receipt) => receipt.code)).toEqual(["TX-PHASE7AB"]);
+  });
+
+  it("el resumen cuenta pagos y recargas por pagar, y cada fila cuántas recargas cubre su pago", async () => {
+    const before = await repository.listTransactions({ page: 1, pageSize: 20 });
+    expect(before.totals).toMatchObject({ payments: 1, unpaid: 2 });
+    expect(before.items.find((item) => item.id === "phase7-tx-a1")?.paymentRecharges).toBe(1);
+    expect(before.items.find((item) => item.id === "phase7-tx-a2")?.paymentRecharges).toBeUndefined();
+
+    await prisma.paymentReceipt.create({ data: {
+      id: "phase7-receipt-juntas", code: "TX-PHASE7JUNTAS", clientId: clientA, originalName: "juntas.pdf", mimeType: "application/pdf",
+      size: 1, url: "/receipts/juntas.pdf", checksum: "juntas", status: "PROCESSED", createdAt,
+      allocations: { create: [{ paymentId: "phase7-payment-a2", amount: 1 }, { paymentId: "phase7-payment-b1", amount: 1 }] },
+    } });
+    await prisma.paymentReceipt.create({ data: {
+      id: "phase7-receipt-rechazada", code: "TX-PHASE7MALA", clientId: clientA, originalName: "mala.pdf", mimeType: "application/pdf",
+      size: 1, url: "/receipts/mala.pdf", checksum: "mala", status: "REJECTED", createdAt: new Date(createdAt.getTime() - 1000),
+      allocations: { create: { paymentId: "phase7-payment-a1", amount: 1 } },
+    } });
+    try {
+      const after = await repository.listTransactions({ page: 1, pageSize: 20 });
+      expect(after.totals).toMatchObject({ payments: 2, unpaid: 0 });
+      const rows = after.items.filter((item) => item.paymentCode === "TX-PHASE7JUNTAS");
+      expect(rows.map((item) => item.paymentRecharges)).toEqual([2, 2]);
+      const search = await repository.listTransactions({ page: 1, pageSize: 20, search: "TX-PHASE7JUNTAS" });
+      expect(search.items).toHaveLength(2);
+      const onlyB = await repository.listTransactions({ page: 1, pageSize: 20, clientId: clientB });
+      expect(onlyB.totals).toMatchObject({ payments: 1, unpaid: 0 });
+    } finally {
+      await prisma.paymentReceiptAllocation.deleteMany({ where: { receiptId: { in: ["phase7-receipt-juntas", "phase7-receipt-rechazada"] } } });
+      await prisma.paymentReceipt.deleteMany({ where: { id: { in: ["phase7-receipt-juntas", "phase7-receipt-rechazada"] } } });
+    }
   });
 
   it("busca sin distinguir mayúsculas ni tildes, en el término y en el dato", async () => {
@@ -143,7 +191,7 @@ describe("persistencia de consultas fase 7", () => {
     await prisma.client.update({ where: { id: clientB }, data: { name: "Clienté Dos" } });
     try {
       expect(await codes("cliente dos")).toEqual(["F7-B1"]);
-      const own = await repository.listTransactionsByClient({ clientId: clientB, page: 1, pageSize: 20, search: "CLIENTE" });
+      const own = await repository.listTransactionsByClient({ clientIds: [clientB], page: 1, pageSize: 20, search: "CLIENTE" });
       expect(own.items.map((item) => item.code)).toEqual(["F7-B1"]);
     } finally {
       await prisma.client.update({ where: { id: clientB }, data: { name: "Cliente Dos" } });
@@ -162,11 +210,11 @@ describe("persistencia de consultas fase 7", () => {
     const firstPage = await repository.listTransactions({ page: 1, pageSize: 1, clientId: clientA });
     expect(firstPage.items).toHaveLength(1);
     expect(firstPage.totalItems).toBe(2);
-    expect(firstPage.totals).toEqual({ pautaAmount: 700, totalAmount: 925.75 });
+    expect(firstPage.totals).toEqual({ pautaAmount: 700, totalAmount: 925.75, payments: 1, unpaid: 1 });
 
     // Y al estrechar el filtro, los totales bajan con él.
     const narrowed = await repository.listTransactions({ page: 1, pageSize: 20, search: "F7-A2" });
-    expect(narrowed.totals).toEqual({ pautaAmount: 200, totalAmount: 264.5 });
+    expect(narrowed.totals).toEqual({ pautaAmount: 200, totalAmount: 264.5, payments: 0, unpaid: 1 });
   });
 
   it("el detalle expone las tarifas guardadas en la propia transacción", async () => {

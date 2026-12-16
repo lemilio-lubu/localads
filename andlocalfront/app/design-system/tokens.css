@@ -90,6 +90,17 @@
   /* Marco del mazo de tarjetas de activos. */
   --color-deck-border: #c0b7b7;
   /* Iniciales del avatar: fondo claro y texto oscuro del mismo tono (AA). */
+  --color-branch-emerald: #16302a;
+  --color-branch-sapphire: #1b2a4a;
+  --color-branch-garnet: #3d1624;
+  --color-branch-topaz: #3a2d12;
+  --color-branch-amethyst: #2d1f42;
+  --color-branch-peacock: #0f3338;
+  --color-branch-copper: #3e2218;
+  --color-branch-jade: #263117;
+  --color-branch-edge: 205 210 218;
+  --color-branch-text: #eef0f4;
+  --color-danger-on-fill: #ffb4b4;
   --color-avatar-green: #cfe6bd;
   --color-avatar-green-text: #173404;
   --color-avatar-teal: #b5e5d6;
@@ -217,6 +228,10 @@
   /* La base del mazo: sombra baja y corta, sin el halo que asomaba por las esquinas. */
   --shadow-deck-base: 0 6px 16px -4px rgb(0 0 0 / 22%);
   --focus-ring: 0 0 0 4px rgb(11 89 1 / 10%);
+  --color-brand-outline: rgb(11 89 1 / 30%);
+  --color-brand-border-selected: rgb(11 89 1 / 45%);
+  --space-choice-block: 14px;
+  --space-choice-inline: 18px;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --duration-fast: 140ms;
   --duration-ui: 180ms;

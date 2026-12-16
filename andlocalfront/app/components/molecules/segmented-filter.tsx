@@ -8,7 +8,7 @@ import styles from "./segmented-filter.module.css";
    El tono es genérico a propósito — un componente compartido no tiene por qué
    saber qué es POSTPAGO ni REVIEW. */
 export type SegmentTone = "neutral" | "brand" | "teal" | "amber";
-export type SegmentOption<T> = { value: T; label: string; Icon: LucideIcon; tone?: SegmentTone };
+export type SegmentOption<T> = { value: T; label: string; Icon?: LucideIcon; tone?: SegmentTone };
 
 type SegmentedFilterProps<T> = {
   label: string;
@@ -22,14 +22,14 @@ export default function SegmentedFilter<T>({ label, options, value, onChange }: 
     <div className={styles.segmented} role="group" aria-label={label}>
       {options.map((option) => (
         <button
-          key={option.label}
+          key={String(option.value)}
           type="button"
           className={styles.segment}
           data-tone={option.tone ?? "neutral"}
           aria-pressed={value === option.value}
           onClick={() => onChange(option.value)}
         >
-          <option.Icon size={15} aria-hidden="true" />
+          {option.Icon && <option.Icon size={15} aria-hidden="true" />}
           {option.label}
         </button>
       ))}

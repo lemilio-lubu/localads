@@ -37,6 +37,7 @@ function invoiceFor(pautas: Record<string, string>, overrides: Partial<InvoiceAu
     invoiceId: "invoice-1",
     invoiceNumber: "FAC-TX-1",
     transactionCode: "TX-1",
+    paymentCode: "TX-1",
     issuedAt: new Date("2026-11-07T15:00:00.000Z"),
     customer: { name: "Comercializadora Año Ñandú S.A.", ruc: "1790012345001", email: "pagos@example.test" },
     lines,
@@ -174,6 +175,14 @@ describe("factura de localads → InvoiceRequest de Migo", () => {
     expect(invoice.additionalInfo).toContainEqual({ label: "Fecha de la recarga", value: "05/11/2026" });
   });
 
+  it("en una sucursal factura a la razón social de la empresa y dice la sucursal", () => {
+    const branchInvoice = invoiceFor({ META: "25.00" }, { customer: { name: "Comercial Bogati S.A.", branch: "Bogati Norte", ruc: "1790012345001", email: "bogati@example.test" } });
+    const sent = build(branchInvoice, 1, settings);
+    expect(sent.customer.socialReason).toBe("Comercial Bogati S.A.");
+    expect(sent.additionalInfo).toContainEqual({ label: "Sucursal", value: "Bogati Norte" });
+    expect(build(invoiceFor({ META: "25.00" }), 1, settings).additionalInfo?.map((info) => info.label)).not.toContain("Sucursal");
+  });
+
   it("emitida el mismo día de la recarga no añade la fecha de la recarga", () => {
     expect(build(invoiceFor({ META: "25.00" }), 1, settings).additionalInfo?.map((info) => info.label)).not.toContain("Fecha de la recarga");
   });
@@ -210,5 +219,9 @@ describe("factura de localads → InvoiceRequest de Migo", () => {
     expect(() => build(wrongInvoiceTotal, 1, settings)).toThrow(/Descuadre en total: las líneas suman 33.06 y la factura dice 40.00/);
     const missingLine = invoiceFor({ META: "25.00", GOOGLE: "5.00" });
     expect(() => build({ ...missingLine, lines: missingLine.lines.slice(0, 1) }, 1, settings)).toThrow(/Descuadre en base imponible/);
+  });
+  it("sin transferencia al emitirla (pospago) no lleva la línea «Transacción»", () => {
+    const mapped = build(invoiceFor({ META: "100.00" }, { paymentCode: null }), 1532, settings);
+    expect((mapped.additionalInfo ?? []).map((info) => info.label)).not.toContain("Transacción");
   });
 });

@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { tokenClientAccess } from "./support/client-access";
 import { plainToInstance } from "class-transformer";
 import { validate } from "class-validator";
 import { describe, expect, it, vi } from "vitest";
@@ -50,6 +51,7 @@ describe("Fase 3 - TransactionVerificationsController", () => {
       upload as unknown as UploadPaymentReceipt,
       dispatcher as unknown as TransactionReceiptOcrDispatcher,
       sinRecorte,
+      { clientIds: vi.fn(async (user: { clientId: string }) => [user.clientId]) } as never,
     );
     return { controller, processOcr, approve, reject, upload, dispatcher };
   }
@@ -86,6 +88,7 @@ describe("Fase 3 - TransactionVerificationsController", () => {
     const ajena = new TransactionVerificationsController(
       {} as never, approve as never, {} as never, {} as never, {} as never,
       new AssertManagerScope({ ownsTransaction: async () => false, ownsVerification: async () => false, ownsActivationRequest: async () => false, ownsReceipt: async () => false, managerOfClient: async () => null, managerOfAccount: async () => null }),
+      tokenClientAccess(),
     );
     await expect(ajena.approve("verification-ajena", { administratorId: "gestor-1" }, gestor))
       .rejects.toMatchObject({ code: "VERIFICATION_NOT_FOUND", status: 404 });
@@ -104,7 +107,7 @@ describe("Fase 3 - TransactionVerificationsController", () => {
     await controller.addPaymentReceipt("payment-001", file);
     expect(upload.execute).toHaveBeenCalledWith({
       paymentIds: ["payment-001"],
-      clientId: undefined,
+      clientIds: undefined,
       file: {
         originalName: "pago.pdf",
         mimeType: "application/pdf",
@@ -121,7 +124,7 @@ describe("Fase 3 - TransactionVerificationsController", () => {
   it("el pago agrupado lee los pagos repetidos del formulario y pasa el cliente del token", async () => {
     const { controller, upload, dispatcher } = setup();
     await controller.addGroupedPaymentReceipt(["payment-1", " ", "payment-2"], evidencia, cliente);
-    expect(upload.execute).toHaveBeenCalledWith(expect.objectContaining({ paymentIds: ["payment-1", "payment-2"], clientId: "client-1" }));
+    expect(upload.execute).toHaveBeenCalledWith(expect.objectContaining({ paymentIds: ["payment-1", "payment-2"], clientIds: ["client-1"] }));
     expect(dispatcher.dispatch).toHaveBeenCalledWith("receipt-002");
 
     await controller.addGroupedPaymentReceipt("payment-3", evidencia, cliente);

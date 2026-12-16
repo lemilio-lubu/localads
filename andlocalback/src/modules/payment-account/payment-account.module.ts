@@ -1,3 +1,4 @@
+import { AuthModule } from "../auth/auth.module";
 import { Module } from "@nestjs/common";
 import { PAYMENT_ACCOUNT_REPOSITORY, PaymentAccountRepository } from "./application/ports/payment-account.repository";
 import { GetPaymentAccount } from "./application/use-cases/get-payment-account";
@@ -7,6 +8,7 @@ import { PrismaPaymentAccountRepository } from "./infrastructure/prisma-payment-
 import { PaymentAccountController } from "./presentation/payment-account.controller";
 
 @Module({
+  imports: [AuthModule],
   controllers: [PaymentAccountController],
   providers: [
     PrismaPaymentAccountRepository,

@@ -32,6 +32,10 @@
 .facts div { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1); }
 .facts dt { color: var(--color-text-muted); font-size: var(--font-size-caption); }
 .facts dd { margin: 0; color: var(--color-text); font-size: var(--font-size-body-sm); }
+@media (max-width: 560px) {
+  .facts { gap: var(--space-1); }
+  .facts div { flex-direction: column; align-items: flex-start; gap: 2px; }
+}
 
 .listMeta { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); padding: 0 var(--space-3) var(--space-half); color: var(--color-text-muted); font-size: var(--font-size-caption); }
 .skeleton { composes: base from "../../design-system/skeleton.module.css"; height: var(--space-20); border-radius: var(--radius-card); }

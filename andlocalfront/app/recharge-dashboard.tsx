@@ -10,29 +10,51 @@ import RechargeConfirmModal from "./recharge-confirm-modal";
 import { usePlatformUpdates } from "./lib/use-platform-updates";
 import { usePaymentAccount } from "./lib/use-payment-account";
 import type { AccountType } from "./design-system/types";
-import { accountContext, createActivationRequest, createPostpaidTransaction, createPrepaidTransaction, getActivationRequests, getRechargeContext, getMyPautas, type ActivationRequest, type PautaResponse, type RechargeContext, type RechargePlatform } from "./lib/recharges-api";
+import { createActivationRequest, createPostpaidTransaction, createPrepaidTransaction, getActivationRequests, getRechargeContext, getMyPautas, type ActivationRequest, type PautaResponse, type RechargeContext, type RechargePlatform } from "./lib/recharges-api";
 import { formatAmount, formatPercent } from "./lib/format";
+import { paymentStatusLabel } from "./lib/status-labels";
 import { createAttemptKeys } from "./lib/idempotency";
 import styles from "./recharge-dashboard.module.css";
 import { TextInput } from "./components/atoms/text-field";
 import TextButton from "./components/atoms/text-button";
 import TextLink from "./components/atoms/text-link";
 import Checkbox from "./components/molecules/checkbox";
+import { useBranch, useBranchHref } from "./lib/branch-selection";
+import BranchChooser from "./features/branches/branch-chooser";
+import type { Branch } from "./lib/recharges-api";
+import { platformLogo } from "./lib/platform-logos";
+import RechargeBillTo from "./features/billing/recharge-bill-to";
+import { billingBookLead, sharedBranchCount } from "./features/billing/billing-book-state";
+import { useBillingChoice } from "./lib/use-billing-choice";
+import type { BillingChoice } from "./lib/billing-profiles-api";
 
 const platforms: Array<{ id: RechargePlatform; label: string; icon: string }> = [
-  { id: "META", label: "Meta", icon: "/figma/meta.svg" },
-  { id: "GOOGLE", label: "Google", icon: "/figma/google.svg" },
-  { id: "TIKTOK", label: "TikTok", icon: "/figma/tiktok.svg" },
+  { id: "META", label: "Meta", icon: platformLogo("META", "oscuro") },
+  { id: "GOOGLE", label: "Google", icon: platformLogo("GOOGLE", "oscuro") },
+  { id: "TIKTOK", label: "TikTok", icon: platformLogo("TIKTOK", "oscuro") },
 ];
 
 
 
 export default function RechargeDashboard({ accountType }: { accountType: AccountType }) {
+  return <AccountShell accountType={accountType} activePage="recharge"><RechargeContent accountType={accountType} /></AccountShell>;
+}
+
+function RechargeContent({ accountType }: { accountType: AccountType }) {
+  const { branch, branches, select } = useBranch();
+  if (!branch) return <BranchChooser title="recargar" question="¿Para qué sucursal?" branches={branches} onChoose={select} detail={(item) => item.accountType === "POSTPAGO" ? "pospago · recargas ahora, pagas a crédito" : "prepago · pagas antes de recargar"} />;
+  return <RechargeForm accountType={accountType} branch={branch} canChange={branches.length > 1} />;
+}
+
+function RechargeForm({ accountType, branch, canChange }: { accountType: AccountType; branch: Branch; canChange: boolean }) {
   const revision = usePlatformUpdates();
-  const mode = accountType === "prepago" ? "prepago" : "flex";
-  const { clientId, accountId } = accountContext(mode);
-  const isPrepaid = mode === "prepago";
-  const [paymentAccount, retryPaymentAccount] = usePaymentAccount(isPrepaid);
+  const href = useBranchHref();
+  const { clientId, accountId } = branch;
+  const isPrepaid = accountType === "prepago";
+  const { branches } = useBranch();
+  const billing = useBillingChoice(clientId);
+  const [sentBilling, setSentBilling] = useState<BillingChoice | null>(null);
+  const [paymentAccount, retryPaymentAccount] = usePaymentAccount(isPrepaid, clientId);
   const [pautas, setPautas] = useState<PautaResponse[]>([]);
   const [requests, setRequests] = useState<ActivationRequest[]>([]);
   const [context, setContext] = useState<RechargeContext | null>(null);
@@ -64,7 +86,7 @@ export default function RechargeDashboard({ accountType }: { accountType: Accoun
 
   useEffect(() => {
     let active = true;
-    Promise.all([getMyPautas(clientId), getActivationRequests(accountId), getRechargeContext().catch(() => { if (active) setRatesFailed(true); return null; })])
+    Promise.all([getMyPautas(clientId), getActivationRequests(accountId), getRechargeContext(clientId).catch(() => { if (active) setRatesFailed(true); return null; })])
       .then(([nextPautas, nextRequests, nextContext]) => { if (active) {
         setError("");
         setContext(nextContext);
@@ -118,25 +140,31 @@ export default function RechargeDashboard({ accountType }: { accountType: Accoun
     if (!canSubmit || confirmStep !== "confirm") return;
     setConfirmStep("sending"); setConfirmError("");
     setSubmitting(true);
+    const billingProfileId = billing.choice?.id;
+    setSentBilling(billing.choice);
     const signature = JSON.stringify({
-      accountId, isPrepaid,
+      accountId, isPrepaid, billingProfileId: billingProfileId ?? null,
       lines: lines.map((line) => [line.pautaId, line.platform, line.amount.toFixed(2)]),
       receipt: isPrepaid && receipt ? [receipt.name, receipt.size, receipt.lastModified, receipt.type] : null,
     });
     const idempotencyKey = attemptKeys.keyFor(signature);
     try {
       const transaction = isPrepaid && receipt
-        ? await createPrepaidTransaction(accountId, lines, receipt, idempotencyKey)
-        : await createPostpaidTransaction(accountId, lines, idempotencyKey);
+        ? await createPrepaidTransaction(accountId, lines, receipt, idempotencyKey, billingProfileId)
+        : await createPostpaidTransaction(accountId, lines, idempotencyKey, billingProfileId);
       attemptKeys.settle();
-      setMessage(`Transacción ${transaction.code} creada con ${transaction.details.length} ${transaction.details.length === 1 ? "pauta" : "pautas"}. Pago ${transaction.payment.status.toLowerCase().replaceAll("_", " ")}.`);
-      setAmounts({ META: "", GOOGLE: "", TIKTOK: "" }); setAcceptedTerms(false); setReceipt(null);
+      const pautas = `${transaction.details.length} ${transaction.details.length === 1 ? "pauta" : "pautas"}`;
+      setMessage(transaction.receipt?.code
+        ? `Pago ${transaction.receipt.code} enviado: recarga de ${pautas}. Estado del pago: ${paymentStatusLabel(transaction.payment.status).toLowerCase()}.`
+        : `Recarga de ${pautas} creada. Estado del pago: ${paymentStatusLabel(transaction.payment.status).toLowerCase()}.`);
+      setAmounts({ META: "", GOOGLE: "", TIKTOK: "" }); setAcceptedTerms(false); setReceipt(null); billing.resetToDefault();
       if (fileInput.current) fileInput.current.value = "";
       setConfirmStep("done");
     } catch (reason) {
       // El error se queda en la confirmación, junto al deslizador, para
       // reintentar sin volver a rellenar nada.
       setConfirmError(reason instanceof Error ? reason.message : "No fue posible procesar la recarga");
+      billing.retry();
       setConfirmStep("confirm");
     }
     finally { setSubmitting(false); }
@@ -159,7 +187,6 @@ export default function RechargeDashboard({ accountType }: { accountType: Accoun
   function openRequest(platform: RechargePlatform) { return requests.find((request) => request.platform === platform && ["PENDING", "IN_REVIEW"].includes(request.status)); }
 
   return (
-    <AccountShell accountType={accountType} activePage="recharge">
       <section className={`${styles.rechargePanel} ${isPrepaid ? styles.prepaidPanel : ""}`} aria-labelledby="recharge-title">
         <header className={styles.heading}>
           <h1 id="recharge-title">sistema de recargas</h1>
@@ -182,7 +209,7 @@ export default function RechargeDashboard({ accountType }: { accountType: Accoun
               );
               return (
                 <label key={id} className={styles.platformField} htmlFor={`${id}-amount`}>
-                  <Image src={id === "TIKTOK" ? "/figma/tiktok-modal.svg" : icon} alt="" width={30} height={30} /><span className={styles.currency}>$</span>
+                  <Image src={platformLogo(id)} alt="" width={30} height={30} /><span className={styles.currency}>$</span>
                   <TextInput surface="bare" id={`${id}-amount`} type="number" inputMode="decimal" min="0" step="0.01" placeholder="500" value={amounts[id]} onChange={(event) => { setAmounts((current) => ({ ...current, [id]: event.target.value })); setMessage(""); setError(""); }} aria-label={`Monto para ${label}`} />
                   <span className={styles.currentBalance}>{label}<b>saldo {formatAmount(pauta.currentBalance)}</b></span>
                 </label>
@@ -206,6 +233,7 @@ export default function RechargeDashboard({ accountType }: { accountType: Accoun
             <Image src="/figma/attachment.svg" alt="" width={36} height={36} /><span>{receipt?.name ?? "adjuntar comprobante"}</span><small className={styles.uploadHint}>JPG, PNG o PDF · hasta 5 MB</small>
           </button>}
 
+          <RechargeBillTo clientId={clientId} billing={billing} postpaid={!isPrepaid} creditOwner={branch.company ? branch.name : null} lead={billingBookLead(branch.company, sharedBranchCount(branches, branch.company), "picker")} disabled={submitting} />
           <Checkbox className={styles.terms} checked={acceptedTerms} onChange={setAcceptedTerms}>He leído términos y condiciones</Checkbox>
           <Button variant="elevated" size="cta" className={styles.submitButton} type="submit" disabled={!canSubmit}>{submitting ? "Procesando…" : "recargar"}</Button>
           {!canSubmit && !submitting && !loading && <p className={styles.submitHint}>{
@@ -214,16 +242,16 @@ export default function RechargeDashboard({ accountType }: { accountType: Accoun
             : !acceptedTerms ? "Acepta los términos y condiciones para continuar."
             : ""
           }</p>}
-          {!(isPrepaid && breakdown) && <TextLink className={styles.payLink} tone="muted" weight="regular" href={`/${accountType}/pagar`}>ver datos de pago</TextLink>}
+          {!(isPrepaid && breakdown) && <TextLink className={styles.payLink} tone="muted" weight="regular" href={href(`/${accountType}/pagar`)}>ver datos de pago</TextLink>}
           <p className={styles.formStatus} role="status" aria-live="polite">{loading ? "Cargando pautas…" : message}</p>
           {error && <p className={`${styles.formStatus} ${styles.error}`} role="alert">{error} <TextButton size="inherit" tone="inherit" onClick={retry}>reintentar</TextButton></p>}
         </form>
 
-        <RechargeConfirmModal step={confirmStep} lines={lines} prepaid={isPrepaid} destination={paymentAccount.status === "ready" ? paymentDestinationLabel(paymentAccount.data.account) : null} payHref={`/${accountType}/pagar`} error={confirmError} onConfirm={() => void confirmRecharge()} onClose={() => { setConfirmStep(null); setConfirmError(""); }} />
+        <RechargeConfirmModal step={confirmStep} lines={lines} prepaid={isPrepaid} destination={paymentAccount.status === "ready" ? paymentDestinationLabel(paymentAccount.data.account) : null} payHref={href(`/${accountType}/pagar`)} branchName={canChange ? branch.name : null} billedTo={confirmStep === "confirm" ? billing.choice : sentBilling} error={confirmError} onConfirm={() => void confirmRecharge()} onClose={() => { setConfirmStep(null); setConfirmError(""); setSentBilling(null); }} />
         <ModalShell open={Boolean(activationPlatform)} labelledBy="activation-title" className={`${styles.activationModal} ${activationPlatform ? styles[activationPlatform.toLowerCase()] : ""}`} onClose={closeActivation}>
           {selectedPlatform && <form className={styles.activationPanel} onSubmit={submitActivation} aria-busy={submitting}>
             <header className={styles.activationHeading}>
-              <Image src={activationPlatform === "TIKTOK" ? "/figma/tiktok-modal.svg" : selectedPlatform.icon} alt="" width={37} height={43} />
+              <Image src={platformLogo(selectedPlatform.id)} alt="" width={37} height={43} />
               <h2 id="activation-title">{reactivating ? "Reactiva" : "Solicita"} Local Ads para {selectedPlatform.label}</h2>
             </header>
             <p className={styles.activationDescription}>{reactivating ? <>Solicita volver a activar tu plataforma. Conservas tu saldo e historial.<br />Las recargas en stop deberán ser reanudadas manualmente por el administrador.</> : <>Una gran oportunidad para pautar en {selectedPlatform.label} con factura local en Ecuador.<br />Optimiza tu inversión publicitaria y aprovecha sus beneficios tributarios con Local Ads.</>}</p>
@@ -236,6 +264,5 @@ export default function RechargeDashboard({ accountType }: { accountType: Accoun
           </form>}
         </ModalShell>
       </section>
-    </AccountShell>
   );
 }

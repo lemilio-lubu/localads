@@ -2,13 +2,15 @@
 
 import Link from "next/link";
 import { useReducedMotion } from "motion/react";
-import { useCallback, useEffect, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import AccountShell from "./account-shell";
 import AssetCard from "./components/organisms/asset-card";
 import LoadError from "./components/molecules/load-error";
 import { usePlatformUpdates } from "./lib/use-platform-updates";
 import type { AccountType, AdvertisingPlatform } from "./design-system/types";
-import { accountContext, getMyWallet, getRechargeContext, type PautaResponse, type RechargeContext, type RechargePlatform } from "./lib/recharges-api";
+import { getMyWallet, getRechargeContext, type PautaResponse, type RechargeContext, type RechargePlatform } from "./lib/recharges-api";
+import { takeOpenOnArrival, useBranch, useBranchHref } from "./lib/branch-selection";
+import AllBranchesAssets from "./features/branches/all-branches-assets";
 import { formatAmount } from "./lib/format";
 import styles from "./assets-dashboard.module.css";
 
@@ -28,9 +30,19 @@ const readMetrics = (element: HTMLElement) => {
 };
 
 export default function AssetsDashboard({ accountType }: { accountType: AccountType }) {
+  return <AccountShell accountType={accountType} activePage="assets" contentAlign="center"><AssetsContent accountType={accountType} /></AccountShell>;
+}
+
+function AssetsContent({ accountType }: { accountType: AccountType }) {
+  const { branch } = useBranch();
+  if (!branch) return <AllBranchesAssets />;
+  return <BranchAssets accountType={accountType} clientId={branch.clientId} />;
+}
+
+function BranchAssets({ accountType, clientId }: { accountType: AccountType; clientId: string }) {
   const revision = usePlatformUpdates();
   const reduceMotion = useReducedMotion();
-  const { clientId } = accountContext(accountType === "prepago" ? "prepago" : "flex");
+  const href = useBranchHref();
   const [pautas, setPautas] = useState<PautaResponse[]>([]);
   const [total, setTotal] = useState(0);
   const [pendingTotal, setPendingTotal] = useState(0);
@@ -43,10 +55,19 @@ export default function AssetsDashboard({ accountType }: { accountType: AccountT
   /* Ref de callback y no useEffect: AccountShell no pinta el mazo hasta autorizar,
      y un efecto de montaje lo encontraba en null y nunca leía las medidas de móvil.
      ResizeObserver dispara al observar, así que la primera medida llega sola. */
-  const observeDeck = useCallback((element: HTMLElement | null) => { if (!element) return; const observer = new ResizeObserver(() => setMetrics(readMetrics(element))); observer.observe(element); return () => observer.disconnect(); }, []);
+  const deck = useRef<HTMLElement | null>(null);
+  const focusArrival = useRef(false);
+  const observeDeck = useCallback((element: HTMLElement | null) => { deck.current = element; if (!element) return; const observer = new ResizeObserver(() => setMetrics(readMetrics(element))); observer.observe(element); return () => observer.disconnect(); }, []);
   function retry() { setLoading(true); setError(""); setReloadToken((token) => token + 1); }
 
-  useEffect(() => { let active = true; void getRechargeContext().then((value) => { if (active) setContext(value); }).catch(() => undefined); getMyWallet(clientId).then((wallet) => { if (active) { setPautas(wallet.pautas); setTotal(wallet.balanceTotal); setPendingTotal(wallet.pendingTotal); setError(""); setSelected((current) => wallet.pautas.some((pauta) => pauta.id === current && pauta.status === "ACTIVE") ? current : null); } }).catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : "No fue posible cargar tus activos"); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [clientId, revision, reloadToken]);
+  useEffect(() => { let active = true; void getRechargeContext(clientId).then((value) => { if (active) setContext(value); }).catch(() => undefined); getMyWallet(clientId).then((wallet) => { if (active) { setPautas(wallet.pautas); setTotal(wallet.balanceTotal); setPendingTotal(wallet.pendingTotal); setError(""); const arrival = takeOpenOnArrival(clientId); focusArrival.current = wallet.pautas.some((pauta) => pauta.id === arrival && pauta.status === "ACTIVE"); setSelected((current) => { const wanted = arrival ?? current; return wallet.pautas.some((pauta) => pauta.id === wanted && pauta.status === "ACTIVE") ? wanted : null; }); } }).catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : "No fue posible cargar tus activos"); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [clientId, revision, reloadToken]);
+  useEffect(() => {
+    if (!focusArrival.current || !selected) return;
+    const target = deck.current?.querySelector<HTMLElement>('[aria-expanded="true"]');
+    if (!target) return;
+    focusArrival.current = false;
+    target.focus();
+  }, [selected, loading]);
   const visible = pautas.filter((pauta) => pauta.status === "ACTIVE");
   /* Como en una billetera real, solo aparecen las tarjetas contratadas: las
      plataformas sin pauta activa no se pintan. Para activarlas está el enlace
@@ -65,14 +86,14 @@ export default function AssetsDashboard({ accountType }: { accountType: AccountT
   // La del total baja con las franjas para no comerse la última.
   const totalTop = selected ? stripTop(others.length) : null;
 
-  return <AccountShell accountType={accountType} activePage="assets" contentAlign="center"><>
+  return <>
     <section className={styles.assetDeck} ref={observeDeck} style={{ "--card-count": Math.max(visible.length, 1), ...(totalTop === null ? {} : { "--total-top": `${totalTop}px` }) } as CSSProperties} data-has-selection={selected !== null} aria-label="Balance de activos publicitarios" aria-busy={loading}>
       <div className={styles.deckBase} aria-hidden="true" />
       {visible.map((pauta, index) => <AssetCard key={pauta.id} className={styles.deckSlot} platform={platformKey[pauta.platform]} balance={pauta.currentBalance} pending={pauta.pendingAmount} lastRechargeAt={pauta.lastRechargeAt} selected={selected === pauta.id} offsetY={positionFor(pauta, index)} layer={layerFor(pauta, index)} reduceMotion={reduceMotion} onSelect={() => setSelected((current) => current === pauta.id ? null : pauta.id)} />)}
-      <article className={`${styles.assetCard} ${styles.totalCard}`}><span className={styles.cardContent}><span className={styles.totalBalance}><span>{loading ? "consultando balance…" : error ? "balance no disponible" : visible.length ? "saldo total en plataformas" : "sin pautas activas"}</span><strong>{error ? "—" : formatAmount(total)}</strong>{!error && pendingTotal > 0 && <small className={styles.pendingTotal}>+ {formatAmount(pendingTotal)} en camino</small>}</span><Link href={`/${accountType}`}>{visible.length ? "recarga ahora" : "activar pauta"}</Link>
+      <article className={`${styles.assetCard} ${styles.totalCard}`}><span className={styles.cardContent}><span className={styles.totalBalance}><span>{loading ? "consultando balance…" : error ? "balance no disponible" : visible.length ? "saldo total en plataformas" : "sin pautas activas"}</span><strong>{error ? "—" : formatAmount(total)}</strong>{!error && pendingTotal > 0 && <small className={styles.pendingTotal}>+ {formatAmount(pendingTotal)} en camino</small>}</span><Link href={href(`/${accountType}`)}>{visible.length ? "recarga ahora" : "activar pauta"}</Link>
         {credit && <span className={styles.creditLine}>crédito disponible <b>{formatAmount(credit.creditAvailable)}</b> de <span>{formatAmount(credit.creditLimit)}</span> <span>· {credit.creditDays} días</span><small>{pendingTotal > 0 ? "Lo que está en camino se suma al saldo cuando lo acreditamos." : "El saldo de plataforma aumenta al completar una recarga."}</small></span>}
       </span></article>
     </section>
     {error && <LoadError className={styles.loadError} title="No pudimos cargar tus activos" message={error} frame="control" onRetry={retry} />}
-  </></AccountShell>;
+  </>;
 }

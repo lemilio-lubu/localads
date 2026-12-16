@@ -14,11 +14,13 @@ import { BusinessEvent } from "../../../common/events/business-events";
    Los textos no llevan importes, RUC ni datos bancarios: el detalle se ve al
    abrir el aviso, ya autenticado. */
 
-export type ClientUser = Readonly<{ userId: string; accountType: string | null }>;
+export type ClientUser = Readonly<{ userId: string; accountType: string | null; branches: number }>;
 
 /* Lo que el despachador resuelve antes de llamar al catálogo. */
 export type RecipientContext = Readonly<{
+  clientId: string | null;
   clientName: string;
+  branchNames?: readonly string[];
   clientUsers: readonly ClientUser[];
   managerId: string | null;
   adminIds: readonly string[];
@@ -31,13 +33,16 @@ export type PlannedNotification = Readonly<{
   linkPath: string | null;
   entityType: string;
   entityId: string;
+  clientId: string | null;
+  branchName: string | null;
 }>;
 
 const platformNames: Record<string, string> = { META: "Meta", GOOGLE: "Google", TIKTOK: "TikTok" };
 const platformName = (platform: string) => platformNames[platform] ?? platform;
 
-/* Las pantallas del cliente cuelgan de su tipo de cuenta. */
 const clientBase = (user: ClientUser) => (user.accountType === "PREPAGO" ? "/prepago" : "/flex");
+const clientLink = (user: ClientUser, path: string, clientId: string | null) =>
+  `${clientBase(user)}${path}${user.branches > 1 && clientId ? `?sucursal=${encodeURIComponent(clientId)}` : ""}`;
 
 type Message = Readonly<{ title: string; body: string }>;
 
@@ -47,6 +52,8 @@ function dueSoonMessage(daysLeft: number): Message {
   if (daysLeft <= 0) return { title: "Tu pago vence hoy", body: "Págalo hoy para seguir recargando sin interrupciones." };
   return { title: daysLeft === 1 ? "Tu pago vence mañana" : `Tu pago vence en ${daysLeft} días`, body: "Págalo a tiempo para seguir recargando sin interrupciones." };
 }
+
+const joinNames = (names: readonly string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} y ${names[names.length - 1]}`);
 
 type PaymentEvent = Extract<BusinessEvent, { type: "payment.review_required" | "payment.approved" | "payment.rejected" }>;
 
@@ -60,19 +67,27 @@ const paymentTitle = (event: PaymentEvent, outcome: "aprobado" | "rechazado") =>
 const paymentEntity = (event: PaymentEvent) =>
   ("transactionId" in event ? { entityType: "transaction", entityId: event.transactionId } : { entityType: "verification", entityId: event.verificationId });
 
+export const titleWithBranch = (notification: Readonly<{ title: string; branchName: string | null }>) =>
+  notification.branchName ? `${notification.branchName} · ${notification.title}` : notification.title;
+
+const teamOnly = { clientId: null, branchName: null } as const;
+
 export function planNotifications(event: BusinessEvent, context: RecipientContext): PlannedNotification[] {
   const actor = "actorUserId" in event ? event.actorUserId : null;
   const toClient = (message: Message, path: string, entityType: string, entityId: string) =>
-    context.clientUsers.map((user) => ({ recipientUserId: user.userId, ...message, linkPath: `${clientBase(user)}${path}`, entityType, entityId }));
+    context.clientUsers.map((user) => ({
+      recipientUserId: user.userId, ...message, linkPath: clientLink(user, path, context.clientId), entityType, entityId,
+      clientId: context.clientId, branchName: user.branches > 1 && context.clientId !== null ? context.clientName : null,
+    }));
   /* El responsable del cliente: su gestor o, si no tiene, los admins. */
   const toStaff = (message: Message, linkPath: string, entityType: string, entityId: string) =>
-    (context.managerId ? [context.managerId] : context.adminIds).map((recipientUserId) => ({ recipientUserId, ...message, linkPath, entityType, entityId }));
+    (context.managerId ? [context.managerId] : context.adminIds).map((recipientUserId) => ({ recipientUserId, ...message, linkPath, entityType, entityId, ...teamOnly }));
   const toAdmins = (message: Message, linkPath: string | null, entityType: string, entityId: string) =>
-    context.adminIds.map((recipientUserId) => ({ recipientUserId, ...message, linkPath, entityType, entityId }));
+    context.adminIds.map((recipientUserId) => ({ recipientUserId, ...message, linkPath, entityType, entityId, ...teamOnly }));
 
   /* Seguridad: lleva a la pantalla de contraseña y verificación en dos pasos. */
   const toOwner = (userId: string, message: Message): PlannedNotification[] =>
-    [{ recipientUserId: userId, ...message, linkPath: "/cambiar-contrasena", entityType: "user", entityId: userId }];
+    [{ recipientUserId: userId, ...message, linkPath: "/cambiar-contrasena", entityType: "user", entityId: userId, ...teamOnly }];
 
   const planned = ((): PlannedNotification[] => {
     switch (event.type) {
@@ -97,7 +112,7 @@ export function planNotifications(event: BusinessEvent, context: RecipientContex
            deuda y no queda nada por ejecutar. En prepago, aprobar libera la recarga. */
         if ("accountType" in event && event.accountType === "POSTPAGO") {
           return [
-            ...toClient({ title: paymentTitle(event, "aprobado"), body: event.paymentCount > 1 ? "Esas recargas quedaron pagadas." : "Tu recarga quedó pagada." }, "/facturas", entityType, entityId),
+            ...toClient({ title: paymentTitle(event, "aprobado"), body: (context.branchNames?.length ?? 0) > 1 ? `Quedaron pagadas las recargas de ${joinNames(context.branchNames!)}.` : event.paymentCount > 1 ? "Esas recargas quedaron pagadas." : "Tu recarga quedó pagada." }, "/facturas", entityType, entityId),
             ...toStaff({ title: "Pago recibido", body: paymentCount(event) > 1 ? `${context.clientName} pagó ${paymentCount(event)} recargas.` : `${context.clientName} pagó una recarga.` }, "/admin/transacciones", entityType, entityId),
           ];
         }
@@ -138,7 +153,7 @@ export function planNotifications(event: BusinessEvent, context: RecipientContex
       case "email.delivery_failing":
         return toAdmins({ title: "Los correos están fallando", body: `Hoy fallaron ${event.failed} envíos de correo. Se reintentan solos; si sigue, revisa la cuenta de Brevo.` }, null, "email", event.day);
       case "client.manager_assigned":
-        return [{ recipientUserId: event.managerId, title: "Te asignaron un cliente", body: `${context.clientName} ahora está en tu cartera.`, linkPath: "/admin/clientes", entityType: "client", entityId: event.clientId }];
+        return [{ recipientUserId: event.managerId, title: "Te asignaron un cliente", body: `${context.clientName} ahora está en tu cartera.`, linkPath: "/admin/clientes", entityType: "client", entityId: event.clientId, ...teamOnly }];
       /* Un hecho que esta versión no conoce (escrito por una más nueva durante
          un despliegue) se da por procesado sin avisar a nadie. */
       default:
@@ -158,9 +173,10 @@ export function planNotifications(event: BusinessEvent, context: RecipientContex
 /* De quién es el hecho, o cómo encontrarlo: un cliente (directo o por su
    transacción), un usuario (seguridad de su cuenta) o el sistema (solo
    admins). */
-export type EventSubject = Readonly<{ clientId: string } | { transactionId: string } | { userId: string } | { system: true }>;
+export type EventSubject = Readonly<{ clientId: string; clientIds?: readonly string[] } | { transactionId: string } | { userId: string } | { system: true }>;
 
 export function subjectOf(event: BusinessEvent): EventSubject {
+  if ("clientIds" in event && event.clientIds && event.clientIds.length > 1) return { clientId: event.clientId, clientIds: event.clientIds };
   if ("clientId" in event) return { clientId: event.clientId };
   if ("transactionId" in event) return { transactionId: event.transactionId };
   if ("userId" in event) return { userId: event.userId };

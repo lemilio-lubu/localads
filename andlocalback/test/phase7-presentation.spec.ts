@@ -1,4 +1,6 @@
+import { AdvertisingPlatform } from "../src/modules/recharges/domain/recharge.types";
 import "reflect-metadata";
+import { tokenClientAccess } from "./support/client-access";
 import { plainToInstance } from "class-transformer";
 import { validate } from "class-validator";
 import { describe, expect, it, vi } from "vitest";
@@ -84,6 +86,7 @@ describe("Fase 7 - endpoints de lectura", () => {
     const getAdminTransactionDetail = { execute: vi.fn(async () => ({ id: "tx-1" })) };
     const listVerifications = { execute: vi.fn(async () => ({ items: [] })) };
     const getPayablePayments = { execute: vi.fn(async () => []) };
+    const getMyPayments = { execute: vi.fn(async () => ({ items: [] })) };
     const getRechargeContext = { execute: vi.fn(async () => ({ account: { id: "account-1" }, rates: {}, pautas: [] })) };
 
     return {
@@ -94,6 +97,8 @@ describe("Fase 7 - endpoints de lectura", () => {
         getMyTransactions as never,
         getMyTransactionDetail as never,
         getPayablePayments as never,
+        getMyPayments as never,
+        tokenClientAccess(),
       ),
       admin: new AdminRechargeQueriesController(
         listAdminTransactions as never,
@@ -104,6 +109,7 @@ describe("Fase 7 - endpoints de lectura", () => {
       getWallet,
       getMyTransactions,
       getMyTransactionDetail,
+      getMyPayments,
       listAdminTransactions,
       getAdminTransactionDetail,
       listVerifications,
@@ -122,8 +128,14 @@ describe("Fase 7 - endpoints de lectura", () => {
 
   it("rechaza una consulta /me sin identidad temporal", async () => {
     const { client } = setup();
-    expect(() => client.pautas(undefined)).toThrowError(ApplicationError);
-    expect(() => client.wallet("client forged")).toThrowError(ApplicationError);
+    await expect(client.pautas(undefined)).rejects.toThrowError(ApplicationError);
+    await expect(client.wallet("client forged")).rejects.toThrowError(ApplicationError);
+  });
+
+  it("la lista por pagos toma las sucursales del token y pasa la plataforma", async () => {
+    const { client, getMyPayments } = setup();
+    await client.payments("client-1", { page: 2, limit: 10, platform: AdvertisingPlatform.META, search: "TX-1" });
+    expect(getMyPayments.execute).toHaveBeenCalledWith(expect.objectContaining({ clientIds: ["client-1"], page: 2, pageSize: 10, platform: "META", search: "TX-1" }));
   });
 
   it("pagina las transacciones propias y aplica ownership al detalle", async () => {
@@ -132,8 +144,8 @@ describe("Fase 7 - endpoints de lectura", () => {
     await client.transactions("client-1", { page: 3, limit: 25 });
     await client.transactionDetail("client-1", "tx-1");
 
-    expect(getMyTransactions.execute).toHaveBeenCalledWith({ clientId: "client-1", page: 3, pageSize: 25 });
-    expect(getMyTransactionDetail.execute).toHaveBeenCalledWith({ clientId: "client-1", transactionId: "tx-1" });
+    expect(getMyTransactions.execute).toHaveBeenCalledWith(expect.objectContaining({ clientIds: ["client-1"], page: 3, pageSize: 25 }));
+    expect(getMyTransactionDetail.execute).toHaveBeenCalledWith({ clientIds: ["client-1"], transactionId: "tx-1" });
   });
 
   const administrador = { userId: "admin-1", username: "admin", role: "ADMIN" as const, clientId: null, accountId: null, accountType: null };

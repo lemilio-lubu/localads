@@ -7,23 +7,19 @@ import { MonetaryAmount } from "../value-objects/monetary-amount";
 export type AllocatablePayment = Readonly<{
   id: string;
   clientId: string;
+  groupId: string | null;
   accountType: AccountType;
   status: string;
 }>;
 
-const ACCEPTS_RECEIPT = new Set<string>([
+export const AWAITING_RECEIPT_STATUSES: readonly TransactionPaymentStatus[] = [
   TransactionPaymentStatus.PENDING,
   TransactionPaymentStatus.IN_CREDIT,
   TransactionPaymentStatus.REJECTED,
   TransactionPaymentStatus.OVERDUE,
-]);
+];
+const ACCEPTS_RECEIPT = new Set<string>(AWAITING_RECEIPT_STATUSES);
 
-/**
- * Qué pagos puede cubrir una misma transferencia. Es el único sitio donde vive
- * la regla del pago agrupado: pagar una sola recarga es el caso N = 1 del mismo
- * flujo, y solo pospago admite N > 1 (en prepago cada recarga espera su propio
- * pago antes de ejecutarse).
- */
 export class ReceiptAllocationPolicy {
   assertCanCover(payments: readonly AllocatablePayment[]): void {
     if (payments.length === 0) throw new DomainError("PAYMENT_REQUIRED", "Elige al menos un pago");
@@ -31,7 +27,10 @@ export class ReceiptAllocationPolicy {
       throw new DomainError("PAYMENT_REPEATED", "Un pago aparece más de una vez");
     }
     if (new Set(payments.map((payment) => payment.clientId)).size !== 1) {
-      throw new DomainError("PAYMENTS_FROM_DIFFERENT_CLIENTS", "Los pagos deben ser del mismo cliente");
+      const groups = new Set(payments.map((payment) => payment.groupId));
+      if (groups.size !== 1 || groups.has(null)) {
+        throw new DomainError("PAYMENTS_FROM_DIFFERENT_CLIENTS", "Los pagos deben ser del mismo cliente o de sucursales de la misma empresa");
+      }
     }
     if (payments.length > 1 && payments.some((payment) => payment.accountType !== AccountType.POSTPAID)) {
       throw new DomainError("GROUPED_PAYMENT_POSTPAID_ONLY", "Solo los pagos pospago se pueden pagar juntos");
@@ -42,6 +41,10 @@ export class ReceiptAllocationPolicy {
         ? new DomainError("PAYMENT_ALREADY_CONFIRMED", "Uno de los pagos ya está pagado")
         : new DomainError("PAYMENT_DOES_NOT_ACCEPT_RECEIPT", "Uno de los pagos no admite otro comprobante");
     }
+  }
+
+  payingGroup(payments: readonly AllocatablePayment[]): string | null {
+    return new Set(payments.map((payment) => payment.clientId)).size > 1 ? payments[0]!.groupId : null;
   }
 
   /* Lo que la transferencia debería traer: cada asignación cubre su pago completo. */
