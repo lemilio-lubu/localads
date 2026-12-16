@@ -20,10 +20,11 @@ async function accessUsers(database: Pick<Database, "authUser">, companyId: stri
   });
 }
 
-async function soleAccessUser(database: Pick<Database, "authUser">, companyId: string) {
-  const users = await accessUsers(database, companyId);
-  if (users.length > 1) throw new ApplicationError("COMPANY_ACCESS_AMBIGUOUS", "La empresa tiene más de una persona con acceso. Cámbialo desde cada persona.", 409);
-  return users[0] ?? null;
+async function companyLogin(database: Pick<Database, "authUser">, companyId: string, username: string) {
+  return database.authUser.findFirst({
+    where: { username, role: "CLIENT", memberships: { some: { status: "ACTIVE", client: { groupId: companyId } } } },
+    select: { id: true, username: true },
+  });
 }
 
 @Injectable()
@@ -42,9 +43,6 @@ export class PrismaCompanyRepository implements CompanyRepository {
             username: credentials.username,
             passwordHash: credentials.passwordHash,
             role: "CLIENT",
-            clientId: first.id,
-            accountId: first.accounts[0]!.id,
-            accountType: first.accounts[0]!.type,
             status: "ACTIVE",
             mustChangePassword: true,
           },
@@ -107,6 +105,10 @@ export class PrismaCompanyRepository implements CompanyRepository {
     };
   }
 
+  async loginsOf(companyId: string) {
+    return (await accessUsers(this.prisma, companyId)).map((user) => user.username);
+  }
+
   async update(companyId: string, changes: CompanyChanges) {
     try {
       return await this.prisma.$transaction(async (database) => {
@@ -115,10 +117,10 @@ export class PrismaCompanyRepository implements CompanyRepository {
         if (changes.name !== undefined || changes.legalName !== undefined) {
           await database.clientGroup.update({ where: { id: companyId }, data: { ...(changes.name !== undefined && { name: changes.name }), ...(changes.legalName !== undefined && { legalName: changes.legalName }) } });
         }
-        if (changes.accessUsername !== undefined) {
-          const user = await soleAccessUser(database, companyId);
+        if (changes.access !== undefined) {
+          const user = await companyLogin(database, companyId, changes.access.from);
           if (!user) throw new ApplicationError("COMPANY_LOGIN_NOT_FOUND", "La empresa no tiene acceso al portal", 409);
-          const username = changes.accessUsername.trim().toLowerCase();
+          const username = changes.access.to.trim().toLowerCase();
           if (username !== user.username) {
             await database.authUser.update({ where: { id: user.id }, data: { username, tokenVersion: { increment: 1 } } });
             await database.refreshSession.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } });
@@ -133,8 +135,8 @@ export class PrismaCompanyRepository implements CompanyRepository {
 
   async resetPassword(companyId: string, username: string, passwordHash: string) {
     return this.prisma.$transaction(async (database) => {
-      const user = await soleAccessUser(database, companyId);
-      if (!user || user.username !== username) return false;
+      const user = await companyLogin(database, companyId, username);
+      if (!user) return false;
       await database.authUser.update({ where: { id: user.id }, data: { passwordHash, mustChangePassword: true, tokenVersion: { increment: 1 }, failedLoginCount: 0, lockedUntil: null } });
       await database.refreshSession.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } });
       return true;

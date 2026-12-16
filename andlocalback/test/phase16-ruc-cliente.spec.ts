@@ -63,7 +63,7 @@ describe("Fase 16 - RUC en el caso de uso", () => {
   const view = { id: "c1", name: "Cliente", email: "c@example.test", ruc: "1712345675001", account: { type: AccountType.PREPAID, creditDays: 0, platforms: [AdvertisingPlatform.META] } } as AdminClientView;
   const repository = (overrides: Partial<ClientAdminRepository> = {}): ClientAdminRepository => ({
     create: vi.fn().mockResolvedValue(view), list: vi.fn(), findById: vi.fn().mockResolvedValue(view), findDetail: vi.fn(), update: vi.fn().mockResolvedValue(view),
-    deactivate: vi.fn(), assignManager: vi.fn(), findLoginUsername: vi.fn(), resetPassword: vi.fn(), companyOf: vi.fn().mockResolvedValue(null), ...overrides,
+    deactivate: vi.fn(), assignManager: vi.fn(), loginsOf: vi.fn().mockResolvedValue([]), resetPassword: vi.fn(), companyOf: vi.fn().mockResolvedValue(null), ...overrides,
   });
   const issuer = () => ({ prepare: vi.fn().mockResolvedValue({ username: "c", temporaryPassword: "Abcd2345Wxyz", passwordHash: "h" }), issue: vi.fn() });
   const profile = { name: "Cliente", email: "c@example.test", accountType: AccountType.PREPAID, platforms: [AdvertisingPlatform.META], creditDays: 0 };
@@ -86,14 +86,14 @@ describe("Fase 16 - RUC en el caso de uso", () => {
   it("editar sin mandar RUC no lo toca", async () => {
     const clients = repository();
     await new ManageClients(clients, issuer(), recordingAudit()).update("c1", { name: "Otro" }, {});
-    expect(clients.update).toHaveBeenCalledWith("c1", { name: "Otro" });
+    expect(clients.update).toHaveBeenCalledWith("c1", { name: "Otro" }, null);
   });
 
   it("editar valida el RUC nuevo y vacío no sirve para borrarlo", async () => {
     const clients = repository();
     const manage = new ManageClients(clients, issuer(), recordingAudit());
     await manage.update("c1", { ruc: "0912345675 001" }, {});
-    expect(clients.update).toHaveBeenCalledWith("c1", { ruc: "0912345675001" });
+    expect(clients.update).toHaveBeenCalledWith("c1", { ruc: "0912345675001" }, null);
     await expect(manage.update("c1", { ruc: "" }, {})).rejects.toMatchObject({ code: "INVALID_RUC" });
   });
 });
@@ -146,14 +146,14 @@ describe("Fase 16 - RUC contra la base", () => {
     const input = profile(validRuc());
     const created = await clients.create(input, { username: input.email, passwordHash: "scrypt$s$h" }, null);
     const next = `${randomUUID()}@example.test`;
-    await clients.update(created.id, { email: ` ${next.toUpperCase()} ` });
-    expect(await clients.findLoginUsername(created.id)).toBe(next);
+    await clients.update(created.id, { email: ` ${next.toUpperCase()} ` }, input.email);
+    expect((await clients.loginsOf(created.id)).map((login) => login.username)).toEqual([next]);
 
     const otherInput = profile(validRuc());
     const other = await clients.create(otherInput, { username: otherInput.email, passwordHash: "scrypt$s$h" }, null);
     await prisma.authUser.create({ data: { username: "ocupado@example.test", passwordHash: "scrypt$s$h", role: "GESTOR" } });
-    await expect(clients.update(other.id, { email: "otro@example.test" })).resolves.toBeTruthy();
-    await expect(clients.update(other.id, { email: "ocupado@example.test" })).rejects.toMatchObject({ code: "USERNAME_TAKEN", status: 409 });
-    expect(await clients.findLoginUsername(other.id)).toBe("otro@example.test");
+    await expect(clients.update(other.id, { email: "otro@example.test" }, otherInput.email)).resolves.toBeTruthy();
+    await expect(clients.update(other.id, { email: "ocupado@example.test" }, "otro@example.test")).rejects.toMatchObject({ code: "USERNAME_TAKEN", status: 409 });
+    expect((await clients.loginsOf(other.id)).map((login) => login.username)).toEqual(["otro@example.test"]);
   });
 });

@@ -27,7 +27,7 @@ describe("Fase 15 - restablecer la clave de un cliente, en memoria", () => {
     update: vi.fn(),
     deactivate: vi.fn(),
     assignManager: vi.fn(),
-    findLoginUsername: vi.fn().mockResolvedValue("cliente"),
+    loginsOf: vi.fn().mockResolvedValue([{ username: "cliente", sharedWithOtherClients: false }]),
     resetPassword: vi.fn().mockResolvedValue(true),
     companyOf: vi.fn().mockResolvedValue(null),
     ...overrides,
@@ -60,7 +60,7 @@ describe("Fase 15 - restablecer la clave de un cliente, en memoria", () => {
   });
 
   it("un cliente sin usuario de acceso responde 409", async () => {
-    const clients = repository({ findLoginUsername: vi.fn().mockResolvedValue(null) });
+    const clients = repository({ loginsOf: vi.fn().mockResolvedValue([]) });
     await expect(new ManageClients(clients, issuer(), recordingAudit()).resetPassword("c1", {})).rejects.toMatchObject({ code: "CLIENT_LOGIN_NOT_FOUND", status: 409 });
     expect(clients.resetPassword).not.toHaveBeenCalled();
   });

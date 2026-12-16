@@ -1,4 +1,5 @@
 import { ManagerScope } from "../../../../common/access/manager-scope";
+import { loginFollowingClientEmail, soleLogin } from "../../domain/portal-login";
 import { SecurityAuditLog } from "../../../../common/audit/security-audit.port";
 import { ApplicationError } from "../../../../common/errors/application.error";
 import { ClientProfileInput, optionalContact, validateClientProfile } from "../../domain/client-profile";
@@ -76,7 +77,8 @@ export class ManageClients {
     if ((input.accountType ?? current.account.type) === "POSTPAGO" && (becomesPostpaid || (input.creditDays !== undefined && input.creditDays !== current.account.creditDays))) {
       await this.assertBillableCreditDays(input.creditDays ?? current.account.creditDays);
     }
-    const updated = await this.clients.update(id, input.accountType === "PREPAGO" ? { ...input, creditDays: 0, creditLimit: 0 } : input);
+    const loginToRename = input.email !== undefined && !current.company ? loginFollowingClientEmail(await this.clients.loginsOf(id)) : null;
+    const updated = await this.clients.update(id, input.accountType === "PREPAGO" ? { ...input, creditDays: 0, creditLimit: 0 } : input, loginToRename);
     if (!updated) throw new ApplicationError("CLIENT_NOT_FOUND", "El cliente no existe", 404);
     /* Los nombres de los campos, no sus valores: el registro no es otra copia
        del RUC o del correo. */
@@ -104,9 +106,9 @@ export class ManageClients {
     const client = await this.get(id, scope);
     const company = await this.clients.companyOf(id);
     if (company) throw new ApplicationError("CLIENT_USES_COMPANY_ACCESS", `Esta sucursal entra con el acceso de la empresa ${company.name}. Restablece la contraseña desde la empresa.`, 409);
-    const username = await this.clients.findLoginUsername(id);
-    if (!username) throw new ApplicationError("CLIENT_LOGIN_NOT_FOUND", "El cliente no tiene acceso al portal", 409);
-    const { temporaryPassword, passwordHash } = await this.credentials.issue(username);
+    const login = soleLogin(await this.clients.loginsOf(id), "client");
+    if (!login) throw new ApplicationError("CLIENT_LOGIN_NOT_FOUND", "El cliente no tiene acceso al portal", 409);
+    const { username, temporaryPassword, passwordHash } = await this.credentials.issue(login.username);
     if (!(await this.clients.resetPassword(id, username, passwordHash))) throw new ApplicationError("CLIENT_LOGIN_NOT_FOUND", "El cliente no tiene acceso al portal", 409);
     await this.audit.record({ action: "CLIENT_PASSWORD_RESET", outcome: "SUCCESS", target: { type: "CLIENT", id } });
     return { ...client, credentials: { username, temporaryPassword } };

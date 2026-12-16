@@ -1,4 +1,5 @@
 import { ManagerScope } from "../../../../common/access/manager-scope";
+import { soleLogin } from "../../domain/portal-login";
 import { SecurityAuditLog } from "../../../../common/audit/security-audit.port";
 import { ApplicationError } from "../../../../common/errors/application.error";
 import { ClientProfileInput } from "../../domain/client-profile";
@@ -74,10 +75,11 @@ export class ManageCompanies {
 
   async update(companyId: string, changes: Readonly<{ name?: string; legalName?: string; accessEmail?: string }>, scope: ManagerScope) {
     await this.manage(companyId, scope);
+    const from = changes.accessEmail !== undefined ? await this.loginOf(companyId) : null;
     const found = await this.companies.update(companyId, {
       ...(changes.name !== undefined && { name: companyName(changes.name) }),
       ...(changes.legalName !== undefined && { legalName: legalName(changes.legalName) }),
-      ...(changes.accessEmail !== undefined && { accessUsername: changes.accessEmail }),
+      ...(from !== null && changes.accessEmail !== undefined && { access: { from, to: changes.accessEmail } }),
     });
     if (!found) throw new ApplicationError("COMPANY_NOT_FOUND", "La empresa no existe", 404);
     const fields = (["name", "legalName", "accessEmail"] as const).filter((field) => changes[field] !== undefined);
@@ -87,11 +89,16 @@ export class ManageCompanies {
 
   async resetPassword(companyId: string, scope: ManagerScope) {
     const company = await this.manage(companyId, scope);
-    if (!company.accessUsername) throw new ApplicationError("COMPANY_LOGIN_NOT_FOUND", "La empresa no tiene acceso al portal", 409);
-    const { username, temporaryPassword, passwordHash } = await this.credentials.issue(company.accessUsername);
+    const { username, temporaryPassword, passwordHash } = await this.credentials.issue(await this.loginOf(companyId));
     if (!(await this.companies.resetPassword(companyId, username, passwordHash))) throw new ApplicationError("COMPANY_LOGIN_NOT_FOUND", "La empresa no tiene acceso al portal", 409);
     await this.audit.record({ action: "COMPANY_PASSWORD_RESET", outcome: "SUCCESS", target: { type: "COMPANY", id: companyId } });
     return { ...company, credentials: { username, temporaryPassword } };
+  }
+
+  private async loginOf(companyId: string) {
+    const login = soleLogin(await this.companies.loginsOf(companyId), "company");
+    if (!login) throw new ApplicationError("COMPANY_LOGIN_NOT_FOUND", "La empresa no tiene acceso al portal", 409);
+    return login;
   }
 }
 

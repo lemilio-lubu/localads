@@ -11,32 +11,16 @@ datasource db {
 model AuthUser {
   id                      String                   @id @default(cuid())
   username                String                   @unique
-  // Como se llama la persona del equipo. El usuario es su correo y solo sirve
-  // para entrar; en pantalla se ve el nombre. Nulo en las cuentas anteriores.
   name                    String?
   passwordHash            String
   role                    String
-  clientId                String?
-  accountId               String?
-  accountType             String?
   status                  String                   @default("ACTIVE")
-  // Una clave temporal obliga a cambiarla antes de operar: la bandera vive en
-  // el usuario, no en la sesion, para que sobreviva al refresh del token.
   mustChangePassword      Boolean                  @default(false)
-  // Quien creo la cuenta. Un gestor solo puede crear clientes, y esto deja
-  // rastro de quien lo hizo sin necesidad de una tabla de auditoria.
   createdById             String?
-  // Se incrementa al cambiar o restablecer la clave y al restablecer el doble
-  // factor: los tokens de acceso firmados antes dejan de valer al momento.
   tokenVersion            Int                      @default(0)
-  // Intentos fallidos seguidos; al quinto la cuenta se bloquea un rato que se
-  // duplica con cada fallo extra. Un acceso correcto los pone a cero.
   failedLoginCount        Int                      @default(0)
   lockedUntil             DateTime?
   lastLoginAt             DateTime?
-  // Doble factor (TOTP). El secreto va cifrado con MFA_ENCRYPTION_KEY; los
-  // codigos de recuperacion, solo como hash. mfaLastStep impide reutilizar un
-  // codigo ya aceptado dentro de su ventana de 30 segundos.
   mfaSecret               String?
   mfaEnabledAt            DateTime?
   mfaLastStep             Int?
@@ -51,7 +35,6 @@ model AuthUser {
   avatar                  UserAvatar?
   memberships             ClientMembership[]
 
-  @@index([clientId])
   @@index([role, status])
 }
 

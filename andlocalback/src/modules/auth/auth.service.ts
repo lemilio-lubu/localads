@@ -25,7 +25,7 @@ const expiredChallenge = "El paso de verificación caducó. Vuelve a iniciar ses
 const mfaAlreadyEnabled = "El doble factor ya está activo en esta cuenta";
 
 type UserRecord = Readonly<{
-  id: string; username: string; role: string; status: string; clientId: string | null; accountId: string | null; accountType: string | null;
+  id: string; username: string; role: string; status: string;
   mustChangePassword: boolean; tokenVersion: number; failedLoginCount: number; lockedUntil: Date | null;
   mfaSecret: string | null; mfaEnabledAt: Date | null; mfaLastStep: number | null; mfaRecoveryCodes: string[];
 }>;

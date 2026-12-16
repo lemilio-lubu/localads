@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { PrismaClient } from "../src/database/prisma-client";
 import { PrismaService } from "../src/database/prisma.service";
 import type { AuthPrincipal } from "../src/modules/auth/auth.types";
+import { clientAccessesOf } from "../src/modules/auth/client-access";
 import { ClientAccessPolicy } from "../src/modules/auth/client-access.policy";
 import { requireOwnAccount } from "../src/modules/auth/own-account";
 import { ClientProfileInput } from "../src/modules/clients/domain/client-profile";
@@ -49,7 +50,8 @@ describe("Multicuenta fase 3 - el portal decide por membresías", () => {
 
   async function principalOf(username: string): Promise<AuthPrincipal> {
     const user = await prisma.authUser.findUniqueOrThrow({ where: { username } });
-    return { userId: user.id, username, role: "CLIENT", clientId: user.clientId, accountId: user.accountId, accountType: user.accountType };
+    const [access] = await clientAccessesOf(prisma as PrismaService, user.id);
+    return { userId: user.id, username, role: "CLIENT", clientId: access!.clientId, accountId: access!.accountId, accountType: access!.accountType };
   }
 
   async function companyWithTwo() {

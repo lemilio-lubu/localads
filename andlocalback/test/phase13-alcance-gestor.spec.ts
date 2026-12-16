@@ -28,7 +28,7 @@ describe("Fase 13 - alcance del gestor, en memoria", () => {
     update: vi.fn().mockResolvedValue(view),
     deactivate: vi.fn().mockResolvedValue(view),
     assignManager: vi.fn().mockResolvedValue(view),
-    findLoginUsername: vi.fn().mockResolvedValue("cliente"),
+    loginsOf: vi.fn().mockResolvedValue([{ username: "cliente", sharedWithOtherClients: false }]),
     resetPassword: vi.fn().mockResolvedValue(true),
     companyOf: vi.fn().mockResolvedValue(null),
     ...overrides,
