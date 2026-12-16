@@ -39,6 +39,7 @@ export type ClientRecord = Prisma.ClientGetPayload<{ include: typeof clientInclu
    es el admin. Con managerId sale la cartera de ese gestor; con `unassigned`,
    el cubo de clientes sin dueno. */
 const managerWhere = (scope: ManagerScope): Prisma.ClientWhereInput => clientOwnershipWhere(scope) as Prisma.ClientWhereInput;
+const clientLoginWhere = (clientId: string): Prisma.AuthUserWhereInput => ({ role: "CLIENT", memberships: { some: { clientId, status: "ACTIVE" } } });
 
 @Injectable()
 export class PrismaClientAdminRepository implements ClientAdminRepository {
@@ -46,8 +47,6 @@ export class PrismaClientAdminRepository implements ClientAdminRepository {
 
   async create(input: ClientProfileInput, credentials: Pick<PreparedCredentials, "username" | "passwordHash">, managerId: string | null = null) {
     try {
-      /* Cliente, cuenta, pautas y usuario en una sola transaccion: si el
-         UNIQUE de username choca, no queda un cliente sin acceso a medias. */
       const record = await this.prisma.$transaction(async (database) => {
         const created = await createClientRecord(database, input, managerId, null);
         const user = await database.authUser.create({
@@ -55,9 +54,6 @@ export class PrismaClientAdminRepository implements ClientAdminRepository {
             username: credentials.username,
             passwordHash: credentials.passwordHash,
             role: "CLIENT",
-            clientId: created.id,
-            accountId: created.accounts[0]!.id,
-            accountType: input.accountType,
             status: "ACTIVE",
             mustChangePassword: true,
           },
@@ -103,7 +99,7 @@ export class PrismaClientAdminRepository implements ClientAdminRepository {
     return { ...view, platformSummary };
   }
 
-  async update(id: string, input: UpdateClientInput) {
+  async update(id: string, input: UpdateClientInput, loginToRename: string | null = null) {
     const current = await this.prisma.client.findUnique({ where: { id }, include: { accounts: true } });
     const account = current?.accounts[0];
     if (!current || !account) return null;
@@ -124,8 +120,9 @@ export class PrismaClientAdminRepository implements ClientAdminRepository {
             ...(input.status !== undefined && { status: input.status }),
           },
         });
-        if (input.email !== undefined && !current.groupId) {
-          await database.authUser.updateMany({ where: { clientId: id, role: "CLIENT" }, data: { username: input.email.trim().toLowerCase() } });
+        if (input.email !== undefined && loginToRename) {
+          const renamed = await database.authUser.updateMany({ where: { username: loginToRename, ...clientLoginWhere(id) }, data: { username: input.email.trim().toLowerCase() } });
+          if (renamed.count === 0) throw new ApplicationError("CLIENT_LOGIN_NOT_FOUND", "El cliente no tiene acceso al portal", 409);
         }
         await database.account.update({
           where: { id: account.id },
@@ -136,9 +133,6 @@ export class PrismaClientAdminRepository implements ClientAdminRepository {
             ...(input.status !== undefined && { status: input.status }),
           },
         });
-        if (input.accountType !== undefined) {
-          await database.authUser.updateMany({ where: { clientId: id, role: "CLIENT" }, data: { accountType: input.accountType } });
-        }
         if (input.platforms) {
           const version = await database.client.updateMany({
             where: { id, platformsVersion: input.expectedPlatformsVersion ?? current.platformsVersion },
@@ -203,9 +197,13 @@ export class PrismaClientAdminRepository implements ClientAdminRepository {
     return this.findById(id, {});
   }
 
-  async findLoginUsername(id: string) {
-    const user = await this.prisma.authUser.findFirst({ where: { clientId: id, role: "CLIENT" }, select: { username: true }, orderBy: { createdAt: "asc" } });
-    return user?.username ?? null;
+  async loginsOf(id: string) {
+    const users = await this.prisma.authUser.findMany({
+      where: clientLoginWhere(id),
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      select: { username: true, memberships: { where: { status: "ACTIVE", clientId: { not: id } }, select: { id: true }, take: 1 } },
+    });
+    return users.map((user) => ({ username: user.username, sharedWithOtherClients: user.memberships.length > 0 }));
   }
 
   async companyOf(id: string) {
@@ -214,10 +212,8 @@ export class PrismaClientAdminRepository implements ClientAdminRepository {
   }
 
   async resetPassword(id: string, username: string, passwordHash: string) {
-    /* El usuario se busca por nombre y cliente a la vez: si entre la lectura y
-       la escritura cambiara de dueno, no se toca la clave de otro. */
     return this.prisma.$transaction(async (database) => {
-      const user = await database.authUser.findFirst({ where: { username, clientId: id, role: "CLIENT" }, select: { id: true } });
+      const user = await database.authUser.findFirst({ where: { username, ...clientLoginWhere(id) }, select: { id: true } });
       if (!user) return false;
       await database.authUser.update({ where: { id: user.id }, data: { passwordHash, mustChangePassword: true, tokenVersion: { increment: 1 }, failedLoginCount: 0, lockedUntil: null } });
       await database.refreshSession.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } });

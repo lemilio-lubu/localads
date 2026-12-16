@@ -15,13 +15,14 @@ export type CompanyView = {
 
 export type CompanyNames = Readonly<{ name: string; legalName: string }>;
 
-export type CompanyChanges = Readonly<{ name?: string; legalName?: string; accessUsername?: string }>;
+export type CompanyChanges = Readonly<{ name?: string; legalName?: string; access?: Readonly<{ from: string; to: string }> }>;
 
 export interface CompanyRepository {
   create(names: CompanyNames, branches: readonly ClientProfileInput[], credentials: Pick<PreparedCredentials, "username" | "passwordHash">, managerId: string | null): Promise<CompanyView>;
   convert(clientId: string, names: CompanyNames, branchName?: string): Promise<CompanyView | null>;
   addBranch(companyId: string, profile: ClientProfileInput, managerId: string | null): Promise<AdminClientView>;
   findById(companyId: string, scope: ManagerScope): Promise<CompanyView | null>;
+  loginsOf(companyId: string): Promise<string[]>;
   update(companyId: string, changes: CompanyChanges): Promise<boolean>;
   resetPassword(companyId: string, username: string, passwordHash: string): Promise<boolean>;
 }

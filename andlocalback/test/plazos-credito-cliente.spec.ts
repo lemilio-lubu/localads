@@ -22,7 +22,7 @@ const prepaid: AdminClientView = { ...postpaid, account: { ...postpaid.account, 
 function repository(current: AdminClientView): ClientAdminRepository {
   return {
     create: vi.fn().mockResolvedValue(current), list: vi.fn(), findById: vi.fn().mockResolvedValue(current), findDetail: vi.fn(),
-    update: vi.fn().mockResolvedValue(current), deactivate: vi.fn(), assignManager: vi.fn(), findLoginUsername: vi.fn(), resetPassword: vi.fn(), companyOf: vi.fn().mockResolvedValue(null),
+    update: vi.fn().mockResolvedValue(current), deactivate: vi.fn(), assignManager: vi.fn(), loginsOf: vi.fn().mockResolvedValue([]), resetPassword: vi.fn(), companyOf: vi.fn().mockResolvedValue(null),
   };
 }
 const credentials = { prepare: vi.fn().mockResolvedValue({ username: "cliente", temporaryPassword: "Abcd2345Wxyz", passwordHash: "h" }), issue: vi.fn() };

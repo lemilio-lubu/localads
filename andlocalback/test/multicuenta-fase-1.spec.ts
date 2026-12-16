@@ -78,10 +78,9 @@ describe("Multicuenta fase 1 - acceso por membresías contra la base", () => {
     expect(await clientAccessesOf(prisma as PrismaService, user.id)).toEqual([{ clientId: client.id, accountId: client.account.id, accountType: "PREPAGO", name: "Sucursal", company: null }]);
   });
 
-  it("el tipo de cuenta sale de la cuenta aunque la copia del usuario esté desfasada", async () => {
+  it("el tipo de cuenta del acceso sale siempre de la cuenta de la sucursal", async () => {
     const { client, user } = await newClient();
     await prisma.account.update({ where: { id: client.account.id }, data: { type: "POSTPAGO" } });
-    await prisma.authUser.update({ where: { id: user.id }, data: { accountType: "PREPAGO" } });
     expect((await clientAccessesOf(prisma as PrismaService, user.id))[0]?.accountType).toBe("POSTPAGO");
   });
 

@@ -1,3 +1,4 @@
+import { ClientLogin } from "../../domain/portal-login";
 import { ManagerScope } from "../../../../common/access/manager-scope";
 import { ClientProfileInput } from "../../domain/client-profile";
 import { PreparedCredentials } from "./client-credentials.port";
@@ -45,14 +46,13 @@ export interface ClientAdminRepository {
   list(scope: ManagerScope): Promise<AdminClientView[]>;
   findById(id: string, scope: ManagerScope): Promise<AdminClientView | null>;
   findDetail(id: string, scope: ManagerScope): Promise<AdminClientDetailView | null>;
-  update(id: string, input: UpdateClientInput): Promise<AdminClientView | null>;
+  update(id: string, input: UpdateClientInput, loginToRename?: string | null): Promise<AdminClientView | null>;
   deactivate(id: string): Promise<AdminClientView | null>;
   /* null desvincula: el cliente vuelve a la bandeja de sin asignar. Devuelve
      undefined si el gestor propuesto no existe o no esta activo, para que el
      caso de uso lo distinga de un cliente inexistente. */
   assignManager(id: string, managerId: string | null): Promise<AdminClientView | null | undefined>;
-  /* El usuario con el que el cliente entra al portal; null si no tiene. */
-  findLoginUsername(id: string): Promise<string | null>;
+  loginsOf(id: string): Promise<ClientLogin[]>;
   companyOf(id: string): Promise<{ id: string; name: string } | null>;
   /* Cambia el hash, vuelve a exigir el cambio de clave y revoca las sesiones
      abiertas, todo junto. false si el usuario ya no existe. */
