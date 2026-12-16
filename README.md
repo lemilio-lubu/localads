@@ -55,10 +55,13 @@ Abre <http://localhost:3000> en el navegador.
 |---|---|---|---|
 | Cliente prepago | `prepago@andlocal.test` | `1234` | `/prepago` |
 | Cliente pospago | `pospago@andlocal.test` | `1234` | `/flex` |
+| Empresa con dos sucursales (Grupo Demo: Demo Norte prepago y Demo Sur pospago) | `empresa@andlocal.test` | `1234` | `/prepago` |
 | Gestor | `gestor@andlocal.test` | `1234` | `/admin/clientes` |
 | Administrador | `admin@andlocal.test` | `1234` | `/admin/clientes` |
 
-Todos entran con su correo. En la pantalla de inicio de sesión, los accesos rápidos (`prepago`, `pospago`, `gestor`, `admin`) rellenan estos datos.
+Todos entran con su correo. En la pantalla de inicio de sesión, los accesos rápidos (`prepago`, `pospago`, `empresa`, `gestor`, `admin`) rellenan estos datos. Se ven con `next dev`; en una compilación solo aparecen si se compila con `NEXT_PUBLIC_SHOW_DEMO_ACCOUNTS=true`, y cambiar la variable después no tiene efecto sin volver a compilar.
+
+`npm run prisma:seed` en `andlocalback` crea estas cuentas y, si se vuelve a correr, devuelve la demo a su estado: nombres, RUC, tipo de cuenta, plazos, gestor y accesos. No reactiva las plataformas que se dieron de baja.
 
 Las cuentas del equipo creadas antes de este cambio tienen un usuario que no es un correo (por ejemplo `admin`). Siguen entrando con él hasta que se les ponga un correo desde **Equipo**; en esa ficha aparece una pista en las cuentas que aún no lo tienen. El administrador inicial (`prisma/bootstrap-admin.cjs`) se crea ahora con un correo en `BOOTSTRAP_ADMIN_USERNAME`.
 

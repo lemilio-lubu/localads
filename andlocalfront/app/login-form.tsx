@@ -19,15 +19,9 @@ import { TextInput } from "./components/atoms/text-field";
 import TextButton from "./components/atoms/text-button";
 
 type Field = "username" | "password";
-/* Los accesos de prueba (todos con la clave 1234) son solo para desarrollo: se
-   ven con `next dev` y quedan fuera de cualquier compilación de producción. Para
-   mostrarlos en un entorno compilado (una demo, un staging) se compila con
-   NEXT_PUBLIC_SHOW_DEMO_ACCOUNTS=true. Next fija estas dos lecturas al compilar,
-   así que cambiar la variable después no tiene efecto sin volver a compilar. */
 const showDemoAccounts = process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_SHOW_DEMO_ACCOUNTS === "true";
-const demoAccounts = ["prepago", "pospago", "gestor", "admin"] as const;
-/* Todos entran con su correo. */
-const demoLogins: Record<(typeof demoAccounts)[number], string> = { prepago: "prepago@andlocal.test", pospago: "pospago@andlocal.test", gestor: "gestor@andlocal.test", admin: "admin@andlocal.test" };
+const demoAccounts = ["prepago", "pospago", "empresa", "gestor", "admin"] as const;
+const demoLoginOf = (account: (typeof demoAccounts)[number]) => `${account}@andlocal.test`;
 
 export default function LoginForm() {
   const router = useRouter();
@@ -38,14 +32,9 @@ export default function LoginForm() {
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [deck, setDeck] = useState<DeckState>("idle");
-  /* Con doble factor, el login se queda a medio camino: este reto lleva al
-     paso del código en el mismo panel. */
   const [mfa, setMfa] = useState<MfaStep | null>(null);
   const pending = deck !== "idle";
 
-  /* noValidate: el globo nativo («Completa este campo») habla con la voz del
-     navegador y tapaba el campo. Los mensajes los escribe el producto, junto
-     a cada campo, y solo tras intentar entrar. */
   const fieldErrors: Partial<Record<Field, string>> = {
     ...(username.trim() ? {} : { username: "Escribe tu correo." }),
     ...(password ? {} : { password: "Escribe tu contraseña." }),
@@ -60,7 +49,6 @@ export default function LoginForm() {
       requestAnimationFrame(() => (formElement.querySelector("[aria-invalid='true']") as HTMLElement | null)?.focus());
       return;
     }
-    // Mientras se verifica, las tarjetas se juntan en un mazo.
     setDeck("gathering");
     try {
       const result = await login(username.trim().toLowerCase(), password);
@@ -74,24 +62,15 @@ export default function LoginForm() {
 
   async function enter(user: AuthUser) {
     setDeck("gathering");
-    // El destino depende del historial del cliente: se decide mientras el
-    // mazo sigue reunido, antes de despegar.
     const destination = await landingFor(user);
-    // Al entrar, el mazo despega antes de cambiar de pantalla.
     setDeck("launching");
     window.setTimeout(() => router.push(destination), reduceMotion ? 0 : 380);
   }
 
-  /* Volver del paso del código: el reto se descarta y se pide la clave otra vez. */
   function cancelMfa() { setMfa(null); setError(""); setSubmitted(false); }
 
-  function fillDemoAccount(account: (typeof demoAccounts)[number]) { setUsername(demoLogins[account]); setPassword("1234"); setError(""); }
+  function fillDemoAccount(account: (typeof demoAccounts)[number]) { setUsername(demoLoginOf(account)); setPassword("1234"); setError(""); }
 
-  /* Los textos entran desenfocados y se enfocan en cascada. */
-  /* Con movimiento reducido el destino se declara igual y solo se anula la
-     duración. Sin `animate`, el texto se quedaba invisible: el HTML del
-     servidor sale con el estado inicial (opacity 0), porque allí aún no se
-     conoce la preferencia, y al hidratar nada lo llevaba a 1. */
   const reveal = (delay: number) => ({
     initial: { opacity: 0, y: 12, filter: "blur(10px)" },
     animate: { opacity: 1, y: 0, filter: "blur(0px)" },
@@ -100,8 +79,6 @@ export default function LoginForm() {
 
   return (
     <main className={styles.page}>
-      {/* Aurora: tres manchas de color de marca, muy difusas y lentas, detrás
-          de todo. Decorativa. */}
       <div className={styles.aurora} aria-hidden="true"><span /><span /><span /></div>
 
       <section className={styles.story} aria-labelledby="login-story-title">
@@ -146,8 +123,6 @@ export default function LoginForm() {
           <Button variant="elevated" size="block" type="submit" className={styles.submit} disabled={pending}>{deck === "launching" ? "Entrando…" : pending ? "Verificando…" : "Continuar"}</Button>
         </form>
 
-        {/* Solo para probar: una línea discreta, no un bloque que compita con
-            el acceso real. Fuera de desarrollo no se pinta (ver showDemoAccounts). */}
         {showDemoAccounts && <p className={styles.demo}>
           Probar con una cuenta demo:{" "}
           {demoAccounts.map((account, index) => <span key={account}>{index > 0 && " · "}<TextButton size="inherit" underline="hover" onClick={() => fillDemoAccount(account)} disabled={pending}>{account}</TextButton></span>)}
