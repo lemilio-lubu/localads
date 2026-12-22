@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { delimiter, resolve } from "node:path";
 import { testPrismaClient } from "./prisma-client";
 
 /* Base PostgreSQL temporal para los tests de persistencia. Cada archivo de
@@ -47,17 +47,27 @@ export async function createEmptyTestDatabase(prefix: string) {
 
 /* Ejecuta un archivo SQL entero (varias sentencias) contra la base indicada. */
 export function executeSqlFile(url: string, file: string) {
-  execFileSync("npx", ["prisma", "db", "execute", "--file", file], { cwd: backendRoot, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
+  prisma(["db", "execute", "--file", file], { ...process.env, DATABASE_URL: url });
+}
+
+/* El CLI de Prisma se ejecuta con el mismo node que corre los tests, sin
+   npx: en Windows execFileSync no encuentra «npx» (es npx.cmd) y todos los
+   tests de persistencia fallaban con spawnSync npx ENOENT. Como npx, se suma
+   node_modules/.bin al PATH: el seed se lanza con «tsx». */
+function prisma(args: string[], baseEnv: NodeJS.ProcessEnv) {
+  const pathKey = Object.keys(baseEnv).find((key) => key.toUpperCase() === "PATH") ?? "PATH";
+  const env = { ...baseEnv, [pathKey]: [resolve(backendRoot, "node_modules/.bin"), baseEnv[pathKey]].filter(Boolean).join(delimiter) };
+  execFileSync(process.execPath, [resolve(backendRoot, "node_modules/prisma/build/index.js"), ...args], { cwd: backendRoot, env, stdio: "pipe" });
 }
 
 export async function createTestDatabase(prefix: string) {
   const database = await createEmptyTestDatabase(prefix);
   const env = { ...process.env, DATABASE_URL: database.url };
-  execFileSync("npx", ["prisma", "migrate", "deploy"], { cwd: backendRoot, env, stdio: "pipe" });
+  prisma(["migrate", "deploy"], env);
   /* Con el seed, el punto de partida es el que tenían los tests cuando
      copiaban dev.db: usuarios demo (auth-admin, auth-gestor…), clientes y
      pautas. Los tests crean además sus propios datos con identificadores
      únicos. */
-  execFileSync("npx", ["prisma", "db", "seed"], { cwd: backendRoot, env, stdio: "pipe" });
+  prisma(["db", "seed"], env);
   return database;
 }
