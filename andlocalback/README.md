@@ -179,6 +179,53 @@ Variables (los ids salen del catálogo de la empresa en Migo: `/api/v1/emission-
 
 Las pruebas `test/migo-invoicing.integration.spec.ts` recorren el flujo completo contra un emulador de la API (`test/support/fake-migo-server.ts`).
 
+## Integración con Meta Ads (ARD-002)
+
+Lectura server-to-server de las cuentas publicitarias del Business Portfolio de Local ADS con un usuario del sistema de Meta ([docs/ard/ARD-002-meta-ads.md](../docs/ard/ARD-002-meta-ads.md)). Los clientes no conectan Facebook. La integración **solo lee**: nunca cambia presupuestos, pausa anuncios ni paga en Meta. El plan y el avance están en [odd/tasks/meta-ads-integracion.md](../odd/tasks/meta-ads-integracion.md).
+
+Tres banderas independientes, apagadas por defecto:
+
+| Bandera | Qué enciende |
+|---|---|
+| `META_READ_ENABLED` | Leer Meta: estado, catálogo de cuentas y métricas. |
+| `META_SPEND_POSTING_ENABLED` | Descontar el consumo de las pautas. Exige `META_READ_ENABLED=true`. |
+| `META_ALERTS_ENABLED` | Avisos automáticos de autonomía. Exige `META_READ_ENABLED=true`. |
+
+Con la lectura activa, `META_CONNECTOR` elige de dónde se lee:
+
+| Valor | Uso |
+|---|---|
+| `simulado` | Desarrollo. Un portafolio inventado (una cuenta por cliente demo, una sin asignar y una en pesos colombianos). Es el valor por defecto fuera de producción y **no se admite en producción**. |
+| `graph` | La Marketing API real. Es el valor por defecto en producción. |
+
+Con `graph`:
+
+| Variable | Obligatoria | Qué es |
+|---|---|---|
+| `META_GRAPH_VERSION` | Sí | Versión fijada de la Graph API, con la forma `v23.0`. |
+| `META_BUSINESS_ID` | Sí | Id del Business Portfolio. |
+| `META_SYSTEM_USER_ID` | Sí | Id del usuario del sistema dedicado a la lectura. |
+| `META_ACCESS_TOKEN_SECRET_REF` | Sí | **Dónde** está el token, no el token: hoy solo `env:NOMBRE`, por ejemplo `env:META_ACCESS_TOKEN`, y el token va en esa variable del backend. Token del usuario del sistema con `ads_read`. |
+| `META_APP_ID` | No | Id de la app de Meta, para referencia. |
+| `META_GRAPH_BASE_URL` | No | Por defecto `https://graph.facebook.com`; admite `http://localhost` para un emulador. |
+| `META_TIMEOUT_MS` | No | Tiempo máximo por petición; por defecto 15000. |
+
+Sincronización y predicción (se usan en las fases siguientes): `META_SYNC_INTERVAL_MINUTES` (30), `META_BACKFILL_DAYS` (30), `META_FORECAST_LOOKBACK_DAYS` (3) y `META_ALERT_THRESHOLD_DAYS` (3).
+
+Si falta algo, el backend no arranca y el error lista todo lo que falta; ningún mensaje incluye el token. El token viaja solo en la cabecera `Authorization`, nunca en la URL, y el conector no sigue enlaces de paginación a otro host.
+
+Endpoints (todos ADMIN; el catálogo central nunca llega al portal del cliente):
+
+- `GET /api/v1/integrations/meta/status`: modo, banderas, versión, portafolio, una comprobación en vivo de la credencial (`CONNECTED`, `ERROR` con el motivo, o `DISABLED`) y el resumen del catálogo (cuentas accesibles, no accesibles, sin asignar y vinculadas).
+- `POST /api/v1/integrations/meta/discover`: trae todas las cuentas asignadas al usuario del sistema (todas las páginas). Las nuevas quedan **NO_ASIGNADA**; las que dejaron de estar asignadas pasan a `NOT_ACCESSIBLE`. Si Meta falla a mitad, no se toca nada y responde 409 `META_PROVIDER_ERROR` con el motivo (`kind`).
+- `POST /api/v1/integrations/meta/accounts/import` `{ "ids": ["act_111", "222"] }` (1 a 200): importa ids o las filas de un CSV del inventario de Meta, verificando cada una con el token. Resultado por fila: `IMPORTED`, `NOT_ACCESSIBLE` (se guarda sin nombre ni moneda), `INVALID_ID` o `ERROR` (pasajero, no se guarda).
+- `GET /api/v1/integrations/meta/accounts`: el catálogo con su vínculo abierto y, para las no asignadas, **sugerencias** de pauta: las pautas META cuyo id externo tecleó el cliente. Solo sugiere; vincular lo decide el admin.
+- `POST /api/v1/integrations/meta/bindings/bulk` `{ "bindings": [{ "externalMetaAccountId": "act_111", "clientId": "…", "pautaId": "…" }] }` (1 a 100): vincula cada fila por separado (el lote admite éxitos parciales) y responde por fila `CREATED`, `UNCHANGED` (el mismo vínculo ya existía), `CONFLICT` o `ERROR` con su `code`, más avisos (`CURRENCY_NOT_SUPPORTED`, `EXTERNAL_ID_MISMATCH`). Todo vínculo nace **ANALYTICS_ONLY**: muestra métricas y no descuenta nada.
+
+Reglas de vinculación (`domain/binding-policy.ts`): la pauta tiene que ser de Meta, del cliente indicado y estar activa o suspendida; la cuenta tiene que estar en el catálogo y ser accesible. Una cuenta tiene a lo sumo un vínculo abierto y una pauta también: la base lo garantiza con índices únicos parciales, aunque lleguen dos peticiones a la vez, y un trigger impide vincular la pauta de otro cliente. Cada vínculo deja su rastro en `AdAccountBindingAudit`, que es de solo inserción.
+
+Las pruebas `test/meta-graph-connector.integration.spec.ts` recorren el conector contra un emulador de la Graph API (`test/support/fake-meta-graph-server.ts`).
+
 ## Administración de clientes
 
 El módulo administrativo usa las siguientes operaciones persistidas con Prisma:

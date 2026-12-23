@@ -12,6 +12,7 @@ import { AuthModule } from "./modules/auth/auth.module";
 import { HealthController } from "./health.controller";
 import { SecurityEventsModule } from "./modules/security-events/security-events.module";
 import { NotificationsModule } from "./modules/notifications/notifications.module";
+import { AdvertisingIntegrationsModule } from "./modules/advertising-integrations/advertising-integrations.module";
 
-@Module({ imports: [DatabaseModule, AuthModule, RechargesModule, ClientsModule, TeamModule, PaymentAccountModule, SecurityEventsModule, NotificationsModule, AvatarsModule, BillingModule], controllers: [HealthController], providers: [{ provide: APP_FILTER, useClass: UnhandledErrorFilter }] })
+@Module({ imports: [DatabaseModule, AuthModule, RechargesModule, ClientsModule, TeamModule, PaymentAccountModule, SecurityEventsModule, NotificationsModule, AvatarsModule, BillingModule, AdvertisingIntegrationsModule], controllers: [HealthController], providers: [{ provide: APP_FILTER, useClass: UnhandledErrorFilter }] })
 export class AppModule {}

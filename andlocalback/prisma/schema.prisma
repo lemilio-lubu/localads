@@ -112,6 +112,7 @@ model Client {
   paymentReceipts      PaymentReceipt[]
   memberships          ClientMembership[]
   billingProfiles      BillingProfile[]
+  adAccountBindings    AdAccountBinding[]
   groupId              String?
   group                ClientGroup?                @relation(fields: [groupId], references: [id])
 
@@ -161,6 +162,7 @@ model Pauta {
   activationRequests CampaignActivationRequest[]
   transactionDetails TransactionDetail[]
   balanceMovements   PautaBalanceMovement[]
+  adAccountBindings  AdAccountBinding[]
 
   @@unique([clientId, platform])
   @@index([clientId, status])
@@ -656,4 +658,76 @@ model BillingProfile {
 
   @@index([clientId])
   @@index([groupId])
+}
+
+/// Cuenta publicitaria de Meta conocida por la integración (ARD-002 §8). Es
+/// una entidad de integración: no reemplaza Cliente, Cuenta ni Pauta. Llega por
+/// descubrimiento (las cuentas asignadas al usuario del sistema) o por
+/// importación de ids. Sin vínculo abierto está «NO_ASIGNADA» y nunca descuenta.
+model MetaAdAccount {
+  id                String             @id @default(cuid())
+  /// act_<dígitos>; texto porque los ids de Meta superan el entero seguro de JS.
+  externalAccountId String             @unique
+  /// Nulos mientras Meta no haya dejado leer la cuenta (importada sin acceso).
+  name              String?
+  currency          String?
+  timezone          String?
+  /// account_status de Meta traducido (ACTIVE, DISABLED…, UNKNOWN).
+  platformStatus    String?
+  /// ACCESSIBLE: el token operativo la lee. NOT_ACCESSIBLE: no está asignada al
+  /// usuario del sistema o dejó de estarlo; no se sincroniza ni se vincula.
+  accessStatus      String
+  /// DISCOVERY o IMPORT: cómo llegó al catálogo.
+  source            String
+  lastVerifiedAt    DateTime?
+  lastAccessError   String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  bindings          AdAccountBinding[]
+
+  @@index([accessStatus])
+}
+
+/// Vínculo explícito cuenta Meta ↔ pauta de un cliente (ARD-002 §7). Nace en
+/// ANALYTICS_ONLY: se ven métricas, no se descuenta nada. BILLING_ACTIVE y
+/// CLOSED llegan con el control presupuestario. Un vínculo cerrado conserva su
+/// historial; reasignar es cerrar y crear otro.
+/// Índices parciales (migración): un vínculo abierto por cuenta y uno por pauta.
+model AdAccountBinding {
+  id                   String                  @id @default(cuid())
+  metaAdAccountId      String
+  clientId             String
+  pautaId              String
+  status               String                  @default("ANALYTICS_ONLY")
+  effectiveFrom        DateTime                @default(now())
+  effectiveTo          DateTime?
+  billingCutoverAt     DateTime?
+  initialSpendBaseline Decimal?
+  createdById          String
+  approvedById         String?
+  closedById           String?
+  createdAt            DateTime                @default(now())
+  updatedAt            DateTime                @updatedAt
+  metaAdAccount        MetaAdAccount           @relation(fields: [metaAdAccountId], references: [id], onDelete: Restrict)
+  client               Client                  @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  pauta                Pauta                   @relation(fields: [pautaId], references: [id], onDelete: Restrict)
+  audits               AdAccountBindingAudit[]
+
+  @@index([clientId, status])
+  @@index([pautaId, status])
+  @@index([metaAdAccountId, status])
+}
+
+/// Rastro de cada cambio de un vínculo (ARD-002 §15). Solo inserción: un
+/// trigger impide editarlo o borrarlo.
+model AdAccountBindingAudit {
+  id        String           @id @default(cuid())
+  bindingId String
+  action    String
+  actorId   String
+  detail    Json?
+  createdAt DateTime         @default(now())
+  binding   AdAccountBinding @relation(fields: [bindingId], references: [id], onDelete: Restrict)
+
+  @@index([bindingId, createdAt])
 }
