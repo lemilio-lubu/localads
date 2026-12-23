@@ -31,6 +31,10 @@ export type MetaCatalogSummary = Readonly<{
   lastVerifiedAt: string | null;
 }>;
 
+/* Una pauta que hoy admite un vínculo: de Meta, activa o suspendida y sin otro
+   abierto. La empresa distingue sucursales con nombres parecidos. */
+export type BindablePauta = Readonly<{ pautaId: string; clientId: string; clientName: string; companyName: string | null; status: string }>;
+
 export type CreatedBinding = Readonly<{ id: string; status: string }>;
 
 export interface MetaCatalogRepository {
@@ -43,6 +47,7 @@ export interface MetaCatalogRepository {
   saveNotAccessible(externalAccountId: string, reason: string, at: Date): Promise<void>;
   listAccounts(): Promise<MetaAccountRow[]>;
   summary(): Promise<MetaCatalogSummary>;
+  listBindablePautas(): Promise<BindablePauta[]>;
 
   findAccounts(externalIds: readonly string[]): Promise<Map<string, CatalogAccountSnapshot>>;
   findPautas(ids: readonly string[]): Promise<Map<string, PautaSnapshot>>;

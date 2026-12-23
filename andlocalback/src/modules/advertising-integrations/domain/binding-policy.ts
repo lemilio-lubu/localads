@@ -36,7 +36,7 @@ export type BindingDecision =
 export const SUPPORTED_CURRENCY = "USD";
 /* Una pauta suspendida (por ejemplo, por mora) sigue gastando en Meta: se
    puede vincular. Pendiente de activar o dada de baja, no. */
-const BINDABLE_PAUTA_STATUSES = new Set(["ACTIVE", "SUSPENDED"]);
+export const BINDABLE_PAUTA_STATUSES: readonly string[] = ["ACTIVE", "SUSPENDED"];
 
 const MESSAGES: Readonly<Record<BindingRejection, string>> = {
   INVALID_ACCOUNT_ID: "El id no es de una cuenta publicitaria de Meta (act_ seguido de dígitos)",
@@ -64,7 +64,7 @@ export function decideBinding({ request, account, pauta, openOfAccount, openOfPa
   if (openOfAccount && openOfAccount.pautaId === pauta.id) return { outcome: "UNCHANGED", binding: openOfAccount };
   if (account.accessStatus !== "ACCESSIBLE") return rejection("CONFLICT", "ACCOUNT_NOT_ACCESSIBLE");
   if (pauta.platform !== "META") return rejection("CONFLICT", "PAUTA_NOT_META");
-  if (!BINDABLE_PAUTA_STATUSES.has(pauta.status)) return rejection("CONFLICT", "PAUTA_NOT_ACTIVE");
+  if (!BINDABLE_PAUTA_STATUSES.includes(pauta.status)) return rejection("CONFLICT", "PAUTA_NOT_ACTIVE");
   if (openOfAccount) return rejection("CONFLICT", "ACCOUNT_ALREADY_BOUND");
   if (openOfPauta) return rejection("CONFLICT", "PAUTA_ALREADY_BOUND");
 

@@ -3,12 +3,13 @@ import { PrismaService } from "../../../../database/prisma.service";
 import { uniqueViolation } from "../../../../database/unique-violation";
 import { ExternalAdAccount } from "../../application/ports/advertising-connector";
 import {
+  BindablePauta,
   CreatedBinding,
   MetaAccountRow,
   MetaCatalogRepository,
   MetaCatalogSummary,
 } from "../../application/ports/meta-catalog.repository";
-import { BindingWarning, CatalogAccountSnapshot, OpenBinding, PautaSnapshot } from "../../domain/binding-policy";
+import { BINDABLE_PAUTA_STATUSES, BindingWarning, CatalogAccountSnapshot, OpenBinding, PautaSnapshot } from "../../domain/binding-policy";
 import { normalizeMetaAccountId } from "../../domain/meta-account-id";
 
 const OPEN = { not: "CLOSED" } as const;
@@ -112,6 +113,15 @@ export class PrismaMetaCatalogRepository implements MetaCatalogRepository {
       billingActive: bound("BILLING_ACTIVE"),
       lastVerifiedAt: latest._max.lastVerifiedAt?.toISOString() ?? null,
     };
+  }
+
+  async listBindablePautas(): Promise<BindablePauta[]> {
+    const pautas = await this.prisma.pauta.findMany({
+      where: { platform: "META", status: { in: [...BINDABLE_PAUTA_STATUSES] }, adAccountBindings: { none: { status: OPEN } } },
+      select: { id: true, clientId: true, status: true, client: { select: { name: true, group: { select: { name: true } } } } },
+      orderBy: [{ client: { name: "asc" } }, { id: "asc" }],
+    });
+    return pautas.map((pauta) => ({ pautaId: pauta.id, clientId: pauta.clientId, clientName: pauta.client.name, companyName: pauta.client.group?.name ?? null, status: pauta.status }));
   }
 
   async findAccounts(externalIds: readonly string[]) {

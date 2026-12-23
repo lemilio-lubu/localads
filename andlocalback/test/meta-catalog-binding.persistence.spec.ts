@@ -124,6 +124,18 @@ describe("catálogo de cuentas Meta y vinculación contra la base", () => {
     expect(await prisma.adAccountBinding.count()).toBe(0);
   });
 
+  it("ofrece las pautas de Meta que se pueden vincular, con su cliente y su empresa", async () => {
+    await prisma.pauta.update({ where: { id: PAUTA("client-001") }, data: { status: "SUSPENDED" } });
+    await prisma.pauta.update({ where: { id: PAUTA("client-004") }, data: { status: "PENDING_ACTIVATION" } });
+    const { bindablePautas } = await list.execute();
+    expect(bindablePautas).toEqual([
+      { pautaId: PAUTA("client-003"), clientId: "client-003", clientName: "Demo Norte", companyName: "Grupo Demo", status: "ACTIVE" },
+      { pautaId: PAUTA("client-002"), clientId: "client-002", clientName: "Migo Pospago", companyName: null, status: "ACTIVE" },
+      { pautaId: PAUTA("client-001"), clientId: "client-001", clientName: "Migo Prepago", companyName: null, status: "SUSPENDED" },
+    ]);
+    await prisma.pauta.updateMany({ where: { id: { in: [PAUTA("client-001"), PAUTA("client-004")] } }, data: { status: "ACTIVE" } });
+  });
+
   it("vincula en lote con resultado por fila y admite éxitos parciales (AC-02, AC-03)", async () => {
     const result = await bind.execute({ actorId: ADMIN, bindings: [
       { externalMetaAccountId: "act_111", clientId: "client-001", pautaId: PAUTA("client-001") },
@@ -193,6 +205,10 @@ describe("catálogo de cuentas Meta y vinculación contra la base", () => {
       suggestions: [],
     });
     expect(summary).toMatchObject({ total: 6, accessible: 4, notAccessible: 2, unassigned: 2, analyticsOnly: 4, billingActive: 0 });
+  });
+
+  it("una pauta ya vinculada deja de ofrecerse", async () => {
+    expect((await list.execute()).bindablePautas).toEqual([]);
   });
 
   it("vincular no mueve ningún saldo (AC-07)", async () => {
