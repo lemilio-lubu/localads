@@ -96,6 +96,8 @@ function clientSurfaces(role: "prepago" | "flex"): Surface[] {
 }
 
 const adminList = (text: string | RegExp) => async (page: Page) => { await visible(page.getByText(text)); };
+/* Lista cuando ya se sabe cómo está la conexión, sea cual sea el conector del backend. */
+const metaReady = adminList(/^(conectada|simulada|apagada|con error)$/);
 
 export const surfaces: Surface[] = [
   { id: "login", role: "public", path: "/", ready: async (page) => { await visible(page.locator('input[name="username"]')); } },
@@ -127,6 +129,11 @@ export const surfaces: Surface[] = [
   },
   { id: "admin-activaciones", role: "admin", path: "/admin/activaciones", ready: adminList(/actualizado a las/) },
   { id: "admin-equipo", role: "admin", path: "/admin/equipo", ready: adminList("crear cuenta") },
+  { id: "admin-meta", role: "admin", path: "/admin/integraciones/meta", ready: metaReady },
+  {
+    id: "admin-meta-importar", role: "admin", path: "/admin/integraciones/meta", ready: metaReady,
+    open: (page) => clickFirstEnabled(button(page, "importar ids")),
+  },
   {
     id: "admin-miembro-detalle", role: "admin", path: "/admin/equipo", ready: adminList("crear cuenta"),
     open: (page) => clickFirstEnabled(page.getByRole("button", { name: "Ver detalle de gestor", exact: true })),
@@ -188,6 +195,7 @@ const lists: { id: string; role: Surface["role"]; path: string; ready: Surface["
   { id: "admin-verificaciones", role: "admin", path: "/admin/verificaciones", ready: adminList(/actualizado a las/) },
   { id: "admin-activaciones", role: "admin", path: "/admin/activaciones", ready: adminList(/actualizado a las/) },
   { id: "admin-equipo", role: "admin", path: "/admin/equipo", ready: adminList("crear cuenta") },
+  { id: "admin-meta", role: "admin", path: "/admin/integraciones/meta", ready: metaReady },
   { id: "prepago-facturas", role: "prepago", path: "/prepago/facturas", ready: async (page) => { await visible(page.getByText(/actualizado a las/)); } },
 ];
 

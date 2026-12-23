@@ -1,0 +1,25 @@
+/* Los dos modales de Meta Ads: importar ids y revisar los pares antes de vincular. */
+.modal { width: min(calc(100vw - var(--space-6)), calc(var(--space-20) * 4)); background: var(--color-surface-raised); }
+
+.ids { width: 100%; font-family: var(--font-family-mono); }
+.recognized { max-height: var(--space-9); overflow: auto; margin: 0; color: var(--color-text-muted); font-family: var(--font-family-mono); font-size: var(--font-size-caption); line-height: 1.5; overflow-wrap: anywhere; }
+.problems { border-radius: var(--radius-menu); background: var(--color-danger-surface); padding: var(--space-2); color: var(--color-danger); font-size: var(--font-size-body-sm); }
+.problems p { margin: 0 0 var(--space-1); font-weight: var(--font-weight-bold); }
+.problems ul { display: grid; max-height: var(--space-20); gap: var(--space-half); overflow: auto; margin: 0; padding: 0; list-style: none; line-height: 1.4; overflow-wrap: anywhere; }
+
+/* Cada par se lee de izquierda a derecha: la cuenta de Meta va hacia el cliente. */
+.pairs { display: grid; max-height: 50dvh; gap: var(--space-1); overflow: auto; margin: 0; padding: 0; list-style: none; }
+.pairs li { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--space-1) var(--space-2); border-radius: var(--radius-control); background: var(--color-surface-muted); padding: var(--space-2); }
+.pairs li > svg { color: var(--color-brand); }
+.pairs li > div { display: grid; min-width: 0; gap: var(--space-half); }
+.pairs strong { color: var(--color-text); font-size: var(--font-size-body); overflow-wrap: anywhere; }
+.pairs small { color: var(--color-text-muted); font-size: var(--font-size-caption); overflow-wrap: anywhere; }
+.pairs p { grid-column: 1 / -1; margin: 0; border-radius: var(--radius-small); background: var(--color-amber-surface); padding: var(--space-1); color: var(--color-amber-text); font-size: var(--font-size-caption); line-height: 1.4; }
+
+@media (max-width: 560px) {
+  .modal { width: calc(100vw - var(--space-2)); }
+  /* En el teléfono ya se desplaza el modal entero: una lista con su propio desplazamiento dentro estorba. */
+  .pairs { max-height: none; }
+  .pairs li { grid-template-columns: minmax(0, 1fr); }
+  .pairs li > svg { transform: rotate(90deg); }
+}

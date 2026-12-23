@@ -1,0 +1,60 @@
+/* Como Equipo y Clientes: fila plana con celdas de etiqueta y valor. Lo propio
+   de aquí es que la fila une dos mitades, la cuenta de Meta y su cliente, y la
+   flecha entre ambas se pone verde cuando ya hay pareja. */
+.module { display: grid; width: min(100%, var(--layout-admin-content)); gap: var(--space-3); margin-top: var(--space-3); }
+
+.connection { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); border-radius: var(--radius-control); background: var(--color-surface-muted); padding: var(--space-2) var(--space-3); }
+.connection > div { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
+.connection > div:first-child { flex: 1 1 calc(var(--space-20) * 2); }
+.connection p { margin: 0; color: var(--color-text); font-size: var(--font-size-body-sm); line-height: 1.4; }
+.connection small { color: var(--color-text-muted); font-size: var(--font-size-caption); }
+
+.toolbar { display: grid; grid-template-columns: minmax(calc(var(--space-20) + var(--space-12)), 1fr) auto; align-items: center; gap: var(--space-4); }
+
+/* Cuatro situaciones con su cuenta no caben en un teléfono: el filtro se
+   desplaza dentro de su franja en vez de ensanchar la página. */
+.filters { min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.filters > div { width: max-content; }
+
+.list { display: grid; gap: var(--space-4); }
+.row { display: grid; min-height: var(--row-min-height); grid-template-columns: minmax(var(--space-20), 1.272fr) minmax(var(--space-10), .486fr) minmax(var(--space-15), .618fr) auto minmax(calc(var(--space-20) + var(--space-9)), 1.272fr); align-items: stretch; gap: var(--space-1); border-radius: var(--radius-card); background: var(--color-surface-raised); padding: var(--space-2); }
+.identity { display: flex; min-width: 0; flex-direction: column; justify-content: center; gap: var(--space-half); }
+.identity small, .owner > small { color: var(--color-text); font-size: var(--font-size-micro); }
+.identity strong { color: var(--color-text); font-size: var(--font-size-nav); line-height: 1.2; overflow-wrap: anywhere; }
+.identity em { color: var(--color-text-muted); font-size: var(--font-size-caption); font-style: normal; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+.link { align-self: center; margin-inline: var(--space-1); color: var(--color-border-strong); transition: color var(--duration-ui) var(--ease-out); }
+.row[data-picked="true"] .link, .row:has(.owner > strong) .link { color: var(--color-brand); }
+
+.owner { display: flex; min-width: 0; flex-direction: column; justify-content: center; gap: var(--space-half); }
+.owner > strong { color: var(--color-text); font-size: var(--font-size-card-title); overflow-wrap: anywhere; }
+.select { width: 100%; text-overflow: ellipsis; }
+.none, .unreachable { margin: 0; font-size: var(--font-size-body-sm); line-height: 1.4; }
+.none { color: var(--color-text-muted); }
+.unreachable { color: var(--color-danger); }
+
+/* Pegada abajo: con muchas cuentas, lo elegido y su botón siguen a la vista. */
+.pending { position: sticky; z-index: 10; bottom: var(--space-2); display: flex; flex-wrap: wrap; align-items: center; justify-self: center; gap: var(--space-1); border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface-raised); padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3); box-shadow: var(--shadow-popover); }
+.pending p { margin: 0 var(--space-2) 0 0; color: var(--color-text); font-size: var(--font-size-body-sm); }
+.pending strong { font-variant-numeric: tabular-nums; }
+
+.skeleton { composes: base from "../../../design-system/skeleton.module.css"; }
+.message { display: grid; justify-items: center; gap: var(--space-1); margin: var(--space-4); color: var(--color-text-muted); text-align: center; }
+.message p { margin: 0; max-width: 46ch; }
+.message strong { color: var(--color-text); font-size: var(--font-size-card-title); }
+
+@media (hover: hover) and (pointer: fine) { .row:hover { box-shadow: var(--shadow-card); } }
+@media (max-width: 1180px) {
+  .toolbar { grid-template-columns: minmax(0, 1fr); }
+  .row { grid-template-columns: minmax(0, 1.618fr) minmax(0, 1fr) minmax(0, 1fr); }
+  .link { display: none; }
+  .owner { grid-column: 1 / -1; }
+}
+@media (max-width: 650px) {
+  .row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .identity { grid-column: 1 / -1; }
+  .connectionActions > * { flex: 1 1 auto; white-space: nowrap; }
+  .pending { justify-self: stretch; justify-content: flex-end; padding-left: var(--space-1); }
+  .pending p { width: 100%; margin: 0; padding: var(--space-half) var(--space-1); }
+}
+@media (prefers-reduced-motion: reduce) { .link { transition-duration: 0ms; } .skeleton { animation: none; } }
