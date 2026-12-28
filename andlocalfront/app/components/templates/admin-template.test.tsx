@@ -15,6 +15,7 @@ describe("AdminTemplate: el portal interno", () => {
     ["/admin/verificaciones", "Verificaciones"],
     ["/admin/activaciones", "Activaciones de pauta"],
     ["/admin/equipo", "Equipo"],
+    ["/admin/integraciones/meta", "Meta Ads"],
     ["/admin/seguridad", "Auditoría de seguridad"],
     ["/admin/ajustes", "Ajustes"],
     ["/admin/clientes", "Clientes"],
@@ -30,6 +31,7 @@ describe("AdminTemplate: el portal interno", () => {
     ["/admin/verificaciones", "verificaciones"],
     ["/admin/activaciones", "activaciones"],
     ["/admin/equipo", "equipo"],
+    ["/admin/integraciones/meta", "meta ads"],
     ["/admin/ajustes", "ajustes"],
   ])("en %s solo el enlace «%s» va marcado", (pathname, active) => {
     setup(pathname);
@@ -46,10 +48,11 @@ describe("AdminTemplate: el portal interno", () => {
     expect(screen.getByRole("menuitem", { name: "auditoría de seguridad" })).toHaveAttribute("href", "/admin/seguridad");
   });
 
-  it("gestor: marca gestor, sin equipo ni auditoría", async () => {
+  it("gestor: marca gestor, sin equipo, meta ads ni auditoría", async () => {
     setup("/admin/clientes", "GESTOR");
     expect(screen.getByLabelText("AND Local Ads gestor")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "equipo" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "meta ads" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /Ana/ }));
     expect(screen.getByRole("menuitem", { name: "mi cuenta" })).toBeInTheDocument();
     expect(screen.queryByRole("menuitem", { name: "auditoría de seguridad" })).not.toBeInTheDocument();
